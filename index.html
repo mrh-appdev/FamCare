@@ -86,7 +86,7 @@
     const { useState, useEffect, useMemo, Component, useRef } = React;
 
     // --- VERSION CONTROLS & METADATA ---
-    const APP_VERSION = 'v2.1.2';
+    const APP_VERSION = 'v2.1.3';
     const APP_RELEASE_DATE = '2026-11-29';
     const APP_BUILD_ID = 'bld-20261129-upd';
 
@@ -3452,11 +3452,7 @@
                 <h2 className="font-bold text-slate-800 text-base leading-tight">{t.onboardWelcome}</h2>
                 <p className="text-[11px] text-slate-500 mt-0.5">{t.onboardSubtitle}</p>
               </div>
-              {hasExistingData && step === 'welcome' && (
-                <button onClick={finishOnboard} className="text-xs font-semibold text-sakura-600 hover:text-sakura-700 px-2 py-1">
-                  {t.onboardClose}
-                </button>
-              )}
+
             </div>
 
             <div className="p-5 space-y-4">
@@ -3536,14 +3532,7 @@
                     >
                       <span>🎮</span> {t.onboardTrial}
                     </button>
-                    {hasExistingData && (
-                      <button
-                        onClick={finishOnboard}
-                        className="w-full text-xs font-semibold text-slate-500 hover:text-slate-700 py-2"
-                      >
-                        {t.onboardContinue}
-                      </button>
-                    )}
+
                   </div>
                 </>
               )}
