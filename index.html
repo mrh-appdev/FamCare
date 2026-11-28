@@ -86,9 +86,9 @@
     const { useState, useEffect, useMemo, Component, useRef } = React;
 
     // --- VERSION CONTROLS & METADATA ---
-    const APP_VERSION = 'v2.1.0';
+    const APP_VERSION = 'v2.1.1';
     const APP_RELEASE_DATE = '2026-11-29';
-    const APP_BUILD_ID = 'bld-20261129-onboard';
+    const APP_BUILD_ID = 'bld-20261129-reset';
 
     // --- SVG ICON SYSTEM FOR COMPLETE SELF-CONTAINED OFFLINE USE ---
     const Icon = ({ name, className = "w-5 h-5", onClick }) => {
@@ -226,6 +226,8 @@
         exportData: "Export Backup (JSON)",
         importData: "Import Backup (JSON)",
         resetDemo: "Clear All Data (Reset App)",
+        setupWizard: "Setup Wizard / Onboarding",
+        setupWizardDesc: "Re-open the welcome & setup guide",
         systemNotice: "System Notification",
         reminderQuestionTitle: "Are automated alarm alerts provided?",
         reminderQuestionAnswer: "Note: This offline app does not send automated background push alarm notifications. Please refer to the 'Next Scheduled Medicine' banner on the cover page and medicine tab to check intake schedules.",
@@ -367,6 +369,8 @@
         exportData: "導出備份 (JSON)",
         importData: "導入備份 (JSON)",
         resetDemo: "清空所有資料 (重置 App)",
+        setupWizard: "設定精靈 / 歡迎導覽",
+        setupWizardDesc: "重新開啟歡迎與設定導覽",
         systemNotice: "系統訊息通知",
         reminderQuestionTitle: "這款 App 是否提供自動警報提醒？",
         reminderQuestionAnswer: "注意：本離線 App 不提供背景自動推播警報提醒。請查閱主頁上的「下一次服藥提醒」橫幅與用藥分頁以確認服藥時間。",
@@ -865,30 +869,65 @@
         });
       };
 
-      const handleProtectedReset = () => {
-        executeWithPinProtection(() => {
-          setFamily([]);
-          setCases([]);
-          setLogs([]);
-          setMedicines([]);
-          setSecurityPin('');
-          setAutoBackupEnabled(false);
+      // Full wipe of all FamCare data + settings, then hard reload
+      const fullResetApp = (showMessage = true) => {
+        const clearStorage = () => {
           try {
-            localStorage.removeItem('fam_health_family');
-            localStorage.removeItem('fam_health_cases');
-            localStorage.removeItem('fam_health_logs');
-            localStorage.removeItem('fam_health_meds');
-            localStorage.removeItem('fam_health_pin');
-            localStorage.removeItem('fam_health_autobackup');
-            localStorage.removeItem('fam_health_selected_mem');
-          } catch(e) {}
-          setSelectedMemberId('');
-          setSelectedCaseId(null);
+            const keysToRemove = [];
+            for (let i = 0; i < localStorage.length; i++) {
+              const k = localStorage.key(i);
+              if (k && k.startsWith('fam_health_')) keysToRemove.push(k);
+            }
+            keysToRemove.forEach(k => localStorage.removeItem(k));
+            // Explicit known keys as safety net
+            ['fam_health_family','fam_health_cases','fam_health_logs','fam_health_meds',
+             'fam_health_pin','fam_health_autobackup','fam_health_selected_mem',
+             'fam_health_temp_unit','fam_health_lang','fam_health_version',
+             'fam_health_onboarded','fam_health_last_onboard_ver','fam_health_autocheck',
+             'fam_health_last_migrated'].forEach(k => {
+              try { localStorage.removeItem(k); } catch(e) {}
+            });
+          } catch (e) {
+            console.warn('localStorage clear error', e);
+          }
+        };
+
+        clearStorage();
+
+        // Clear React state
+        setFamily([]);
+        setCases([]);
+        setLogs([]);
+        setMedicines([]);
+        setSecurityPin('');
+        setAutoBackupEnabled(false);
+        setSelectedMemberId('');
+        setSelectedCaseId(null);
+
+        if (showMessage) {
           setDialogConfig({
             title: lang === 'zh' ? '資料已全數清除' : 'All Data Erased',
-            message: lang === 'zh' ? '所有家庭成員、病情紀錄及 PIN 碼已完全清除。' : 'All family members, sickness records, logs, and security PIN have been completely erased.',
-            type: 'info'
+            message: lang === 'zh'
+              ? '所有家庭成員、病情紀錄、PIN 及設定已完全清除。頁面即將重新載入。'
+              : 'All family members, records, PIN and settings have been cleared. The app will now reload.',
+            type: 'info',
+            onConfirm: () => {
+              clearStorage(); // clear again in case effects re-wrote empty data
+              window.location.reload();
+            }
           });
+        } else {
+          // Small delay so state updates settle, then clear again and reload
+          setTimeout(() => {
+            clearStorage();
+            window.location.reload();
+          }, 50);
+        }
+      };
+
+      const handleProtectedReset = () => {
+        executeWithPinProtection(() => {
+          fullResetApp(true);
         });
       };
 
@@ -1139,6 +1178,7 @@
                     onImport={handleProtectedImport}
                     onReset={handleProtectedReset}
                     onOpenPinSetup={() => setIsPinSetupOpen(true)}
+                    onOpenSetupWizard={() => { setOnboardStep('welcome'); setShowOnboarding(true); }}
                     // Version control props
                     appVersion={APP_VERSION}
                     releaseDate={APP_RELEASE_DATE}
@@ -1414,15 +1454,8 @@
                 showToast(lang === 'zh' ? '已載入範例資料' : 'Sample data loaded');
               }}
               onStartFresh={() => {
-                setFamily([]);
-                setCases([]);
-                setLogs([]);
-                setMedicines([]);
-                setSecurityPin('');
-                setSelectedMemberId('');
-                try {
-                  ['fam_health_family','fam_health_cases','fam_health_logs','fam_health_meds','fam_health_pin'].forEach(k => localStorage.removeItem(k));
-                } catch(e){}
+                // Clear everything and reload so the app truly starts fresh
+                fullResetApp(false);
               }}
               onOpenImport={() => {
                 // Trigger the hidden import input if possible, or just close and let user go to Settings
@@ -1901,7 +1934,7 @@
     // --- CONFIG & SETTINGS VIEW WITH VERSION CONTROL & CHECK UPDATES ---
     function ConfigView({ 
       family, cases, logs, medicines, securityPin, autoBackupEnabled, 
-      onToggleAutoBackup, onExport, onImport, onReset, onOpenPinSetup,
+      onToggleAutoBackup, onExport, onImport, onReset, onOpenPinSetup, onOpenSetupWizard,
       appVersion, releaseDate, buildId, updateStatus, availableVersion,
       onCheckUpdates, onApplyUpdate, autoCheckUpdates, onToggleAutoCheck,
       t, lang 
@@ -2032,7 +2065,11 @@
               </label>
             </div>
 
-            <div className="border-t pt-3">
+            <div className="border-t pt-3 space-y-2">
+              <button onClick={onOpenSetupWizard} className="w-full bg-sakura-50 hover:bg-sakura-100 text-sakura-700 border border-sakura-200 p-2.5 rounded-xl text-xs font-semibold flex items-center justify-center space-x-2 transition">
+                <Icon name="Sparkles" className="w-4 h-4" />
+                <span>{t.setupWizard || (lang === 'zh' ? '設定精靈 / 歡迎導覽' : 'Setup Wizard / Onboarding')}</span>
+              </button>
               <button onClick={onReset} className="w-full bg-slate-100 hover:bg-sakura-50 text-slate-600 hover:text-sakura-500 border border-sakura-100 hover:border-sakura-200 p-2.5 rounded-xl text-xs font-semibold flex items-center justify-center space-x-2 transition">
                 <Icon name="RefreshCw" className="w-4 h-4" />
                 <span>{t.resetDemo}</span>
