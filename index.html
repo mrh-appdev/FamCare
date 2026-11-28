@@ -86,9 +86,9 @@
     const { useState, useEffect, useMemo, Component, useRef } = React;
 
     // --- VERSION CONTROLS & METADATA ---
-    const APP_VERSION = 'v2.0.0';
+    const APP_VERSION = 'v2.1.0';
     const APP_RELEASE_DATE = '2026-11-29';
-    const APP_BUILD_ID = 'bld-20261129-v2';
+    const APP_BUILD_ID = 'bld-20261129-onboard';
 
     // --- SVG ICON SYSTEM FOR COMPLETE SELF-CONTAINED OFFLINE USE ---
     const Icon = ({ name, className = "w-5 h-5", onClick }) => {
@@ -172,7 +172,27 @@
         nextDue: "Next due",
         allTakenToday: "All medicines taken today",
         startCare: "Start a care record",
-        warmHealthyMsg: "Everyone is healthy today. Take a moment to rest.",
+                warmHealthyMsg: "Everyone is healthy today. Take a moment to rest.",
+        // Onboarding
+        onboardWelcome: "Welcome to FamCare",
+        onboardSubtitle: "A warm place to care for your family's health",
+        onboardNewUser: "I'm new here",
+        onboardReturning: "I have data / Returning",
+        onboardTrial: "Try with sample data",
+        onboardContinue: "Continue with my data",
+        onboardUpdates: "What's new in this version",
+        onboardLimits: "Important notes & limitations",
+        onboardSetupTitle: "Quick Setup",
+        onboardAddFirstMember: "Add your first family member",
+        onboardPinOptional: "Set a security PIN (optional)",
+        onboardSkipPin: "Skip for now",
+        onboardDone: "Start using FamCare",
+        onboardRecover: "Restore from backup",
+        onboardForgotPin: "Forgot PIN / Reset protection",
+        onboardStartFresh: "Start completely fresh",
+        onboardClose: "Close & continue",
+        onboardLang: "Language",
+
         medReminders: "Medication Reminders Due Today",
         nextMedicine: "Next Scheduled Medicine",
         noUpcomingMed: "No upcoming medicine scheduled for today.",
@@ -293,7 +313,27 @@
         nextDue: "下次時間",
         allTakenToday: "今日藥物已全部服用",
         startCare: "開始建立照顧紀錄",
-        warmHealthyMsg: "今天大家都健康。好好休息一下。",
+                warmHealthyMsg: "今天大家都健康。好好休息一下。",
+        // Onboarding
+        onboardWelcome: "歡迎使用 FamCare",
+        onboardSubtitle: "溫暖守護家人健康的地方",
+        onboardNewUser: "我是新用戶",
+        onboardReturning: "我有資料 / 回訪用戶",
+        onboardTrial: "使用範例資料試用",
+        onboardContinue: "繼續使用現有資料",
+        onboardUpdates: "本版本新功能",
+        onboardLimits: "重要說明與限制",
+        onboardSetupTitle: "快速設定",
+        onboardAddFirstMember: "新增第一位家庭成員",
+        onboardPinOptional: "設定安全 PIN 碼（可選）",
+        onboardSkipPin: "稍後再設",
+        onboardDone: "開始使用 FamCare",
+        onboardRecover: "從備份還原資料",
+        onboardForgotPin: "忘記 PIN / 解除保護",
+        onboardStartFresh: "完全重新開始",
+        onboardClose: "關閉並繼續",
+        onboardLang: "語言",
+
         medReminders: "今日需服用藥物提醒",
         nextMedicine: "下一次服藥提醒",
         noUpcomingMed: "今日暫無排定的下一次服藥時間。",
@@ -556,6 +596,18 @@
       const [isPinSetupOpen, setIsPinSetupOpen] = useState(false);
       const [pinPromptConfig, setPinPromptConfig] = useState(null);
       const [dialogConfig, setDialogConfig] = useState(null);
+
+      // Onboarding / first-run / version update
+      const [showOnboarding, setShowOnboarding] = useState(() => {
+        try {
+          const onboarded = localStorage.getItem('fam_health_onboarded');
+          const lastVer = localStorage.getItem('fam_health_last_onboard_ver');
+          if (!onboarded) return true;
+          if (lastVer !== APP_VERSION) return true; // show again on major update
+          return false;
+        } catch { return true; }
+      });
+      const [onboardStep, setOnboardStep] = useState('welcome'); // welcome | new | returning | setup | trial
 
       const t = TRANSLATIONS[lang] || TRANSLATIONS.en;
 
@@ -843,7 +895,7 @@
       return (
         <div className="min-h-screen bg-slate-50 text-slate-800 font-sans pb-24">
           {/* HEADER BAR */}
-          <header className="bg-white/95 backdrop-blur-sm border-b border-sakura-100 sticky top-0 z-30 shadow-sm">
+          <header className="bg-white/95 backdrop-blur-sm border-b border-sakura-100 sticky top-0 z-30 shadow-sm lg:pl-56">
             <div className="max-w-6xl lg:max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
               <div className="flex items-center space-x-3">
                 <div className="bg-sakura-300 text-white p-2 rounded-xl shadow-md">
@@ -933,7 +985,7 @@
           )}
 
           {/* MAIN CONTAINER */}
-          <main className="max-w-6xl lg:max-w-7xl mx-auto px-4 py-6">
+          <main className="max-w-6xl lg:max-w-7xl mx-auto px-4 py-6 lg:pl-60">
             {selectedCaseId && currentCase ? (
               <CaseDetailView 
                 caseItem={currentCase} 
@@ -1108,50 +1160,59 @@
             )}
           </main>
 
-          {/* BOTTOM NAVIGATION BAR */}
-          <nav className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-sm border-t border-sakura-100 z-40 py-2.5 shadow-lg">
+          {/* BOTTOM NAV (mobile) + SIDEBAR (lg+) */}
+          <nav className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-sm border-t border-sakura-100 z-40 py-2.5 shadow-lg lg:hidden">
             <div className="max-w-md mx-auto flex items-center justify-around">
-              <button
-                onClick={() => { setActiveTab('dashboard'); setSelectedCaseId(null); }}
-                className={`flex flex-col items-center px-3 py-1 text-xs font-medium ${
-                  activeTab === 'dashboard' && !selectedCaseId ? 'text-blue-600' : 'text-slate-500 hover:text-slate-900'
-                }`}
-              >
-                <Icon name="Activity" className="w-5 h-5 mb-0.5" />
-                {t.dashboard}
+              <button onClick={() => { setActiveTab('dashboard'); setSelectedCaseId(null); }}
+                className={`flex flex-col items-center px-3 py-1 text-xs font-medium ${activeTab === 'dashboard' && !selectedCaseId ? 'text-sakura-500' : 'text-slate-500'}`}>
+                <Icon name="Activity" className="w-5 h-5 mb-0.5" />{t.dashboard}
               </button>
-
-              <button
-                onClick={() => { setActiveTab('cases'); setSelectedCaseId(null); }}
-                className={`flex flex-col items-center px-3 py-1 text-xs font-medium ${
-                  activeTab === 'cases' && !selectedCaseId ? 'text-blue-600' : 'text-slate-500 hover:text-slate-900'
-                }`}
-              >
-                <Icon name="FileText" className="w-5 h-5 mb-0.5" />
-                {t.cases} ({memberCases.length})
+              <button onClick={() => { setActiveTab('cases'); setSelectedCaseId(null); }}
+                className={`flex flex-col items-center px-3 py-1 text-xs font-medium ${activeTab === 'cases' && !selectedCaseId ? 'text-sakura-500' : 'text-slate-500'}`}>
+                <Icon name="FileText" className="w-5 h-5 mb-0.5" />{t.cases}
               </button>
-
-              <button
-                onClick={() => { setActiveTab('reminders'); setSelectedCaseId(null); }}
-                className={`flex flex-col items-center px-3 py-1 text-xs font-medium ${
-                  activeTab === 'reminders' && !selectedCaseId ? 'text-blue-600' : 'text-slate-500 hover:text-slate-900'
-                }`}
-              >
-                <Icon name="Pill" className="w-5 h-5 mb-0.5" />
-                {t.medicines}
+              <button onClick={() => { setActiveTab('reminders'); setSelectedCaseId(null); }}
+                className={`flex flex-col items-center px-3 py-1 text-xs font-medium ${activeTab === 'reminders' && !selectedCaseId ? 'text-sakura-500' : 'text-slate-500'}`}>
+                <Icon name="Pill" className="w-5 h-5 mb-0.5" />{t.medicines}
               </button>
-
-              <button
-                onClick={() => { setActiveTab('config'); setSelectedCaseId(null); }}
-                className={`flex flex-col items-center px-3 py-1 text-xs font-medium ${
-                  activeTab === 'config' && !selectedCaseId ? 'text-blue-600' : 'text-slate-500 hover:text-slate-900'
-                }`}
-              >
-                <Icon name="Settings" className="w-5 h-5 mb-0.5" />
-                {t.settings}
+              <button onClick={() => { setActiveTab('config'); setSelectedCaseId(null); }}
+                className={`flex flex-col items-center px-3 py-1 text-xs font-medium ${activeTab === 'config' && !selectedCaseId ? 'text-sakura-500' : 'text-slate-500'}`}>
+                <Icon name="Settings" className="w-5 h-5 mb-0.5" />{t.settings}
               </button>
             </div>
           </nav>
+
+          {/* LEFT SIDEBAR for tablet / PC */}
+          <aside className="hidden lg:flex fixed left-0 top-0 bottom-0 w-56 bg-white/95 backdrop-blur-sm border-r border-sakura-100 z-40 flex-col py-6 px-3 shadow-sm">
+            <div className="flex items-center gap-2.5 px-3 mb-8">
+              <div className="w-9 h-9 rounded-xl bg-sakura-300 text-white flex items-center justify-center shadow-sm">
+                <Icon name="HeartPulse" className="w-5 h-5" />
+              </div>
+              <span className="font-bold text-slate-800 text-sm">FamCare</span>
+            </div>
+            <nav className="flex-1 space-y-1">
+              {[
+                { id: 'dashboard', icon: 'Activity', label: t.dashboard },
+                { id: 'cases', icon: 'FileText', label: t.cases },
+                { id: 'reminders', icon: 'Pill', label: t.medicines },
+                { id: 'config', icon: 'Settings', label: t.settings }
+              ].map(item => (
+                <button
+                  key={item.id}
+                  onClick={() => { setActiveTab(item.id); setSelectedCaseId(null); }}
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition ${
+                    activeTab === item.id && !selectedCaseId
+                      ? 'bg-sakura-100 text-sakura-700'
+                      : 'text-slate-600 hover:bg-sakura-50'
+                  }`}
+                >
+                  <Icon name={item.icon} className="w-5 h-5" />
+                  {item.label}
+                </button>
+              ))}
+            </nav>
+            <p className="text-[10px] text-slate-400 px-3 mt-4">v{APP_VERSION}</p>
+          </aside>
 
           {/* MODAL WRAPPERS FOR ADD & EDITING */}
           {(isAddCaseOpen || editingCase) && (
@@ -1330,6 +1391,49 @@
               onConfirm={dialogConfig.onConfirm}
               onClose={() => setDialogConfig(null)}
               t={t}
+            />
+          )}
+
+          {showOnboarding && (
+            <OnboardingModal
+              step={onboardStep}
+              setStep={setOnboardStep}
+              lang={lang}
+              setLang={setLang}
+              t={t}
+              hasExistingData={family.length > 0}
+              securityPin={securityPin}
+              onClose={() => setShowOnboarding(false)}
+              onStartTrial={() => {
+                // Load demo data
+                setFamily(INITIAL_FAMILY.map(f => ({...f, avatarEmoji: f.avatarEmoji || '🧑'})));
+                setCases(INITIAL_CASES);
+                setLogs(INITIAL_LOGS);
+                setMedicines(INITIAL_MEDICINES);
+                setSelectedMemberId(INITIAL_FAMILY[0]?.id || '');
+                showToast(lang === 'zh' ? '已載入範例資料' : 'Sample data loaded');
+              }}
+              onStartFresh={() => {
+                setFamily([]);
+                setCases([]);
+                setLogs([]);
+                setMedicines([]);
+                setSecurityPin('');
+                setSelectedMemberId('');
+                try {
+                  ['fam_health_family','fam_health_cases','fam_health_logs','fam_health_meds','fam_health_pin'].forEach(k => localStorage.removeItem(k));
+                } catch(e){}
+              }}
+              onOpenImport={() => {
+                // Trigger the hidden import input if possible, or just close and let user go to Settings
+                setActiveTab('config');
+                showToast(lang === 'zh' ? '請在設定頁使用「導入備份」' : 'Please use Import Backup in Settings');
+              }}
+              onClearPin={() => {
+                setSecurityPin('');
+                safeSetLocalStorage('fam_health_pin', '');
+                showToast(lang === 'zh' ? 'PIN 已清除' : 'PIN cleared');
+              }}
             />
           )}
         </div>
@@ -1811,7 +1915,7 @@
 
           {/* VERSION CONTROLS & CHECK UPDATES CARD */}
           <div className="bg-white rounded-2xl p-5 border border-sakura-100 shadow-sm space-y-4">
-            <div className="flex items-center justify-between border-b pb-3">
+            <div className="flex items-center justify-between border-b border-sakura-100 pb-3 bg-gradient-to-r from-sakura-50/80 to-transparent -mx-6 px-6 pt-1 rounded-t-2xl">
               <div className="flex items-center space-x-3">
                 <div className="p-2.5 rounded-xl bg-purple-100 text-purple-700">
                   <Icon name="Sparkles" className="w-5 h-5" />
@@ -1970,7 +2074,7 @@
       return (
         <div className="space-y-6">
           <div className="bg-white rounded-2xl p-5 border border-sakura-100 shadow-sm space-y-4">
-            <div className="flex items-center justify-between border-b pb-3">
+            <div className="flex items-center justify-between border-b border-sakura-100 pb-3 bg-gradient-to-r from-sakura-50/80 to-transparent -mx-6 px-6 pt-1 rounded-t-2xl">
               <button onClick={onBack} className="text-xs text-slate-600 hover:text-slate-900 font-semibold flex items-center gap-1 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-xl transition">
                 <Icon name="ArrowLeft" className="w-4 h-4" />
                 <span>{t.back || (lang === 'zh' ? '返回' : 'Back')}</span>
@@ -2080,7 +2184,11 @@
                         </div>
                       </div>
                       {m.doseTimes && m.doseTimes.length > 0 && (
-                        <p className="text-[11px] text-blue-700 font-mono">Times: {m.doseTimes.join(', ')}</p>
+                        <div className="flex flex-wrap gap-1 pt-1">
+                          {m.doseTimes.map((tm, i) => (
+                            <span key={i} className="text-[10px] font-mono font-semibold bg-sakura-50 text-sakura-700 border border-sakura-100 px-2 py-0.5 rounded-full">{tm}</span>
+                          ))}
+                        </div>
                       )}
                     </div>
                   );
@@ -2148,7 +2256,7 @@
       return (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-sm w-full p-6 space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between border-b pb-3">
+            <div className="flex items-center justify-between border-b border-sakura-100 pb-3 bg-gradient-to-r from-sakura-50/80 to-transparent -mx-6 px-6 pt-1 rounded-t-2xl">
               <div className="flex items-center space-x-3">
                 <div className={`w-11 h-11 rounded-xl ${member.avatarBg || 'bg-sakura-300'} flex items-center justify-center shadow-sm text-xl leading-none`}>
                   {member.avatarEmoji || '🧑'}
@@ -2517,7 +2625,7 @@
       return (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto space-y-4">
-            <div className="flex items-center justify-between border-b pb-3">
+            <div className="flex items-center justify-between border-b border-sakura-100 pb-3 bg-gradient-to-r from-sakura-50/80 to-transparent -mx-6 px-6 pt-1 rounded-t-2xl">
               <h3 className="font-bold text-slate-900 text-base">{caseToEdit ? t.editCase : `${t.logNewIllness} (${member ? member.name : ''})`}</h3>
               <button onClick={onClose} className="text-slate-400 hover:text-slate-600"><Icon name="X" className="w-5 h-5"/></button>
             </div>
@@ -2699,7 +2807,7 @@
       return (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b pb-3">
+            <div className="flex items-center justify-between border-b border-sakura-100 pb-3 bg-gradient-to-r from-sakura-50/80 to-transparent -mx-6 px-6 pt-1 rounded-t-2xl">
               <h3 className="font-bold text-slate-900 text-base">{logToEdit ? t.editLog : t.logVitals}</h3>
               <button onClick={onClose} className="text-slate-400 hover:text-slate-600"><Icon name="X" className="w-5 h-5"/></button>
             </div>
@@ -2823,7 +2931,7 @@
       return (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto space-y-4">
-            <div className="flex items-center justify-between border-b pb-3">
+            <div className="flex items-center justify-between border-b border-sakura-100 pb-3 bg-gradient-to-r from-sakura-50/80 to-transparent -mx-6 px-6 pt-1 rounded-t-2xl">
               <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
                 <Icon name="Pill" className="w-5 h-5 text-blue-600" />
                 {medToEdit ? t.editMed : t.prescribedMeds}
@@ -2881,15 +2989,31 @@
                       />
                     </div>
 
-                    <div>
-                      <label className="font-semibold text-slate-700 block mb-1">{t.doseTimesLabel} (HH:MM)</label>
-                      <input
-                        type="text"
-                        placeholder={t.phDoseTimes}
-                        value={med.doseTimesStr}
-                        onChange={e => handleChange(idx, 'doseTimesStr', e.target.value)}
-                        className="w-full p-2 border rounded-lg bg-white font-mono outline-none focus:ring-2 focus:ring-sakura-300"
-                      />
+                    <div className="col-span-2">
+                      <label className="font-semibold text-slate-700 block mb-1.5">{t.doseTimesLabel}</label>
+                      <div className="flex flex-wrap gap-1.5 mb-2">
+                        {(med.doseTimesStr || '').split(',').map(s => s.trim()).filter(Boolean).map((tm, ti) => (
+                          <span key={ti} className="inline-flex items-center gap-1 bg-sakura-100 text-sakura-800 text-xs font-mono font-semibold px-2.5 py-1 rounded-full">
+                            {tm}
+                            <button type="button" onClick={() => {
+                              const times = (med.doseTimesStr || '').split(',').map(s => s.trim()).filter(Boolean);
+                              times.splice(ti, 1);
+                              handleChange(idx, 'doseTimesStr', times.join(', '));
+                            }} className="text-sakura-500 hover:text-sakura-700 ml-0.5">×</button>
+                          </span>
+                        ))}
+                      </div>
+                      <div className="flex gap-2">
+                        <input type="time" id={`tp-${idx}`} className="flex-1 p-2 border border-sakura-100 rounded-xl bg-white text-sm outline-none focus:ring-2 focus:ring-sakura-300" />
+                        <button type="button" onClick={() => {
+                          const el = document.getElementById(`tp-${idx}`);
+                          if (el && el.value) {
+                            const times = (med.doseTimesStr || '').split(',').map(s => s.trim()).filter(Boolean);
+                            if (!times.includes(el.value)) { times.push(el.value); times.sort(); handleChange(idx, 'doseTimesStr', times.join(', ')); }
+                            el.value = '';
+                          }
+                        }} className="px-3 py-2 bg-sakura-400 text-white rounded-xl text-xs font-semibold">+</button>
+                      </div>
                     </div>
                   </div>
 
@@ -2974,7 +3098,7 @@
       return (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto space-y-4">
-            <div className="flex items-center justify-between border-b pb-3">
+            <div className="flex items-center justify-between border-b border-sakura-100 pb-3 bg-gradient-to-r from-sakura-50/80 to-transparent -mx-6 px-6 pt-1 rounded-t-2xl">
               <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
                 <Icon name="FileText" className="w-5 h-5 text-blue-600" />
                 {t.generateReport}
@@ -2985,27 +3109,21 @@
             <div className="space-y-3 text-xs">
               <div>
                 <label className="font-semibold text-slate-700 block mb-1.5">{lang === 'zh' ? '選擇報告範本' : 'Select Template Standard'}</label>
-                <div className="grid grid-cols-3 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setTemplateType('clinical')}
-                    className={`p-2 rounded-xl border text-center font-semibold transition ${templateType === 'clinical' ? 'bg-blue-50 border-blue-500 text-blue-700' : 'bg-white text-slate-600'}`}
-                  >
-                    {t.clinicalReport}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <button type="button" onClick={() => setTemplateType('clinical')}
+                    className={`p-3 rounded-2xl border text-left transition ${templateType === 'clinical' ? 'bg-sakura-50 border-sakura-400 text-sakura-800' : 'bg-white text-slate-600 border-sakura-100'}`}>
+                    <span className="font-bold text-xs block">{t.clinicalReport}</span>
+                    <span className="text-[10px] opacity-70">{lang === 'zh' ? '給醫生的簡要紀錄' : 'Brief for doctor'}</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setTemplateType('caregiver')}
-                    className={`p-2 rounded-xl border text-center font-semibold transition ${templateType === 'caregiver' ? 'bg-blue-50 border-blue-500 text-blue-700' : 'bg-white text-slate-600'}`}
-                  >
-                    {t.caregiverReport}
+                  <button type="button" onClick={() => setTemplateType('caregiver')}
+                    className={`p-3 rounded-2xl border text-left transition ${templateType === 'caregiver' ? 'bg-sakura-50 border-sakura-400 text-sakura-800' : 'bg-white text-slate-600 border-sakura-100'}`}>
+                    <span className="font-bold text-xs block">{t.caregiverReport}</span>
+                    <span className="text-[10px] opacity-70">{lang === 'zh' ? '學校 / 照顧者便條' : 'School / caregiver note'}</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setTemplateType('full')}
-                    className={`p-2 rounded-xl border text-center font-semibold transition ${templateType === 'full' ? 'bg-blue-50 border-blue-500 text-blue-700' : 'bg-white text-slate-600'}`}
-                  >
-                    {t.fullReport}
+                  <button type="button" onClick={() => setTemplateType('full')}
+                    className={`p-3 rounded-2xl border text-left transition ${templateType === 'full' ? 'bg-sakura-50 border-sakura-400 text-sakura-800' : 'bg-white text-slate-600 border-sakura-100'}`}>
+                    <span className="font-bold text-xs block">{t.fullReport}</span>
+                    <span className="text-[10px] opacity-70">{lang === 'zh' ? '完整病歷報告' : 'Complete medical record'}</span>
                   </button>
                 </div>
               </div>
@@ -3080,7 +3198,7 @@
       return (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-xs w-full p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b pb-3">
+            <div className="flex items-center justify-between border-b border-sakura-100 pb-3 bg-gradient-to-r from-sakura-50/80 to-transparent -mx-6 px-6 pt-1 rounded-t-2xl">
               <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
                 <Icon name="Lock" className="w-5 h-5 text-blue-600" />
                 <span>{t.setPin}</span>
@@ -3205,6 +3323,191 @@
         </div>
       );
     }
+
+
+    // --- ONBOARDING MODAL (first run / version update) ---
+    function OnboardingModal({ 
+      step, setStep, lang, setLang, t, 
+      onClose, onStartTrial, onStartFresh, onOpenImport, onClearPin,
+      hasExistingData, securityPin
+    }) {
+      const [showUpdates, setShowUpdates] = useState(false);
+      const [showLimits, setShowLimits] = useState(false);
+
+      const finishOnboard = () => {
+        try {
+          localStorage.setItem('fam_health_onboarded', 'true');
+          localStorage.setItem('fam_health_last_onboard_ver', APP_VERSION);
+        } catch(e) {}
+        onClose();
+      };
+
+      return (
+        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full shadow-2xl max-h-[92vh] overflow-y-auto border border-sakura-100">
+            
+            {/* Soft header inspired by reference */}
+            <div className="bg-gradient-to-r from-sakura-100 via-sakura-50 to-washi-50 px-5 py-4 rounded-t-3xl flex items-center gap-3 border-b border-sakura-100">
+              <div className="w-11 h-11 rounded-2xl bg-white shadow-sm flex items-center justify-center text-2xl">
+                🌸
+              </div>
+              <div className="flex-1 min-w-0">
+                <h2 className="font-bold text-slate-800 text-base leading-tight">{t.onboardWelcome}</h2>
+                <p className="text-[11px] text-slate-500 mt-0.5">{t.onboardSubtitle}</p>
+              </div>
+              {hasExistingData && step === 'welcome' && (
+                <button onClick={finishOnboard} className="text-xs font-semibold text-sakura-600 hover:text-sakura-700 px-2 py-1">
+                  {t.onboardClose}
+                </button>
+              )}
+            </div>
+
+            <div className="p-5 space-y-4">
+              {/* Language selector always visible */}
+              <div className="flex items-center justify-between bg-sakura-50/70 rounded-2xl px-3 py-2.5 border border-sakura-100">
+                <span className="text-xs font-semibold text-slate-600">{t.onboardLang}</span>
+                <div className="flex gap-1 bg-white rounded-xl p-0.5 border border-sakura-100">
+                  <button
+                    onClick={() => setLang('en')}
+                    className={`px-3 py-1 rounded-lg text-xs font-bold transition ${lang === 'en' ? 'bg-sakura-400 text-white' : 'text-slate-500'}`}
+                  >EN</button>
+                  <button
+                    onClick={() => setLang('zh')}
+                    className={`px-3 py-1 rounded-lg text-xs font-bold transition ${lang === 'zh' ? 'bg-sakura-400 text-white' : 'text-slate-500'}`}
+                  >中</button>
+                </div>
+              </div>
+
+              {step === 'welcome' && (
+                <>
+                  {/* Collapsible updates */}
+                  <div className="border border-sakura-100 rounded-2xl overflow-hidden">
+                    <button
+                      onClick={() => setShowUpdates(!showUpdates)}
+                      className="w-full flex items-center justify-between px-4 py-3 text-left bg-sakura-50/50 hover:bg-sakura-50 transition"
+                    >
+                      <span className="text-xs font-semibold text-slate-700">{t.onboardUpdates}</span>
+                      <Icon name="ChevronRight" className={`w-4 h-4 text-slate-400 transition ${showUpdates ? 'rotate-90' : ''}`} />
+                    </button>
+                    {showUpdates && (
+                      <div className="px-4 py-3 text-[11px] text-slate-600 space-y-1.5 border-t border-sakura-100 bg-white">
+                        <p>• Person-first Dashboard with Today's Care & Health Story</p>
+                        <p>• Warm Japanese care aesthetic</p>
+                        <p>• Avatar: 10 colours + Asian face emojis</p>
+                        <p>• Sidebar navigation on tablet / PC</p>
+                        <p>• Improved medicine time tags & report templates</p>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Collapsible limits */}
+                  <div className="border border-sakura-100 rounded-2xl overflow-hidden">
+                    <button
+                      onClick={() => setShowLimits(!showLimits)}
+                      className="w-full flex items-center justify-between px-4 py-3 text-left bg-sakura-50/50 hover:bg-sakura-50 transition"
+                    >
+                      <span className="text-xs font-semibold text-slate-700">{t.onboardLimits}</span>
+                      <Icon name="ChevronRight" className={`w-4 h-4 text-slate-400 transition ${showLimits ? 'rotate-90' : ''}`} />
+                    </button>
+                    {showLimits && (
+                      <div className="px-4 py-3 text-[11px] text-slate-600 space-y-1.5 border-t border-sakura-100 bg-white">
+                        <p>• Offline only — no automatic push alarms</p>
+                        <p>• Data stored locally on this device</p>
+                        <p>• Please export JSON backups regularly</p>
+                        <p>• Not a medical device — for personal records only</p>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Main action buttons */}
+                  <div className="space-y-2.5 pt-1">
+                    <button
+                      onClick={() => setStep('new')}
+                      className="w-full bg-sakura-400 hover:bg-sakura-500 text-white font-semibold py-3 rounded-2xl text-sm shadow-sm transition"
+                    >
+                      {t.onboardNewUser}
+                    </button>
+                    <button
+                      onClick={() => setStep('returning')}
+                      className="w-full bg-white hover:bg-sakura-50 text-slate-700 border border-sakura-200 font-semibold py-3 rounded-2xl text-sm transition"
+                    >
+                      {t.onboardReturning}
+                    </button>
+                    <button
+                      onClick={() => { onStartTrial(); finishOnboard(); }}
+                      className="w-full bg-gradient-to-r from-sakura-100 to-washi-100 hover:from-sakura-200 text-sakura-800 border border-sakura-200 font-semibold py-3 rounded-2xl text-sm transition flex items-center justify-center gap-2"
+                    >
+                      <span>🎮</span> {t.onboardTrial}
+                    </button>
+                    {hasExistingData && (
+                      <button
+                        onClick={finishOnboard}
+                        className="w-full text-xs font-semibold text-slate-500 hover:text-slate-700 py-2"
+                      >
+                        {t.onboardContinue}
+                      </button>
+                    )}
+                  </div>
+                </>
+              )}
+
+              {step === 'new' && (
+                <div className="space-y-4">
+                  <h3 className="font-bold text-slate-800 text-sm">{t.onboardSetupTitle}</h3>
+                  <p className="text-xs text-slate-500 leading-relaxed">
+                    {lang === 'zh' 
+                      ? '我們會一步步幫助您建立家庭成員，並可選擇設定 PIN 碼保護資料。' 
+                      : 'We will guide you to add family members and optionally set a PIN to protect your data.'}
+                  </p>
+                  <button
+                    onClick={() => { finishOnboard(); }}
+                    className="w-full bg-sakura-400 hover:bg-sakura-500 text-white font-semibold py-3 rounded-2xl text-sm shadow-sm"
+                  >
+                    {t.onboardAddFirstMember}
+                  </button>
+                  <button
+                    onClick={finishOnboard}
+                    className="w-full text-xs text-slate-500 py-2"
+                  >
+                    {t.onboardSkipPin} → {t.onboardDone}
+                  </button>
+                </div>
+              )}
+
+              {step === 'returning' && (
+                <div className="space-y-3">
+                  <button
+                    onClick={() => { onOpenImport(); finishOnboard(); }}
+                    className="w-full bg-sakura-400 hover:bg-sakura-500 text-white font-semibold py-3 rounded-2xl text-sm shadow-sm flex items-center justify-center gap-2"
+                  >
+                    <Icon name="Upload" className="w-4 h-4" />
+                    {t.onboardRecover}
+                  </button>
+                  {securityPin && (
+                    <button
+                      onClick={() => { onClearPin(); }}
+                      className="w-full bg-white border border-sakura-200 text-slate-700 font-semibold py-3 rounded-2xl text-sm"
+                    >
+                      {t.onboardForgotPin}
+                    </button>
+                  )}
+                  <button
+                    onClick={() => { onStartFresh(); finishOnboard(); }}
+                    className="w-full bg-white border border-rose-200 text-rose-600 font-semibold py-3 rounded-2xl text-sm"
+                  >
+                    {t.onboardStartFresh}
+                  </button>
+                  <button onClick={() => setStep('welcome')} className="w-full text-xs text-slate-500 py-2">
+                    ← {lang === 'zh' ? '返回' : 'Back'}
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
 
     // --- ERROR BOUNDARY ---
     class ErrorBoundary extends Component {
