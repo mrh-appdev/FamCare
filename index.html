@@ -86,7 +86,7 @@
     const { useState, useEffect, useMemo, Component, useRef } = React;
 
     // --- VERSION CONTROLS & METADATA ---
-    const APP_VERSION = 'v2.1.3';
+    const APP_VERSION = 'v2.1.5';
     const APP_RELEASE_DATE = '2026-11-29';
     const APP_BUILD_ID = 'bld-20261129-upd';
 
@@ -1987,7 +1987,7 @@
 
           {/* VERSION CONTROLS & CHECK UPDATES CARD */}
           <div className="bg-white rounded-2xl p-5 border border-sakura-100 shadow-sm space-y-4">
-            <div className="flex items-center justify-between border-b border-sakura-100 pb-3 bg-gradient-to-r from-sakura-50/80 to-transparent -mx-6 px-6 pt-1 rounded-t-2xl">
+            <div className="flex items-center justify-between gap-3 -mx-6 -mt-6 mb-4 px-5 py-4 rounded-t-3xl bg-gradient-to-r from-sakura-100 via-[#FFF5F3] to-washi-50 border-b border-sakura-100/80">
               <div className="flex items-center space-x-3">
                 <div className="p-2.5 rounded-xl bg-purple-100 text-purple-700">
                   <Icon name="Sparkles" className="w-5 h-5" />
@@ -2171,7 +2171,7 @@
       return (
         <div className="space-y-6">
           <div className="bg-white rounded-2xl p-5 border border-sakura-100 shadow-sm space-y-4">
-            <div className="flex items-center justify-between border-b border-sakura-100 pb-3 bg-gradient-to-r from-sakura-50/80 to-transparent -mx-6 px-6 pt-1 rounded-t-2xl">
+            <div className="flex items-center justify-between gap-3 -mx-6 -mt-6 mb-4 px-5 py-4 rounded-t-3xl bg-gradient-to-r from-sakura-100 via-[#FFF5F3] to-washi-50 border-b border-sakura-100/80">
               <button onClick={onBack} className="text-xs text-slate-600 hover:text-slate-900 font-semibold flex items-center gap-1 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-xl transition">
                 <Icon name="ArrowLeft" className="w-4 h-4" />
                 <span>{t.back || (lang === 'zh' ? '返回' : 'Back')}</span>
@@ -2353,7 +2353,7 @@
       return (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-sm w-full p-6 space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-sakura-100 pb-3 bg-gradient-to-r from-sakura-50/80 to-transparent -mx-6 px-6 pt-1 rounded-t-2xl">
+            <div className="flex items-center justify-between gap-3 -mx-6 -mt-6 mb-4 px-5 py-4 rounded-t-3xl bg-gradient-to-r from-sakura-100 via-[#FFF5F3] to-washi-50 border-b border-sakura-100/80">
               <div className="flex items-center space-x-3">
                 <div className={`w-11 h-11 rounded-xl ${member.avatarBg || 'bg-sakura-300'} flex items-center justify-center shadow-sm text-xl leading-none`}>
                   {member.avatarEmoji || '🧑'}
@@ -2480,7 +2480,7 @@
       return (
         <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-sm w-full p-6 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto border border-sakura-100">
-            <div className="flex items-center justify-between border-b border-sakura-100 pb-3">
+            <div className="flex items-center justify-between gap-3 -mx-6 -mt-6 mb-4 px-5 py-4 rounded-t-3xl bg-gradient-to-r from-sakura-100 via-[#FFF5F3] to-washi-50 border-b border-sakura-100/80">
               <h3 className="font-bold text-slate-900 text-base">{memberToEdit ? t.editMember : t.addMember}</h3>
               <button onClick={onClose} className="text-slate-400 hover:text-slate-600"><Icon name="X" className="w-5 h-5"/></button>
             </div>
@@ -2722,7 +2722,7 @@
       return (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto space-y-4">
-            <div className="flex items-center justify-between border-b border-sakura-100 pb-3 bg-gradient-to-r from-sakura-50/80 to-transparent -mx-6 px-6 pt-1 rounded-t-2xl">
+            <div className="flex items-center justify-between gap-3 -mx-6 -mt-6 mb-4 px-5 py-4 rounded-t-3xl bg-gradient-to-r from-sakura-100 via-[#FFF5F3] to-washi-50 border-b border-sakura-100/80">
               <h3 className="font-bold text-slate-900 text-base">{caseToEdit ? t.editCase : `${t.logNewIllness} (${member ? member.name : ''})`}</h3>
               <button onClick={onClose} className="text-slate-400 hover:text-slate-600"><Icon name="X" className="w-5 h-5"/></button>
             </div>
@@ -2904,7 +2904,7 @@
       return (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-sakura-100 pb-3 bg-gradient-to-r from-sakura-50/80 to-transparent -mx-6 px-6 pt-1 rounded-t-2xl">
+            <div className="flex items-center justify-between gap-3 -mx-6 -mt-6 mb-4 px-5 py-4 rounded-t-3xl bg-gradient-to-r from-sakura-100 via-[#FFF5F3] to-washi-50 border-b border-sakura-100/80">
               <h3 className="font-bold text-slate-900 text-base">{logToEdit ? t.editLog : t.logVitals}</h3>
               <button onClick={onClose} className="text-slate-400 hover:text-slate-600"><Icon name="X" className="w-5 h-5"/></button>
             </div>
@@ -3028,7 +3028,7 @@
       return (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto space-y-4">
-            <div className="flex items-center justify-between border-b border-sakura-100 pb-3 bg-gradient-to-r from-sakura-50/80 to-transparent -mx-6 px-6 pt-1 rounded-t-2xl">
+            <div className="flex items-center justify-between gap-3 -mx-6 -mt-6 mb-4 px-5 py-4 rounded-t-3xl bg-gradient-to-r from-sakura-100 via-[#FFF5F3] to-washi-50 border-b border-sakura-100/80">
               <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
                 <Icon name="Pill" className="w-5 h-5 text-blue-600" />
                 {medToEdit ? t.editMed : t.prescribedMeds}
@@ -3195,7 +3195,7 @@
       return (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto space-y-4">
-            <div className="flex items-center justify-between border-b border-sakura-100 pb-3 bg-gradient-to-r from-sakura-50/80 to-transparent -mx-6 px-6 pt-1 rounded-t-2xl">
+            <div className="flex items-center justify-between gap-3 -mx-6 -mt-6 mb-4 px-5 py-4 rounded-t-3xl bg-gradient-to-r from-sakura-100 via-[#FFF5F3] to-washi-50 border-b border-sakura-100/80">
               <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
                 <Icon name="FileText" className="w-5 h-5 text-blue-600" />
                 {t.generateReport}
@@ -3295,7 +3295,7 @@
       return (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-xs w-full p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-sakura-100 pb-3 bg-gradient-to-r from-sakura-50/80 to-transparent -mx-6 px-6 pt-1 rounded-t-2xl">
+            <div className="flex items-center justify-between gap-3 -mx-6 -mt-6 mb-4 px-5 py-4 rounded-t-3xl bg-gradient-to-r from-sakura-100 via-[#FFF5F3] to-washi-50 border-b border-sakura-100/80">
               <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
                 <Icon name="Lock" className="w-5 h-5 text-blue-600" />
                 <span>{t.setPin}</span>
@@ -3443,16 +3443,15 @@
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-md w-full shadow-2xl max-h-[92vh] overflow-y-auto border border-sakura-100">
             
-            {/* Soft header inspired by reference */}
-            <div className="bg-gradient-to-r from-sakura-100 via-sakura-50 to-washi-50 px-5 py-4 rounded-t-3xl flex items-center gap-3 border-b border-sakura-100">
-              <div className="w-11 h-11 rounded-2xl bg-white shadow-sm flex items-center justify-center text-2xl">
+            {/* Soft banner header — style aligned to reference image */}
+            <div className="mx-3 mt-3 mb-0 px-4 py-3.5 rounded-2xl bg-gradient-to-r from-sakura-100 via-[#FFF5F3] to-washi-50 flex items-center gap-3 shadow-sm border border-sakura-100/70">
+              <div className="w-11 h-11 rounded-full bg-white shadow-sm flex items-center justify-center text-2xl shrink-0 ring-1 ring-sakura-100">
                 🌸
               </div>
               <div className="flex-1 min-w-0">
-                <h2 className="font-bold text-slate-800 text-base leading-tight">{t.onboardWelcome}</h2>
-                <p className="text-[11px] text-slate-500 mt-0.5">{t.onboardSubtitle}</p>
+                <h2 className="font-bold text-slate-800 text-sm leading-tight">{t.onboardWelcome}</h2>
+                <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">{t.onboardSubtitle}</p>
               </div>
-
             </div>
 
             <div className="p-5 space-y-4">
@@ -3532,7 +3531,14 @@
                     >
                       <span>🎮</span> {t.onboardTrial}
                     </button>
-
+                    {hasExistingData && (
+                      <button
+                        onClick={finishOnboard}
+                        className="w-full text-xs font-semibold text-slate-600 hover:text-sakura-700 py-2.5 underline underline-offset-2"
+                      >
+                        {t.onboardContinue}
+                      </button>
+                    )}
                   </div>
                 </>
               )}
