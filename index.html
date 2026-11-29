@@ -87,7 +87,7 @@
       -webkit-backdrop-filter: blur(10px);
     }
     .safe-pb {
-      padding-bottom: calc(8.5rem + env(safe-area-inset-bottom, 0px)) !important;
+      padding-bottom: calc(7.5rem + env(safe-area-inset-bottom, 0px)) !important;
     }
     @media (min-width: 1024px) {
       .safe-pb { padding-bottom: 2rem !important; }
@@ -137,9 +137,13 @@
     const { useState, useEffect, useMemo, Component, useRef } = React;
 
     // --- VERSION CONTROLS & METADATA ---
-    const APP_VERSION = 'v3.7.0';
+    const APP_VERSION = 'v3.8.0';
     const APP_RELEASE_DATE = '2026-11-29';
-    const APP_BUILD_ID = 'bld-20261129-ui';
+    const APP_BUILD_ID = 'bld-20261129-v380';
+
+    function hasValidTemp(val) {
+      return val !== null && val !== undefined && val !== '' && !isNaN(Number(val));
+    }
 
     function getLocalDateString(ts) {
       if (typeof ts === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(ts.trim())) {
@@ -310,7 +314,7 @@
     }
 
     // ========== SERVICE WORKER (real PWA offline) ==========
-    const SW_VERSION = 'famcare-v3.7.0';
+    const SW_VERSION = 'famcare-v3.8.0';
     function registerFamCareServiceWorker() {
       if (!('serviceWorker' in navigator)) return;
       // Prefer real sw.js on the same origin (required for reliable PWA install)
@@ -480,7 +484,7 @@
         prescribedMeds: "Prescribed Medicines",
         takeNow: "Take Now",
         timelineTitle: "Symptoms & Temperature Timeline",
-        logVitals: "Log Temp & Symptoms",
+        logVitals: "Log Symptoms / Temp",
         generateReport: "Report",
         pinRequiredTitle: "Security PIN Required",
         enterPinDesc: "Please enter your 6-digit security PIN to authorize this action.",
@@ -640,7 +644,7 @@
         prescribedMeds: "處方藥物清單",
         takeNow: "服藥標記",
         timelineTitle: "體溫與症狀時間軸",
-        logVitals: "記錄體溫症狀",
+        logVitals: "記錄症狀 / 體溫",
         generateReport: "報告",
         pinRequiredTitle: "需要輸入安全 PIN 碼",
         enterPinDesc: "請輸入您的 6 位數 PIN 碼以進行資料導出/導入或刪除/修改操作。",
@@ -1091,9 +1095,10 @@
       };
 
       const formatTemp = (tempC) => {
-        if (tempC === null || tempC === undefined || isNaN(tempC)) return '--';
-        if (tempUnit === 'F') return `${((tempC * 9 / 5) + 32).toFixed(1)}°F`;
-        return `${Number(tempC).toFixed(1)}°C`;
+        if (!hasValidTemp(tempC)) return '--';
+        const n = Number(tempC);
+        if (tempUnit === 'F') return `${((n * 9 / 5) + 32).toFixed(1)}°F`;
+        return `${n.toFixed(1)}°C`;
       };
 
       // Current member safe calculation
@@ -1127,7 +1132,7 @@
         const relation = mem ? mem.relation : '';
         const ageStr = mem && mem.age ? (isZh ? `${mem.age}歲` : `${mem.age} yrs`) : '';
         const symptoms = (c.symptoms && c.symptoms.length) ? c.symptoms.join(isZh ? '、' : ', ') : (isZh ? '無' : 'None');
-        const latestLog = cLogs.length ? cLogs[cLogs.length - 1] : null;
+        const latestTempLog = [...cLogs].reverse().find(l => hasValidTemp(l.tempC)) || null;
         const today = new Date().toLocaleDateString();
 
         // ---- SCHOOL note (short, non-clinical) ----
@@ -1142,7 +1147,7 @@
 本人之${relation || '子女'} ${patient}${ageStr ? '（' + ageStr + '）' : ''} 自 ${c.startDate} 起出現不適（${c.title}）。
 主要症狀：${symptoms}
 目前狀況：${c.status === 'Active' ? '仍在休養 / 觀察中' : '已逐漸康復'}
-${latestLog ? `最近體溫：${formatTemp(latestLog.tempC)}（${new Date(latestLog.timestamp).toLocaleString()}）` : ''}
+${latestTempLog ? `最近體溫：${formatTemp(latestTempLog.tempC)}（${new Date(latestTempLog.timestamp).toLocaleString()}）` : ''}
 
 為免交叉感染及讓孩子充分休息，懇請批准請假 / 相關安排。
 如有需要可與家長聯絡。
@@ -1162,7 +1167,7 @@ Dear Teacher / School Nurse,
 My ${relation || 'child'}, ${patient}${ageStr ? ` (${ageStr})` : ''}, has been unwell since ${c.startDate} (${c.title}).
 Main symptoms: ${symptoms}
 Current status: ${c.status === 'Active' ? 'Still resting / under observation' : 'Recovering'}
-${latestLog ? `Latest temperature: ${formatTemp(latestLog.tempC)} (${new Date(latestLog.timestamp).toLocaleString()})` : ''}
+${latestTempLog ? `Latest temperature: ${formatTemp(latestTempLog.tempC)} (${new Date(latestTempLog.timestamp).toLocaleString()})` : ''}
 
 Please excuse absence / allow rest as needed to support recovery and reduce spread of illness.
 
@@ -1200,7 +1205,11 @@ Parent / Guardian
             if (!cLogs.length) t += (isZh ? '（無）\n' : '(None)\n');
             cLogs.forEach(l => {
               const sy = (l.symptoms && l.symptoms.length) ? l.symptoms.join(isZh ? '、' : ', ') : '';
-              t += `• ${new Date(l.timestamp).toLocaleString()} — ${formatTemp(l.tempC)}${sy ? ' | ' + sy : ''}${l.notes ? ' | ' + l.notes : ''}\n`;
+              const parts = [];
+              if (hasValidTemp(l.tempC)) parts.push(formatTemp(l.tempC));
+              if (sy) parts.push(sy);
+              if (l.notes) parts.push(l.notes);
+              t += `• ${new Date(l.timestamp).toLocaleString()} — ${parts.length ? parts.join(' | ') : (isZh ? '觀察紀錄' : 'Check-in')}\n`;
             });
           }
           t += isZh ? `\n（FamCare 產生，僅供臨床參考，非正式病歷）\n` : `\n(Generated by FamCare — for clinical reference only, not an official medical record)\n`;
@@ -1240,7 +1249,11 @@ Parent / Guardian
           if (!cLogs.length) text += (isZh ? '（無）\n' : '(None)\n');
           cLogs.forEach(l => {
             const sy = (l.symptoms && l.symptoms.length) ? l.symptoms.join(isZh ? '、' : ', ') : '';
-            text += `• ${new Date(l.timestamp).toLocaleString()} | ${formatTemp(l.tempC)}${sy ? ' | ' + sy : ''}${l.notes ? ' | ' + l.notes : ''}\n`;
+            const parts = [];
+            if (hasValidTemp(l.tempC)) parts.push(formatTemp(l.tempC));
+            if (sy) parts.push(sy);
+            if (l.notes) parts.push(l.notes);
+            text += `• ${new Date(l.timestamp).toLocaleString()} | ${parts.length ? parts.join(' | ') : (isZh ? '觀察紀錄' : 'Check-in')}\n`;
           });
         }
         text += isZh ? `\n（FamCare 個人紀錄，非正式醫療文件）\n` : `\n(FamCare personal record — not an official medical document)\n`;
@@ -1516,13 +1529,33 @@ Parent / Guardian
           <div className="lg:pl-56 min-h-screen flex flex-col">
             {/* HEADER BAR (mobile brand bar + sticky member selector on Cases/Medicines) */}
             <header className={`app-header border-b border-sakura-100 shadow-sm ${showMemberSelector ? '' : 'lg:hidden'}`}>
-              <div className="max-w-6xl lg:max-w-7xl mx-auto px-4 py-3 flex items-center justify-between lg:hidden">
-                <div className="flex items-center space-x-3">
+              <div className="max-w-6xl lg:max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-2 lg:hidden">
+                <div className="flex items-center space-x-3 min-w-0">
                   <AppLogo className="w-10 h-10 rounded-xl shadow-md shrink-0" />
-                  <div>
+                  <div className="min-w-0">
                     <h1 className="font-bold text-lg leading-tight text-slate-900">{t.appTitle}</h1>
-                    <p className="text-xs text-slate-500">{t.appSub}</p>
+                    <p className="text-xs text-slate-500 truncate">{t.appSub}</p>
                   </div>
+                </div>
+
+                <div className="flex items-center space-x-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setLang(lang === 'en' ? 'zh' : 'en')}
+                    className="bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 transition"
+                  >
+                    <Icon name="Globe" className="w-4 h-4 text-blue-600" />
+                    <span>{t.langToggle}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setTempUnit(tempUnit === 'C' ? 'F' : 'C')}
+                    className="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition"
+                  >
+                    <Icon name="Thermometer" className="w-4 h-4 text-sakura-400" />
+                    <span>°{tempUnit}</span>
+                  </button>
                 </div>
               </div>
 
@@ -1598,7 +1631,7 @@ Parent / Guardian
                   executeWithPinProtection(() => {
                     const updatedLogs = logs.filter(l => l.id !== logId);
                     setLogs(updatedLogs);
-                    showToast(lang === 'zh' ? '體溫紀錄已刪除' : 'Log entry deleted');
+                    showToast(lang === 'zh' ? '紀錄已刪除' : 'Log entry deleted');
                   });
                 }}
                 onOpenAddMed={() => { setEditingMed(null); setIsAddMedOpen(true); }}
@@ -1798,53 +1831,33 @@ Parent / Guardian
             </main>
           </div>
 
-          {/* BOTTOM NAV (mobile < lg) with Language & Temperature toggles at bottom */}
-          <nav className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-sm border-t border-sakura-100 z-40 pt-2 shadow-lg lg:hidden safe-nav">
-            <div className="max-w-md mx-auto px-2">
-              <div className="flex items-center justify-around">
-                <button onClick={() => { setActiveTab('dashboard'); setSelectedCaseId(null); setDashboardFocus(null); }}
-                  className={`flex flex-col items-center px-3 py-1 text-xs font-medium ${activeTab === 'dashboard' && !selectedCaseId ? 'text-sakura-500 font-semibold' : 'text-slate-500'}`}>
-                  <Icon name="Activity" className="w-5 h-5 mb-0.5" />{t.dashboard}
-                </button>
-                <button onClick={() => { setActiveTab('cases'); setSelectedCaseId(null); }}
-                  className={`flex flex-col items-center px-3 py-1 text-xs font-medium relative ${activeTab === 'cases' && !selectedCaseId ? 'text-sakura-500 font-semibold' : 'text-slate-500'}`}>
-                  <span className="relative">
-                    <Icon name="FileText" className="w-5 h-5 mb-0.5" />
-                    {activeCaseCount > 0 && <span className="absolute -top-1 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-sakura-400 text-white text-[9px] font-bold flex items-center justify-center">{activeCaseCount}</span>}
-                  </span>
-                  {t.cases}
-                </button>
-                <button onClick={() => { setActiveTab('reminders'); setSelectedCaseId(null); }}
-                  className={`flex flex-col items-center px-3 py-1 text-xs font-medium relative ${activeTab === 'reminders' && !selectedCaseId ? 'text-sakura-500 font-semibold' : 'text-slate-500'}`}>
-                  <span className="relative">
-                    <Icon name="Pill" className="w-5 h-5 mb-0.5" />
-                    {dueMedCount > 0 && <span className="absolute -top-1 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-sakura-400 text-white text-[9px] font-bold flex items-center justify-center">{dueMedCount}</span>}
-                  </span>
-                  {t.medicines}
-                </button>
-                <button onClick={() => { setActiveTab('config'); setSelectedCaseId(null); }}
-                  className={`flex flex-col items-center px-3 py-1 text-xs font-medium ${activeTab === 'config' && !selectedCaseId ? 'text-sakura-500 font-semibold' : 'text-slate-500'}`}>
-                  <Icon name="Settings" className="w-5 h-5 mb-0.5" />{t.settings}
-                </button>
-              </div>
-              <div className="flex items-center justify-center gap-2 pt-1.5 mt-1 border-t border-sakura-50">
-                <button
-                  type="button"
-                  onClick={() => setLang(lang === 'en' ? 'zh' : 'en')}
-                  className="bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 px-3 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 transition"
-                >
-                  <Icon name="Globe" className="w-3.5 h-3.5 text-blue-600" />
-                  <span>{t.langToggle}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTempUnit(tempUnit === 'C' ? 'F' : 'C')}
-                  className="bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 px-3 py-1 rounded-lg text-[11px] font-semibold flex items-center gap-1 transition"
-                >
-                  <Icon name="Thermometer" className="w-3.5 h-3.5 text-sakura-400" />
-                  <span>°{tempUnit}</span>
-                </button>
-              </div>
+          {/* BOTTOM NAV (mobile < lg) */}
+          <nav className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-sm border-t border-sakura-100 z-40 py-2.5 shadow-lg lg:hidden safe-nav">
+            <div className="max-w-md mx-auto flex items-center justify-around">
+              <button onClick={() => { setActiveTab('dashboard'); setSelectedCaseId(null); setDashboardFocus(null); }}
+                className={`flex flex-col items-center px-3 py-1 text-xs font-medium ${activeTab === 'dashboard' && !selectedCaseId ? 'text-sakura-500 font-semibold' : 'text-slate-500'}`}>
+                <Icon name="Activity" className="w-5 h-5 mb-0.5" />{t.dashboard}
+              </button>
+              <button onClick={() => { setActiveTab('cases'); setSelectedCaseId(null); }}
+                className={`flex flex-col items-center px-3 py-1 text-xs font-medium relative ${activeTab === 'cases' && !selectedCaseId ? 'text-sakura-500 font-semibold' : 'text-slate-500'}`}>
+                <span className="relative">
+                  <Icon name="FileText" className="w-5 h-5 mb-0.5" />
+                  {activeCaseCount > 0 && <span className="absolute -top-1 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-sakura-400 text-white text-[9px] font-bold flex items-center justify-center">{activeCaseCount}</span>}
+                </span>
+                {t.cases}
+              </button>
+              <button onClick={() => { setActiveTab('reminders'); setSelectedCaseId(null); }}
+                className={`flex flex-col items-center px-3 py-1 text-xs font-medium relative ${activeTab === 'reminders' && !selectedCaseId ? 'text-sakura-500 font-semibold' : 'text-slate-500'}`}>
+                <span className="relative">
+                  <Icon name="Pill" className="w-5 h-5 mb-0.5" />
+                  {dueMedCount > 0 && <span className="absolute -top-1 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-sakura-400 text-white text-[9px] font-bold flex items-center justify-center">{dueMedCount}</span>}
+                </span>
+                {t.medicines}
+              </button>
+              <button onClick={() => { setActiveTab('config'); setSelectedCaseId(null); }}
+                className={`flex flex-col items-center px-3 py-1 text-xs font-medium ${activeTab === 'config' && !selectedCaseId ? 'text-sakura-500 font-semibold' : 'text-slate-500'}`}>
+                <Icon name="Settings" className="w-5 h-5 mb-0.5" />{t.settings}
+              </button>
             </div>
           </nav>
 
@@ -1885,10 +1898,10 @@ Parent / Guardian
                 let updatedLogs;
                 if (editingLog) {
                   updatedLogs = logs.map(l => l.id === savedLog.id ? savedLog : l);
-                  showToast(lang === 'zh' ? '體溫紀錄已更新！' : 'Log updated!');
+                  showToast(lang === 'zh' ? '紀錄已更新！' : 'Log updated!');
                 } else {
                   updatedLogs = [savedLog, ...logs];
-                  showToast(lang === 'zh' ? '體溫症狀已記錄！' : 'Vitals logged!');
+                  showToast(lang === 'zh' ? '症狀／體溫已記錄！' : 'Entry logged!');
                 }
                 setLogs(updatedLogs);
                 setIsAddLogOpen(false);
@@ -2273,12 +2286,12 @@ Parent / Guardian
                       {lang === 'zh' ? '待服藥' : 'Med due'}
                     </span>
                   )}
-                  <div className="flex items-center gap-3">
+                  <div className={`flex items-start gap-3 ${dueMeds.length > 0 ? 'pr-14' : ''}`}>
                     <div className={`w-14 h-14 rounded-2xl ${mem.avatarBg || 'bg-sakura-300'} flex items-center justify-center text-3xl shadow-sm shrink-0`}>
                       {mem.avatarEmoji || '🧑'}
                     </div>
-                    <div className="min-w-0">
-                      <h3 className="font-bold text-slate-800 truncate">{mem.name}</h3>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="font-bold text-slate-800 leading-snug break-words">{mem.name}</h3>
                       <p className="text-[11px] text-slate-500">{mem.relation}{mem.age ? ` · ${mem.age}` : ''}</p>
                       <span className={`inline-block mt-1 text-[10px] font-semibold px-2 py-0.5 rounded-full ${active.length ? 'bg-sakura-100 text-sakura-700' : 'bg-emerald-50 text-emerald-700'}`}>
                         {active.length ? (lang === 'zh' ? `${active.length} 個活躍個案` : `${active.length} active case(s)`) : (lang === 'zh' ? '健康' : 'Healthy')}
@@ -2301,7 +2314,7 @@ Parent / Guardian
                   {active.length > 0 && (
                     <div className="flex flex-wrap gap-1">
                       {active.slice(0, 3).map(c => (
-                        <span key={c.id} className="text-[10px] bg-amber-50 text-amber-800 border border-amber-100 px-2 py-0.5 rounded-full truncate max-w-full">{c.title}</span>
+                        <span key={c.id} className="text-[10px] bg-amber-50 text-amber-800 border border-amber-100 px-2 py-0.5 rounded-xl break-words leading-snug max-w-full">{c.title}</span>
                       ))}
                     </div>
                   )}
@@ -2337,7 +2350,7 @@ Parent / Guardian
 
       const activeCaseIds = activeCases.map(c => c.id);
       const recentLogs = logs.filter(l => activeCaseIds.includes(l.caseId)).sort((a,b) => new Date(b.timestamp) - new Date(a.timestamp));
-      const latestLog = recentLogs[0];
+      const latestLog = recentLogs.find(l => hasValidTemp(l.tempC)) || null;
       const todayStr = getLocalDateString();
 
       // Active medicines not yet taken today (excludes archived & expired)
@@ -2361,15 +2374,17 @@ Parent / Guardian
       const timelineItems = [];
       recentLogs.slice(0, 6).forEach(l => {
         const parent = cases.find(c => c.id === l.caseId);
+        const withTemp = hasValidTemp(l.tempC);
+        const symText = (l.symptoms || []).slice(0, 3).join(lang === 'zh' ? '、' : ', ');
         timelineItems.push({
           id: l.id,
           type: 'log',
           time: l.timestamp,
-          title: formatTemp(l.tempC),
-          subtitle: (l.symptoms || []).slice(0, 3).join(', ') || (l.notes || ''),
+          title: withTemp ? formatTemp(l.tempC) : (symText || (lang === 'zh' ? '症狀 / 觀察紀錄' : 'Symptom / Note Log')),
+          subtitle: withTemp ? (symText || (l.notes || '')) : (symText ? (l.notes || '') : (l.notes || '')),
           caseTitle: parent ? parent.title : '',
           caseId: l.caseId,
-          high: l.tempC >= 38
+          high: withTemp && Number(l.tempC) >= 38
         });
       });
       activeCases.forEach(c => {
@@ -2404,7 +2419,7 @@ Parent / Guardian
 
                 <div className="flex-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-xl sm:text-2xl font-bold text-slate-800 truncate">{member.name}</h2>
+                    <h2 className="text-xl sm:text-2xl font-bold text-slate-800 leading-snug break-words">{member.name}</h2>
                     <span className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${isHealthy ? 'bg-emerald-100 text-emerald-700' : 'bg-sakura-100 text-sakura-700'}`}>
                       {isHealthy ? t.personStatusHealthy : t.personStatusMonitoring}
                     </span>
@@ -2416,7 +2431,7 @@ Parent / Guardian
                     <div className="flex items-center gap-1.5 bg-white/80 border border-sakura-100 rounded-xl px-3 py-1.5 shadow-sm">
                       <Icon name="Thermometer" className="w-4 h-4 text-sakura-400" />
                       <span className="text-xs text-slate-500">{t.latestTempLabel}</span>
-                      <span className={`font-bold text-sm ${latestLog && latestLog.tempC >= 38 ? 'text-sakura-600' : 'text-emerald-600'}`}>
+                      <span className={`font-bold text-sm ${latestLog && Number(latestLog.tempC) >= 38 ? 'text-sakura-600' : 'text-emerald-600'}`}>
                         {latestLog ? formatTemp(latestLog.tempC) : '--'}
                       </span>
                     </div>
@@ -2499,10 +2514,10 @@ Parent / Guardian
                   <div className="space-y-2.5">
                     {dueMeds.map(m => (
                       <div key={m.id} className="flex items-center justify-between gap-3 bg-sakura-50/60 border border-sakura-100 rounded-2xl p-3">
-                        <div className="min-w-0">
-                          <p className="font-semibold text-sm text-slate-800 truncate">{m.name}</p>
-                          <p className="text-[11px] text-slate-500">{m.dosage} {m.time ? '· ' + m.time : ''}</p>
-                          {m.caseTitle && <p className="text-[10px] text-sakura-600 mt-0.5 truncate">{m.caseTitle}</p>}
+                        <div className="min-w-0 flex-1">
+                          <p className="font-semibold text-sm text-slate-800 leading-snug break-words">{m.name}</p>
+                          <p className="text-[11px] text-slate-500 break-words">{m.dosage} {m.time ? '· ' + m.time : ''}</p>
+                          {m.caseTitle && <p className="text-[10px] text-sakura-600 mt-0.5 break-words">{m.caseTitle}</p>}
                         </div>
                         <button
                           onClick={() => onRecordIntake(m.id)}
@@ -2546,8 +2561,8 @@ Parent / Guardian
                         onClick={() => onSelectCase(c.id)}
                         className="w-full text-left bg-sakura-50/50 hover:bg-sakura-50 border border-sakura-100 rounded-2xl p-3.5 transition flex items-center justify-between group"
                       >
-                        <div>
-                          <p className="font-semibold text-sm text-slate-800">{c.title}</p>
+                        <div className="min-w-0 flex-1 pr-2">
+                          <p className="font-semibold text-sm text-slate-800 leading-snug break-words">{c.title}</p>
                           <p className="text-[11px] text-slate-500 mt-0.5">{t.onset}: {c.startDate}</p>
                         </div>
                         <Icon name="ChevronRight" className="w-4 h-4 text-slate-300 group-hover:text-sakura-400 transition" />
@@ -2590,8 +2605,8 @@ Parent / Guardian
                           onClick={() => item.caseId && onSelectCase(item.caseId)}
                           className="w-full text-left bg-sakura-50/40 hover:bg-sakura-50 border border-transparent hover:border-sakura-100 rounded-2xl p-3 transition"
                         >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className={`font-bold text-sm ${item.high ? 'text-sakura-600' : 'text-slate-800'}`}>
+                          <div className="flex items-start justify-between gap-2">
+                            <span className={`font-bold text-sm leading-snug break-words ${item.high ? 'text-sakura-600' : 'text-slate-800'}`}>
                               {item.title}
                             </span>
                             <span className="text-[10px] text-slate-400 shrink-0">
@@ -2601,7 +2616,7 @@ Parent / Guardian
                             </span>
                           </div>
                           {item.subtitle && (
-                            <p className="text-[11px] text-slate-500 mt-0.5 truncate">{item.subtitle}</p>
+                            <p className="text-[11px] text-slate-500 mt-0.5 break-words">{item.subtitle}</p>
                           )}
                           {item.caseTitle && item.type === 'log' && (
                             <p className="text-[10px] text-sakura-600 mt-0.5">{item.caseTitle}</p>
@@ -2737,7 +2752,8 @@ Parent / Guardian
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                         {grouped[y][m].map(c => {
                           const caseLogs = logs.filter(l => l.caseId === c.id).sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
-                          const latestLog = caseLogs[0];
+                          const latestTempLog = caseLogs.find(l => hasValidTemp(l.tempC)) || null;
+                          const latestAnyLog = caseLogs[0] || null;
                           const visitCount = (c.visits || []).length;
                           const isActive = c.status === 'Active';
                           return (
@@ -2758,20 +2774,20 @@ Parent / Guardian
                               </span>
 
                               <div className="space-y-3 w-full">
-                                <div className="flex items-center gap-3 pr-14">
+                                <div className="flex items-start gap-3 pr-16">
                                   <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shadow-sm shrink-0 ${
                                     isActive ? 'bg-sakura-100 text-sakura-600' : 'bg-emerald-50 text-emerald-600'
                                   }`}>
                                     <Icon name={isActive ? 'Activity' : 'CheckCircle2'} className="w-6 h-6" />
                                   </div>
-                                  <div className="min-w-0">
-                                    <h3 className="font-bold text-slate-800 text-sm truncate">{c.title}</h3>
-                                    <p className="text-[11px] text-slate-500">{t.onset}: {c.startDate}</p>
+                                  <div className="min-w-0 flex-1">
+                                    <h3 className="font-bold text-slate-800 text-sm leading-snug break-words">{c.title}</h3>
+                                    <p className="text-[11px] text-slate-500 mt-0.5">{t.onset}: {c.startDate}</p>
                                     <span className={`inline-block mt-1 text-[10px] font-semibold px-2 py-0.5 rounded-full ${
                                       isActive ? 'bg-sakura-100 text-sakura-700' : 'bg-slate-100 text-slate-600'
                                     }`}>
                                       {lang === 'zh'
-                                        ? `${caseLogs.length} 筆體溫${visitCount ? ` · ${visitCount} 次診症` : ''}`
+                                        ? `${caseLogs.length} 筆紀錄${visitCount ? ` · ${visitCount} 次診症` : ''}`
                                         : `${caseLogs.length} log(s)${visitCount ? ` · ${visitCount} visit(s)` : ''}`}
                                     </span>
                                   </div>
@@ -2781,21 +2797,29 @@ Parent / Guardian
                                   isActive ? 'bg-sakura-100/70 border-sakura-200' : 'bg-sakura-50/60 border-sakura-100'
                                 }`}>
                                   <p className="text-[10px] font-bold uppercase tracking-wide text-sakura-600">
-                                    {latestLog ? (t.latestTempLabel || (lang === 'zh' ? '最新體溫' : 'Latest temp')) : (t.diagnosis || (lang === 'zh' ? '診斷' : 'Diagnosis'))}
+                                    {latestTempLog
+                                      ? (t.latestTempLabel || (lang === 'zh' ? '最新體溫' : 'Latest temp'))
+                                      : latestAnyLog
+                                        ? (lang === 'zh' ? '最新紀錄' : 'Latest log')
+                                        : (t.diagnosis || (lang === 'zh' ? '診斷' : 'Diagnosis'))}
                                   </p>
-                                  {latestLog ? (
+                                  {latestTempLog ? (
                                     <p className="text-xs text-slate-700 font-medium flex items-center justify-between gap-2">
-                                      <span className={`font-bold ${latestLog.tempC >= 38 ? 'text-sakura-600' : 'text-emerald-700'}`}>
-                                        {formatTemp(latestLog.tempC)}
+                                      <span className={`font-bold ${Number(latestTempLog.tempC) >= 38 ? 'text-sakura-600' : 'text-emerald-700'}`}>
+                                        {formatTemp(latestTempLog.tempC)}
                                       </span>
-                                      <span className="text-[10px] text-slate-400 truncate">
-                                        {new Date(latestLog.timestamp).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                                      <span className="text-[10px] text-slate-400 shrink-0">
+                                        {new Date(latestTempLog.timestamp).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
                                       </span>
                                     </p>
+                                  ) : latestAnyLog ? (
+                                    <p className="text-xs text-slate-700 font-medium break-words">
+                                      {[(latestAnyLog.symptoms || []).slice(0, 2).join(lang === 'zh' ? '、' : ', '), latestAnyLog.notes].filter(Boolean).join(' · ') || (lang === 'zh' ? '觀察紀錄' : 'Symptom check-in')}
+                                    </p>
                                   ) : c.diagnosis ? (
-                                    <p className="text-xs text-slate-700 font-medium truncate">{c.diagnosis}</p>
+                                    <p className="text-xs text-slate-700 font-medium break-words">{c.diagnosis}</p>
                                   ) : (
-                                    <p className="text-xs text-slate-400 italic">{lang === 'zh' ? '尚未記錄體溫' : 'No vitals logged yet'}</p>
+                                    <p className="text-xs text-slate-400 italic">{lang === 'zh' ? '尚未有症狀或體溫紀錄' : 'No logs recorded yet'}</p>
                                   )}
                                 </div>
                               </div>
@@ -2803,9 +2827,9 @@ Parent / Guardian
                               <div className="flex items-center justify-between gap-2 w-full pt-0.5">
                                 <div className="flex flex-wrap gap-1 min-w-0">
                                   {(c.symptoms && c.symptoms.length > 0) ? c.symptoms.slice(0, 3).map((s, idx) => (
-                                    <span key={idx} className="text-[10px] bg-amber-50 text-amber-800 border border-amber-100 px-2 py-0.5 rounded-full truncate max-w-[110px]">{s}</span>
+                                    <span key={idx} className="text-[10px] bg-amber-50 text-amber-800 border border-amber-100 px-2 py-0.5 rounded-full break-words">{s}</span>
                                   )) : (
-                                    <span className="text-[10px] text-slate-400">{c.doctorName || (lang === 'zh' ? '點擊查看歷程' : 'Tap to open')}</span>
+                                    <span className="text-[10px] text-slate-400 break-words">{c.doctorName || (lang === 'zh' ? '點擊查看歷程' : 'Tap to open')}</span>
                                   )}
                                 </div>
                                 <Icon name="ChevronRight" className="w-4 h-4 text-sakura-400 shrink-0" />
@@ -2929,17 +2953,17 @@ Parent / Guardian
 
                     <div className="p-5 space-y-3 flex-1 flex flex-col justify-between">
                       <div className="space-y-3">
-                        <div className="flex items-center gap-3 pr-14">
+                        <div className="flex items-start gap-3 pr-16">
                           <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shadow-sm shrink-0 ${
                             isArchived ? 'bg-slate-100 text-slate-500' : isDue ? 'bg-sakura-100 text-sakura-600' : 'bg-emerald-50 text-emerald-600'
                           }`}>
                             <Icon name={isArchived ? 'Archive' : isTakenToday ? 'CheckCircle2' : 'Pill'} className="w-6 h-6" />
                           </div>
-                          <div className="min-w-0">
-                            <h3 className="font-bold text-slate-800 text-sm truncate">{m.name}</h3>
-                            <p className="text-[11px] text-slate-500 truncate">{m.dosage} · {m.frequency}</p>
+                          <div className="min-w-0 flex-1">
+                            <h3 className="font-bold text-slate-800 text-sm leading-snug break-words">{m.name}</h3>
+                            <p className="text-[11px] text-slate-500 break-words mt-0.5">{m.dosage} · {m.frequency}</p>
                             {parentCase && (
-                              <span className="inline-block mt-1 text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-100 px-2 py-0.5 rounded-full truncate max-w-full">
+                              <span className="inline-block mt-1 text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-100 px-2 py-0.5 rounded-xl break-words leading-snug max-w-full">
                                 {parentCase.title}
                               </span>
                             )}
@@ -2967,7 +2991,7 @@ Parent / Guardian
                             </p>
                           )}
                           {m.notes && (
-                            <p className="text-[11px] text-slate-600 italic truncate">{m.notes}</p>
+                            <p className="text-[11px] text-slate-600 italic break-words">{m.notes}</p>
                           )}
                         </div>
                       </div>
@@ -3056,8 +3080,8 @@ Parent / Guardian
                   <Icon name="User" className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="font-bold text-sm text-slate-900 truncate">{lang === 'zh' ? '成員管理' : 'Member Management'}</h3>
-                  <p className="text-xs text-slate-500 truncate">{lang === 'zh' ? '點選標籤查看或編輯成員檔案' : 'Tap a tag to view or edit profile'}</p>
+                  <h3 className="font-bold text-sm text-slate-900 leading-snug break-words">{lang === 'zh' ? '成員管理' : 'Member Management'}</h3>
+                  <p className="text-xs text-slate-500 leading-snug break-words">{lang === 'zh' ? '點選標籤查看或編輯成員檔案' : 'Tap a tag to view or edit profile'}</p>
                 </div>
               </div>
               <button onClick={onOpenAddMember} className="bg-sakura-400 hover:bg-sakura-500 text-white text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1 shadow-sm transition shrink-0">
@@ -3088,8 +3112,8 @@ Parent / Guardian
                   <Icon name={securityPin ? 'ShieldCheck' : 'Lock'} className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="font-bold text-sm text-slate-900 truncate">{lang === 'zh' ? '6 位數安全 PIN 碼防護' : '6-Digit Security PIN'}</h3>
-                  <p className="text-xs text-slate-500 truncate">{securityPin ? t.pinStatusProtected : t.pinStatusUnprotected}</p>
+                  <h3 className="font-bold text-sm text-slate-900 leading-snug break-words">{lang === 'zh' ? '6 位數安全 PIN 碼防護' : '6-Digit Security PIN'}</h3>
+                  <p className="text-xs text-slate-500 leading-snug break-words">{securityPin ? t.pinStatusProtected : t.pinStatusUnprotected}</p>
                 </div>
               </div>
               <button onClick={onOpenPinSetup} className="bg-[#5A4A4A] hover:bg-[#4A3A3A] text-white text-xs font-semibold px-3 py-2 rounded-xl transition flex items-center gap-1 shadow-sm shrink-0">
@@ -3112,8 +3136,8 @@ Parent / Guardian
                   <Icon name="Sparkles" className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="font-bold text-sm text-slate-900 truncate">{t.versionControls}</h3>
-                  <p className="text-xs text-slate-500 truncate">{t.installedVersion}: <span className="font-mono font-semibold text-purple-700">{appVersion}</span></p>
+                  <h3 className="font-bold text-sm text-slate-900 leading-snug break-words">{t.versionControls}</h3>
+                  <p className="text-xs text-slate-500 leading-snug break-words">{t.installedVersion}: <span className="font-mono font-semibold text-purple-700">{appVersion}</span></p>
                 </div>
               </div>
 
@@ -3199,8 +3223,8 @@ Parent / Guardian
                   <Icon name="Download" className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="font-bold text-sm text-slate-900 truncate">{lang === 'zh' ? '自動檔案下載備份' : 'Auto-Download Backup File'}</h3>
-                  <p className="text-xs text-slate-500 truncate">{t.autoDownloadBackup}</p>
+                  <h3 className="font-bold text-sm text-slate-900 leading-snug break-words">{lang === 'zh' ? '自動檔案下載備份' : 'Auto-Download Backup File'}</h3>
+                  <p className="text-xs text-slate-500 leading-snug break-words">{t.autoDownloadBackup}</p>
                 </div>
               </div>
               <input type="checkbox" checked={autoBackupEnabled} onChange={(e) => onToggleAutoBackup(e.target.checked)} className="w-5 h-5 accent-sakura-400 rounded cursor-pointer shrink-0" />
@@ -3220,8 +3244,8 @@ Parent / Guardian
                   <Icon name="Settings" className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="font-bold text-sm text-slate-900 truncate">{t.backupRestore}</h3>
-                  <p className="text-xs text-slate-500 truncate">{lang === 'zh' ? '導出／還原 JSON 檔案與設定精靈' : 'Export / restore JSON backups & setup wizard'}</p>
+                  <h3 className="font-bold text-sm text-slate-900 leading-snug break-words">{t.backupRestore}</h3>
+                  <p className="text-xs text-slate-500 leading-snug break-words">{lang === 'zh' ? '導出／還原 JSON 檔案與設定精靈' : 'Export / restore JSON backups & setup wizard'}</p>
                 </div>
               </div>
             </div>
@@ -3258,8 +3282,8 @@ Parent / Guardian
                   <Icon name="Info" className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
-                  <h4 className="font-bold text-slate-900 text-sm truncate">{lang === "zh" ? "使用說明 / 用戶手冊" : "User Manual & Guide"}</h4>
-                  <p className="text-xs text-slate-500 truncate">{lang === "zh" ? "離線運作方式與使用重點" : "Offline notes & usage guide"}</p>
+                  <h4 className="font-bold text-slate-900 text-sm leading-snug break-words">{lang === "zh" ? "使用說明 / 用戶手冊" : "User Manual & Guide"}</h4>
+                  <p className="text-xs text-slate-500 leading-snug break-words">{lang === "zh" ? "離線運作方式與使用重點" : "Offline notes & usage guide"}</p>
                 </div>
               </div>
             </div>
@@ -3322,11 +3346,12 @@ Parent / Guardian
           });
         });
         sortedLogs.forEach(l => {
+          const withTemp = hasValidTemp(l.tempC);
           events.push({
             id: l.id,
             at: toSafeEventTime(l.timestamp, '09:00:00'),
             kind: 'log',
-            title: formatTemp(l.tempC),
+            title: withTemp ? formatTemp(l.tempC) : (lang === 'zh' ? '症狀 / 觀察紀錄' : 'Symptom / Note Log'),
             detail: [(l.symptoms || []).join(lang === 'zh' ? '、' : ', '), l.notes].filter(Boolean).join(' · '),
             log: l
           });
@@ -3401,7 +3426,7 @@ Parent / Guardian
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2">
-                  <h2 className="text-xl font-bold text-slate-900">{caseItem.title}</h2>
+                  <h2 className="text-xl font-bold text-slate-900 leading-snug break-words">{caseItem.title}</h2>
                   <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${caseItem.status === 'Active' ? 'bg-sakura-100 text-sakura-600' : 'bg-emerald-100 text-emerald-700'}`}>{caseItem.status === 'Active' ? (lang === 'zh' ? '患病中' : 'Active') : (lang === 'zh' ? '已康復' : 'Recovered')}</span>
                 </div>
                 <p className="text-xs text-slate-500 mt-1">{t.onset}: {caseItem.startDate} {caseItem.doctorName ? `• ${t.doctor}: ${caseItem.doctorName}` : ''}</p>
@@ -3511,7 +3536,7 @@ Parent / Guardian
                     <div key={m.id} className="bg-slate-50 border border-sakura-100 p-3 rounded-xl space-y-2">
                       <div className="flex justify-between items-start">
                         <div>
-                          <h4 className="font-bold text-slate-900 text-xs">{m.name}</h4>
+                          <h4 className="font-bold text-slate-900 text-xs leading-snug break-words">{m.name}</h4>
                           <p className="text-[11px] text-slate-500">{m.dosage} • {m.frequency}</p>
                           {(m.startDate || m.durationDays) && (
                             <p className="text-[10px] text-sakura-600 mt-0.5">
@@ -3576,7 +3601,7 @@ Parent / Guardian
                       <div className={`border p-3 rounded-xl space-y-1 ${ev.kind === 'visit' ? 'bg-sakura-50/70 border-sakura-200' : ev.kind === 'recovered' ? 'bg-emerald-50 border-emerald-200' : 'bg-slate-50 border-sakura-100'}`}>
                         <div className="flex justify-between items-start gap-2 text-xs">
                           <div className="min-w-0">
-                            <p className="font-semibold text-slate-800">{ev.title}</p>
+                            <p className="font-semibold text-slate-800 leading-snug break-words">{ev.title}</p>
                             <p className="text-[10px] text-slate-400 mt-0.5">{ev.at && !isNaN(new Date(ev.at).getTime()) ? new Date(ev.at).toLocaleString([], { dateStyle: 'short', timeStyle: ev.kind === 'log' ? 'short' : undefined }) : ''}</p>
                           </div>
                           {isLog && (
@@ -3617,7 +3642,7 @@ Parent / Guardian
                   {member.avatarEmoji || '🧑'}
                 </div>
                 <div className="min-w-0">
-                  <h3 className="font-bold text-slate-900 text-base leading-tight truncate">{member.name}</h3>
+                  <h3 className="font-bold text-slate-900 text-base leading-snug break-words">{member.name}</h3>
                   <p className="text-xs text-slate-500">{t.memberProfile}</p>
                 </div>
               </div>
@@ -3984,7 +4009,7 @@ Parent / Guardian
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 modal-backdrop">
           <div className="bg-white rounded-t-3xl sm:rounded-2xl max-w-md w-full shadow-2xl modal-sheet flex flex-col overflow-hidden">
             <div className="shrink-0 flex items-center justify-between gap-3 px-5 py-4 bg-gradient-to-r from-sakura-100 via-[#FFF5F3] to-washi-50 border-b border-sakura-100/80">
-              <h3 className="font-bold text-slate-900 text-base truncate">{caseToEdit ? t.editCase : `${t.logNewIllness} (${member ? member.name : ''})`}</h3>
+              <h3 className="font-bold text-slate-900 text-base leading-snug break-words">{caseToEdit ? t.editCase : `${t.logNewIllness} (${member ? member.name : ''})`}</h3>
               <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-600 p-1 shrink-0"><Icon name="X" className="w-5 h-5"/></button>
             </div>
 
@@ -4134,22 +4159,25 @@ Parent / Guardian
       );
     }
 
-    // --- ADD / EDIT VITALS LOG MODAL ---
+    // --- ADD / EDIT VITALS & SYMPTOMS LOG MODAL (Temperature Optional) ---
     function AddLogModal({ caseId, logToEdit, onClose, onSave, tempUnit, lang, t }) {
       const [tempC, setTempC] = useState(() => {
-        if (logToEdit) {
-          return tempUnit === 'F' ? ((logToEdit.tempC * 9 / 5) + 32).toFixed(1) : logToEdit.tempC.toFixed(1);
+        if (logToEdit && hasValidTemp(logToEdit.tempC)) {
+          const n = Number(logToEdit.tempC);
+          return tempUnit === 'F' ? ((n * 9 / 5) + 32).toFixed(1) : n.toFixed(1);
         }
-        return tempUnit === 'F' ? '100.4' : '38.0';
+        return '';
       });
       const [timestamp, setTimestamp] = useState(() => toDatetimeLocalValue(logToEdit ? logToEdit.timestamp : null));
       const [selectedSymptoms, setSelectedSymptoms] = useState(logToEdit ? (logToEdit.symptoms || []) : []);
       const [customSymptom, setCustomSymptom] = useState('');
       const [notes, setNotes] = useState(logToEdit ? (logToEdit.notes || '') : '');
+      const [formError, setFormError] = useState('');
 
       const symptomList = lang === 'zh' ? PREDEFINED_SYMPTOMS_ZH : PREDEFINED_SYMPTOMS_EN;
 
       const toggleSymptom = (sym) => {
+        setFormError('');
         if (selectedSymptoms.includes(sym)) {
           setSelectedSymptoms(selectedSymptoms.filter(s => s !== sym));
         } else {
@@ -4161,6 +4189,7 @@ Parent / Guardian
         if (e) e.preventDefault();
         const v = customSymptom.trim();
         if (!v) return;
+        setFormError('');
         if (!selectedSymptoms.includes(v)) {
           setSelectedSymptoms([...selectedSymptoms, v]);
         }
@@ -4169,10 +4198,18 @@ Parent / Guardian
 
       const handleSubmit = (e) => {
         e.preventDefault();
-        const parsedTemp = parseFloat(tempC);
-        let finalTempC = isNaN(parsedTemp) ? 37.0 : parsedTemp;
-        if (tempUnit === 'F') {
-          finalTempC = (parsedTemp - 32) * 5 / 9;
+        const trimmedTemp = String(tempC ?? '').trim();
+        let finalTempC = null;
+        if (trimmedTemp !== '') {
+          const parsedTemp = parseFloat(trimmedTemp);
+          if (!isNaN(parsedTemp)) {
+            finalTempC = tempUnit === 'F' ? (parsedTemp - 32) * 5 / 9 : parsedTemp;
+          }
+        }
+
+        if (finalTempC === null && selectedSymptoms.length === 0 && !notes.trim()) {
+          setFormError(lang === 'zh' ? '請至少填寫體溫、選擇症狀或輸入備註其中一項' : 'Please enter a temperature, select a symptom, or add a note');
+          return;
         }
 
         let saveTs = timestamp;
@@ -4191,22 +4228,27 @@ Parent / Guardian
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 modal-backdrop">
           <div className="bg-white rounded-t-3xl sm:rounded-2xl max-w-sm w-full shadow-2xl modal-sheet flex flex-col overflow-hidden">
             <div className="shrink-0 flex items-center justify-between gap-3 px-5 py-4 bg-gradient-to-r from-sakura-100 via-[#FFF5F3] to-washi-50 border-b border-sakura-100/80">
-              <h3 className="font-bold text-slate-900 text-base">{logToEdit ? t.editLog : t.logVitals}</h3>
+              <h3 className="font-bold text-slate-900 text-base leading-snug break-words">{logToEdit ? t.editLog : t.logVitals}</h3>
               <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-600 p-1"><Icon name="X" className="w-5 h-5"/></button>
             </div>
 
             <form id="log-form" onSubmit={handleSubmit} className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-5 space-y-4 text-xs">
               <div>
-                <label className="font-semibold text-slate-700 block mb-1">{lang === 'zh' ? '體溫' : 'Body Temperature'} (°{tempUnit}) *</label>
+                <label className="font-semibold text-slate-700 block mb-1">
+                  {lang === 'zh' ? '體溫（選填）' : 'Body Temperature (Optional)'} (°{tempUnit})
+                </label>
                 <input
                   type="number"
                   step="0.1"
                   inputMode="decimal"
-                  required
+                  placeholder={tempUnit === 'F' ? (lang === 'zh' ? '選填，例：98.6' : 'Optional, e.g. 98.6') : (lang === 'zh' ? '選填，例：37.0' : 'Optional, e.g. 37.0')}
                   value={tempC}
-                  onChange={e => setTempC(e.target.value)}
+                  onChange={e => { setTempC(e.target.value); setFormError(''); }}
                   className="w-full p-3 border rounded-xl text-lg font-bold text-center outline-none focus:ring-2 focus:ring-sakura-300"
                 />
+                <p className="text-[10px] text-slate-400 mt-1">
+                  {lang === 'zh' ? '如未量度體溫，可留空並只記錄症狀或備註' : 'Leave blank to log symptoms or notes without a temperature'}
+                </p>
               </div>
 
               <div>
@@ -4272,10 +4314,16 @@ Parent / Guardian
                   type="text"
                   placeholder={t.phLogNotes}
                   value={notes}
-                  onChange={e => setNotes(e.target.value)}
+                  onChange={e => { setNotes(e.target.value); setFormError(''); }}
                   className="w-full p-2.5 border rounded-xl outline-none focus:ring-2 focus:ring-sakura-300"
                 />
               </div>
+
+              {formError && (
+                <p className="text-sakura-600 text-[11px] font-semibold bg-sakura-50 border border-sakura-200 rounded-xl px-3 py-2">
+                  {formError}
+                </p>
+              )}
 
             </form>
 
