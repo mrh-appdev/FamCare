@@ -137,9 +137,9 @@
     const { useState, useEffect, useMemo, Component, useRef } = React;
 
     // --- VERSION CONTROLS & METADATA ---
-    const APP_VERSION = 'v3.8.3';
+    const APP_VERSION = 'v3.8.4';
     const APP_RELEASE_DATE = '2026-11-30';
-    const APP_BUILD_ID = 'bld-20261130-v383';
+    const APP_BUILD_ID = 'bld-20261130-v384';
 
     function hasValidTemp(val) {
       return val !== null && val !== undefined && val !== '' && !isNaN(Number(val));
@@ -181,20 +181,9 @@
       return false;
     }
 
-    function isMedTakenToday(med, todayStr) {
-      const day = todayStr || getLocalDateString();
-      return (med.intakes || []).some(i => getLocalDateString(i.timestamp) === day && i.status !== 'skipped');
-    }
-
-    function isMedSkippedToday(med, todayStr) {
-      const day = todayStr || getLocalDateString();
-      if ((med.skips || []).some(s => getLocalDateString(s.timestamp) === day)) return true;
-      return (med.intakes || []).some(i => getLocalDateString(i.timestamp) === day && i.status === 'skipped');
-    }
-
-    function isMedHandledToday(med, todayStr) {
-      return isMedTakenToday(med, todayStr) || isMedSkippedToday(med, todayStr);
-    }
+    // ========== DOSE-LEVEL IDENTITY (med + local date + time) ==========
+    // doseKey = "YYYY-MM-DD|HH:MM" or "YYYY-MM-DD|daily" when no fixed times
+    // outcomes[] is the single source of truth; intakes/skips migrated once.
 
     function parseDoseMins(t) {
       const p = String(t || '').split(':').map(n => parseInt(n, 10));
@@ -207,35 +196,195 @@
       return n.getHours() * 60 + n.getMinutes();
     }
 
-    // Due today if active by date range and not taken/skipped.
-    // With doseTimes: still due for the day until handled; "late" after earliest time.
-    // Without doseTimes: due all day while active by date; late after 20:00.
+    function makeDoseKey(dateStr, time) {
+      const d = String(dateStr || '').slice(0, 10);
+      const tm = (time && String(time).trim()) ? String(time).trim().slice(0, 5) : 'daily';
+      return d + '|' + tm;
+    }
+
+    function parseDoseKey(doseKey) {
+      const parts = String(doseKey || '').split('|');
+      return { date: parts[0] || '', time: (parts[1] && parts[1] !== 'daily') ? parts[1] : '' };
+    }
+
+    function nearestScheduledTime(med, localMins) {
+      const times = (med.doseTimes || []).map(t => String(t).trim()).filter(Boolean);
+      if (!times.length) return '';
+      let best = times[0];
+      let bestDiff = Infinity;
+      times.forEach(tm => {
+        const m = parseDoseMins(tm);
+        if (m == null) return;
+        const diff = Math.abs(m - localMins);
+        if (diff < bestDiff) { bestDiff = diff; best = tm; }
+      });
+      return best;
+    }
+
+    /** Migrate legacy intakes/skips → outcomes[] (idempotent). */
+    function ensureMedOutcomes(med) {
+      if (!med) return med;
+      if (Array.isArray(med.outcomes) && med.outcomes.length > 0) {
+        // Dedupe by doseKey keeping latest actedAt
+        const map = {};
+        med.outcomes.forEach(o => {
+          if (!o || !o.doseKey) return;
+          const prev = map[o.doseKey];
+          if (!prev || String(o.actedAt || '') > String(prev.actedAt || '')) map[o.doseKey] = o;
+        });
+        return { ...med, outcomes: Object.values(map) };
+      }
+      const map = {};
+      (med.intakes || []).forEach(i => {
+        if (!i || !i.timestamp) return;
+        if (i.status === 'skipped') return;
+        const date = getLocalDateString(i.timestamp);
+        if (!date) return;
+        const d = new Date(i.timestamp);
+        const mins = isNaN(d.getTime()) ? 12 * 60 : d.getHours() * 60 + d.getMinutes();
+        const time = nearestScheduledTime(med, mins);
+        const doseKey = makeDoseKey(date, time);
+        map[doseKey] = {
+          doseKey, date, time,
+          status: 'taken',
+          actedAt: i.timestamp
+        };
+      });
+      (med.skips || []).forEach(sk => {
+        if (!sk || !sk.timestamp) return;
+        const date = getLocalDateString(sk.timestamp);
+        if (!date) return;
+        const d = new Date(sk.timestamp);
+        const mins = isNaN(d.getTime()) ? 12 * 60 : d.getHours() * 60 + d.getMinutes();
+        const time = nearestScheduledTime(med, mins);
+        const doseKey = makeDoseKey(date, time);
+        // skip only if not already taken for same key
+        if (map[doseKey] && map[doseKey].status === 'taken') return;
+        map[doseKey] = {
+          doseKey, date, time,
+          status: 'skipped',
+          actedAt: sk.timestamp
+        };
+      });
+      // Also migrate intakes marked skipped
+      (med.intakes || []).forEach(i => {
+        if (!i || i.status !== 'skipped' || !i.timestamp) return;
+        const date = getLocalDateString(i.timestamp);
+        if (!date) return;
+        const d = new Date(i.timestamp);
+        const mins = isNaN(d.getTime()) ? 12 * 60 : d.getHours() * 60 + d.getMinutes();
+        const time = nearestScheduledTime(med, mins);
+        const doseKey = makeDoseKey(date, time);
+        if (map[doseKey] && map[doseKey].status === 'taken') return;
+        map[doseKey] = { doseKey, date, time, status: 'skipped', actedAt: i.timestamp };
+      });
+      return { ...med, outcomes: Object.values(map) };
+    }
+
+    function getOutcomeMap(med) {
+      const m = ensureMedOutcomes(med);
+      const map = {};
+      (m.outcomes || []).forEach(o => { if (o && o.doseKey) map[o.doseKey] = o; });
+      return map;
+    }
+
+    /** Virtual dose slots for a calendar date (schedule rules + outcomes). */
+    function getDoseSlotsForDate(med, dateStr) {
+      if (!med || isMedInactive(med, dateStr)) return [];
+      const times = (med.doseTimes || []).map(t => String(t).trim()).filter(Boolean);
+      const slotsSpec = times.length ? times : ['']; // '' => daily PRN-style once-per-day
+      const omap = getOutcomeMap(med);
+      const today = getLocalDateString();
+      const nowMins = nowLocalMins();
+      return slotsSpec.map(time => {
+        const doseKey = makeDoseKey(dateStr, time);
+        const outcome = omap[doseKey];
+        const status = outcome ? outcome.status : 'pending';
+        const mins = time ? parseDoseMins(time) : null;
+        let isLate = false;
+        if (status === 'pending' && dateStr < today) isLate = true;
+        else if (status === 'pending' && dateStr === today) {
+          if (mins != null) isLate = nowMins > mins;
+          else isLate = nowMins >= 20 * 60;
+        }
+        return {
+          doseKey,
+          date: dateStr,
+          time,
+          status, // pending | taken | skipped
+          actedAt: outcome ? outcome.actedAt : null,
+          isLate,
+          isPRN: !time
+        };
+      }).sort((a, b) => (parseDoseMins(a.time) || 0) - (parseDoseMins(b.time) || 0));
+    }
+
+    function getTodayDoseSlots(med, todayStr) {
+      return getDoseSlotsForDate(med, todayStr || getLocalDateString());
+    }
+
+    function isMedTakenToday(med, todayStr) {
+      const slots = getTodayDoseSlots(med, todayStr);
+      if (!slots.length) return false;
+      return slots.every(s => s.status === 'taken');
+    }
+
+    function isMedSkippedToday(med, todayStr) {
+      const slots = getTodayDoseSlots(med, todayStr);
+      return slots.some(s => s.status === 'skipped') && slots.every(s => s.status === 'skipped' || s.status === 'taken');
+    }
+
+    function isMedHandledToday(med, todayStr) {
+      const slots = getTodayDoseSlots(med, todayStr);
+      if (!slots.length) return true;
+      return slots.every(s => s.status !== 'pending');
+    }
+
     function isMedDueToday(med, todayStr) {
-      if (isMedInactive(med, todayStr)) return false;
-      if (isMedHandledToday(med, todayStr)) return false;
-      return true;
+      return getTodayDoseSlots(med, todayStr).some(s => s.status === 'pending');
     }
 
     function isMedLateToday(med, todayStr) {
-      if (!isMedDueToday(med, todayStr)) return false;
-      const times = (med.doseTimes || []).map(t => String(t).trim()).filter(Boolean);
-      if (!times.length) return nowLocalMins() >= 20 * 60;
-      const minsList = times.map(parseDoseMins).filter(m => m != null);
-      if (!minsList.length) return false;
-      return nowLocalMins() > Math.min(...minsList);
+      return getTodayDoseSlots(med, todayStr).some(s => s.status === 'pending' && s.isLate);
+    }
+
+    function nextPendingDoseSlot(med, todayStr) {
+      const day = todayStr || getLocalDateString();
+      const slots = getTodayDoseSlots(med, day).filter(s => s.status === 'pending');
+      if (!slots.length) return null;
+      const now = nowLocalMins();
+      const upcoming = slots.filter(s => !s.time || (parseDoseMins(s.time) != null && parseDoseMins(s.time) >= now));
+      return (upcoming[0] || slots[0]);
     }
 
     function nextDoseTimeToday(med) {
-      const times = (med.doseTimes || []).map(t => String(t).trim()).filter(Boolean);
-      if (!times.length) return '';
-      const now = nowLocalMins();
-      const future = times
-        .map(t => ({ t, m: parseDoseMins(t) }))
-        .filter(x => x.m != null && x.m >= now)
-        .sort((a, b) => a.m - b.m);
-      if (future.length) return future[0].t;
-      // all times passed — show earliest for reference
-      return times.slice().sort((a, b) => (parseDoseMins(a) || 0) - (parseDoseMins(b) || 0))[0] || '';
+      const slot = nextPendingDoseSlot(med);
+      return slot ? (slot.time || '') : '';
+    }
+
+    /** Apply take / skip / undo for one doseKey. Returns updated med. */
+    function applyDoseAction(med, doseKey, action) {
+      const base = ensureMedOutcomes(med);
+      const { date, time } = parseDoseKey(doseKey);
+      let outcomes = (base.outcomes || []).filter(o => o.doseKey !== doseKey);
+      if (action === 'taken' || action === 'skipped') {
+        outcomes = [{
+          doseKey,
+          date,
+          time,
+          status: action === 'taken' ? 'taken' : 'skipped',
+          actedAt: new Date().toISOString()
+        }, ...outcomes];
+      }
+      // action === 'undo' → just removed
+      // Keep legacy arrays in sync for export compatibility
+      const intakes = [];
+      const skips = [];
+      outcomes.forEach(o => {
+        if (o.status === 'taken') intakes.push({ timestamp: o.actedAt, status: 'taken', doseKey: o.doseKey });
+        if (o.status === 'skipped') skips.push({ timestamp: o.actedAt, doseKey: o.doseKey });
+      });
+      return { ...base, outcomes, intakes, skips };
     }
 
     function parseLocalYearMonth(dateStr) {
@@ -378,7 +527,7 @@
     }
 
     // ========== SERVICE WORKER (real PWA offline) ==========
-    const SW_VERSION = 'famcare-v3.8.3';
+    const SW_VERSION = 'famcare-v3.8.4';
     function registerFamCareServiceWorker() {
       if (!('serviceWorker' in navigator)) return;
       // Prefer real sw.js on the same origin (required for reliable PWA install)
@@ -925,7 +1074,7 @@
             if (Array.isArray(fam)) setFamily(fam);
             if (Array.isArray(cas)) setCases(cas);
             if (Array.isArray(lg)) setLogs(lg);
-            if (Array.isArray(med)) setMedicines(med);
+            if (Array.isArray(med)) setMedicines(med.map(m => ensureMedOutcomes(m)));
             if (typeof pin === 'string') setSecurityPin(pin);
             if (unit === 'C' || unit === 'F') setTempUnit(unit);
             if (language === 'en' || language === 'zh') setLang(language);
@@ -1130,57 +1279,50 @@
         }
       };
 
-      const handleToggleIntake = (medId) => {
-        const todayStr = getLocalDateString();
+      // Dose-level action: action = 'taken' | 'skipped' | 'undo'
+      const handleDoseAction = (medId, doseKey, action) => {
+        if (!medId || !doseKey) return;
         const updatedMeds = medicines.map(m => {
-          if (m.id === medId) {
-            const intakes = m.intakes || [];
-            const skips = m.skips || [];
-            const hasTakenToday = isMedTakenToday(m, todayStr);
-            let newIntakes;
-            let newSkips = skips;
-            if (hasTakenToday) {
-              newIntakes = intakes.filter(i => !(getLocalDateString(i.timestamp) === todayStr && i.status !== 'skipped'));
-            } else {
-              newIntakes = [{ timestamp: new Date().toISOString(), status: 'taken' }, ...intakes.filter(i => getLocalDateString(i.timestamp) !== todayStr || i.status !== 'skipped')];
-              newSkips = skips.filter(s => getLocalDateString(s.timestamp) !== todayStr);
-            }
-            showToast(hasTakenToday
-              ? (lang === 'zh' ? '已取消今日服藥標記 (已自動儲存)' : 'Unticked today\'s medicine intake (Auto-saved)')
-              : (lang === 'zh' ? '已成功記錄服藥時間！(已自動儲存)' : 'Medication intake logged! (Auto-saved)')
-            );
-            return { ...m, intakes: newIntakes, skips: newSkips };
-          }
-          return m;
+          if (m.id !== medId) return m;
+          return applyDoseAction(m, doseKey, action);
         });
+        const msgs = {
+          taken: lang === 'zh' ? '已記錄此劑服藥 (已自動儲存)' : 'Dose marked as taken (Auto-saved)',
+          skipped: lang === 'zh' ? '已略過此劑 (已記錄於時間軸)' : 'Dose skipped (logged to timeline)',
+          undo: lang === 'zh' ? '已取消此劑標記 (時間軸已更新)' : 'Dose mark undone (timeline updated)'
+        };
+        showToast(msgs[action] || msgs.taken);
         setMedicines(updatedMeds);
         triggerAutoFileBackup(null, null, updatedMeds);
       };
 
+      // Convenience: toggle next pending dose today, or undo last taken today if all done
+      const handleToggleIntake = (medId) => {
+        const todayStr = getLocalDateString();
+        const med = medicines.find(m => m.id === medId);
+        if (!med) return;
+        const slots = getTodayDoseSlots(med, todayStr);
+        const pending = slots.find(s => s.status === 'pending');
+        if (pending) {
+          handleDoseAction(medId, pending.doseKey, 'taken');
+          return;
+        }
+        const taken = [...slots].reverse().find(s => s.status === 'taken');
+        if (taken) handleDoseAction(medId, taken.doseKey, 'undo');
+      };
+
       const handleSkipMed = (medId) => {
         const todayStr = getLocalDateString();
-        const updatedMeds = medicines.map(m => {
-          if (m.id !== medId) return m;
-          const intakes = m.intakes || [];
-          const skips = m.skips || [];
-          const hasSkip = isMedSkippedToday(m, todayStr);
-          if (hasSkip) {
-            showToast(lang === 'zh' ? '已取消今日略過標記 (已自動儲存)' : 'Unskipped today\'s medicine (Auto-saved)');
-            return {
-              ...m,
-              skips: skips.filter(s => getLocalDateString(s.timestamp) !== todayStr),
-              intakes: intakes.filter(i => !(getLocalDateString(i.timestamp) === todayStr && i.status === 'skipped'))
-            };
-          }
-          showToast(lang === 'zh' ? '已略過今日此藥物 (已記錄於時間軸)' : 'Medicine skipped for today (logged to timeline)');
-          return {
-            ...m,
-            intakes: intakes.filter(i => getLocalDateString(i.timestamp) !== todayStr),
-            skips: [{ timestamp: new Date().toISOString() }, ...skips]
-          };
-        });
-        setMedicines(updatedMeds);
-        triggerAutoFileBackup(null, null, updatedMeds);
+        const med = medicines.find(m => m.id === medId);
+        if (!med) return;
+        const slots = getTodayDoseSlots(med, todayStr);
+        const pending = slots.find(s => s.status === 'pending');
+        if (pending) {
+          handleDoseAction(medId, pending.doseKey, 'skipped');
+          return;
+        }
+        const skipped = [...slots].reverse().find(s => s.status === 'skipped');
+        if (skipped) handleDoseAction(medId, skipped.doseKey, 'undo');
       };
 
       const executeWithPinProtection = (onSuccessAction) => {
@@ -1410,13 +1552,14 @@ Parent / Guardian
                   ...m,
                   doseTimes: Array.isArray(m.doseTimes) ? m.doseTimes : (m.doseTimesStr ? String(m.doseTimesStr).split(',').map(s => s.trim()).filter(Boolean) : []),
                   intakes: Array.isArray(m.intakes) ? m.intakes : [],
-                  skips: Array.isArray(m.skips) ? m.skips : []
+                  skips: Array.isArray(m.skips) ? m.skips : [],
+                  outcomes: Array.isArray(m.outcomes) ? m.outcomes : []
                 })) : [];
                 const firstMemId = normFamily.length > 0 ? normFamily[0].id : '';
                 setFamily(normFamily);
                 setCases(normCases);
                 setLogs(normLogs);
-                setMedicines(normMeds);
+                setMedicines(normMeds.map(m => ensureMedOutcomes(m)));
                 setSelectedMemberId(firstMemId);
                 setSelectedCaseId(null);
 
@@ -1518,7 +1661,12 @@ Parent / Guardian
       const dueMedCount = useMemo(() => {
         const today = getLocalDateString();
         const validCaseIds = new Set(cases.map(c => c.id));
-        return medicines.filter(m => validCaseIds.has(m.caseId) && isMedDueToday(m, today)).length;
+        let n = 0;
+        medicines.forEach(m => {
+          if (!validCaseIds.has(m.caseId)) return;
+          n += getTodayDoseSlots(m, today).filter(s => s.status === 'pending').length;
+        });
+        return n;
       }, [medicines, cases]);
 
       const activeCaseCount = useMemo(() => cases.filter(c => c.status === 'Active').length, [cases]);
@@ -1756,6 +1904,7 @@ Parent / Guardian
                 }}
                 onRecordIntake={handleToggleIntake}
                 onSkipMed={handleSkipMed}
+                onDoseAction={handleDoseAction}
                 onPreviewImage={setPreviewImage}
                 onUpdateCaseStatus={(st) => { 
                   setCases(cases.map(c => c.id === selectedCaseId ? { 
@@ -1795,6 +1944,7 @@ Parent / Guardian
                     onOpenAddMember={() => { setEditingMember(null); setIsAddMemberOpen(true); }}
                     onRecordIntake={handleToggleIntake}
                     onSkipMed={handleSkipMed}
+                    onDoseAction={handleDoseAction}
                     formatTemp={formatTemp}
                     t={t}
                     lang={lang}
@@ -1819,6 +1969,7 @@ Parent / Guardian
                     onOpenMemberProfile={(mem) => setViewingProfileMember(mem)}
                     onRecordIntake={handleToggleIntake}
                     onSkipMed={handleSkipMed}
+                    onDoseAction={handleDoseAction}
                     formatTemp={formatTemp}
                     t={t}
                     lang={lang}
@@ -1855,6 +2006,7 @@ Parent / Guardian
                     family={family}
                     onRecordIntake={handleToggleIntake}
                     onSkipMed={handleSkipMed}
+                    onDoseAction={handleDoseAction}
                     onToggleArchive={(med) => {
                       setMedicines(prev => prev.map(m => m.id === med.id ? { ...m, archived: !m.archived } : m));
                       showToast(med.archived
@@ -2430,7 +2582,7 @@ Parent / Guardian
       );
     }
 
-    function DashboardView({ member, memberCases, activeCases, memberMeds, cases, logs, onBackToFamily, onSelectCase, onOpenCreateCase, onOpenAddMember, onOpenMemberProfile, onRecordIntake, onSkipMed, formatTemp, t, lang }) {
+    function DashboardView({ member, memberCases, activeCases, memberMeds, cases, logs, onBackToFamily, onSelectCase, onOpenCreateCase, onOpenAddMember, onOpenMemberProfile, onRecordIntake, onSkipMed, onDoseAction, formatTemp, t, lang }) {
       if (!member) {
         return (
           <div className="bg-white rounded-3xl p-10 border border-sakura-100 text-center space-y-5 shadow-sm my-6">
@@ -2457,20 +2609,24 @@ Parent / Guardian
       const latestLog = recentLogs.find(l => hasValidTemp(l.tempC)) || null;
       const todayStr = getLocalDateString();
 
-      // Active by date range, not taken/skipped today; next dose time + late flag
-      const dueMeds = memberMeds.filter(m => isMedDueToday(m, todayStr)).map(m => {
+      // Pending dose slots for today (one row per doseKey)
+      const dueMeds = [];
+      memberMeds.forEach(m => {
         const parentCase = cases.find(c => c.id === m.caseId);
-        return {
-          ...m,
-          caseTitle: parentCase ? parentCase.title : '',
-          time: nextDoseTimeToday(m) || ((m.doseTimes && m.doseTimes.length > 0) ? m.doseTimes[0] : ''),
-          isLate: isMedLateToday(m, todayStr)
-        };
-      }).sort((a, b) => {
-        const ta = a.time || '99:99';
-        const tb = b.time || '99:99';
-        return String(ta).localeCompare(String(tb));
+        getTodayDoseSlots(m, todayStr).filter(s => s.status === 'pending').forEach(slot => {
+          dueMeds.push({
+            medId: m.id,
+            name: m.name,
+            dosage: m.dosage,
+            caseTitle: parentCase ? parentCase.title : '',
+            doseKey: slot.doseKey,
+            time: slot.time,
+            isLate: slot.isLate,
+            isPRN: slot.isPRN
+          });
+        });
       });
+      dueMeds.sort((a, b) => String(a.time || '99:99').localeCompare(String(b.time || '99:99')));
 
       const nextMedItem = dueMeds.length > 0 ? dueMeds[0] : null;
       const isHealthy = activeCases.length === 0;
@@ -2617,31 +2773,33 @@ Parent / Guardian
                   </div>
                 ) : (
                   <div className="space-y-2.5">
-                    {dueMeds.map(m => (
-                      <div key={m.id} className={`flex items-center justify-between gap-3 rounded-2xl p-3 border ${m.isLate ? 'bg-amber-50/80 border-amber-300 ring-1 ring-amber-200' : 'bg-sakura-50/60 border-sakura-100'}`}>
+                    {dueMeds.map(slot => (
+                      <div key={slot.doseKey + '-' + slot.medId} className={`flex items-center justify-between gap-3 rounded-2xl p-3 border ${slot.isLate ? 'bg-amber-50/80 border-amber-300 ring-1 ring-amber-200' : 'bg-sakura-50/60 border-sakura-100'}`}>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <p className="font-semibold text-sm text-slate-800 leading-snug break-words">{m.name}</p>
-                            {m.isLate && (
+                            <p className="font-semibold text-sm text-slate-800 leading-snug break-words">{slot.name}</p>
+                            {slot.time && <span className="text-[10px] font-mono font-bold bg-white border border-sakura-200 text-sakura-700 px-1.5 py-0.5 rounded-full">{slot.time}</span>}
+                            {slot.isPRN && <span className="text-[10px] font-semibold bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded-full">{lang === 'zh' ? '不定時' : 'PRN'}</span>}
+                            {slot.isLate && (
                               <span className="text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-full bg-amber-500 text-white shadow-sm">
                                 {lang === 'zh' ? '遲到' : 'Late'}
                               </span>
                             )}
                           </div>
-                          <p className="text-[11px] text-slate-500 break-words">{m.dosage} {m.time ? '· ' + m.time : ''}</p>
-                          {m.caseTitle && <p className="text-[10px] text-sakura-600 mt-0.5 break-words">{m.caseTitle}</p>}
+                          <p className="text-[11px] text-slate-500 break-words">{slot.dosage}</p>
+                          {slot.caseTitle && <p className="text-[10px] text-sakura-600 mt-0.5 break-words">{slot.caseTitle}</p>}
                         </div>
                         <div className="flex flex-col gap-1.5 shrink-0">
                           <button
-                            onClick={() => onRecordIntake(m.id)}
+                            onClick={() => onDoseAction ? onDoseAction(slot.medId, slot.doseKey, 'taken') : onRecordIntake(slot.medId)}
                             className="bg-sakura-400 hover:bg-sakura-500 text-white text-xs font-bold px-3 py-2 rounded-xl shadow-sm transition flex items-center gap-1"
                           >
                             <Icon name="Check" className="w-3.5 h-3.5" />
                             {t.takeNow}
                           </button>
-                          {onSkipMed && (
+                          {(onDoseAction || onSkipMed) && (
                             <button
-                              onClick={() => onSkipMed(m.id)}
+                              onClick={() => onDoseAction ? onDoseAction(slot.medId, slot.doseKey, 'skipped') : onSkipMed(slot.medId)}
                               className="bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 text-[11px] font-semibold px-3 py-1.5 rounded-xl transition"
                             >
                               {lang === 'zh' ? '略過' : 'Skip'}
@@ -2970,7 +3128,7 @@ Parent / Guardian
       );
     }
 
-    function RemindersView({ member, memberMeds, cases, family, onRecordIntake, onSkipMed, onOpenAddMed, onOpenAddMember, onEditMed, onDeleteMed, onToggleArchive, t, lang }) {
+    function RemindersView({ member, memberMeds, cases, family, onRecordIntake, onSkipMed, onDoseAction, onOpenAddMed, onOpenAddMember, onEditMed, onDeleteMed, onToggleArchive, t, lang }) {
       const [showSwipeTip, setShowSwipeTip] = useState(() => {
         try { return localStorage.getItem('famcare_swipe_tip') !== '1'; } catch { return true; }
       });
@@ -3144,35 +3302,52 @@ Parent / Guardian
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-1.5 pt-1 flex-wrap">
-                        {!isArchived && (
-                          <button
-                            type="button"
-                            onClick={() => onRecordIntake(m.id)}
-                            className={`flex-1 min-h-[40px] px-3 py-2 rounded-xl text-xs font-semibold transition flex items-center justify-center gap-1 shadow-xs ${
-                              isTakenToday
-                                ? 'bg-emerald-100 text-emerald-800 border border-emerald-200 hover:bg-emerald-200/70'
-                                : 'bg-sakura-400 hover:bg-sakura-500 text-white'
-                            }`}
-                          >
-                            <Icon name="Check" className="w-3.5 h-3.5" />
-                            <span>{isTakenToday ? t.took : t.takeNow}</span>
-                          </button>
-                        )}
-                        {!isArchived && onSkipMed && (
-                          <button
-                            type="button"
-                            onClick={() => onSkipMed(m.id)}
-                            className={`min-h-[40px] px-2.5 py-2 rounded-xl text-xs font-semibold transition flex items-center justify-center gap-1 border ${
-                              isSkippedToday
-                                ? 'bg-slate-200 text-slate-700 border-slate-300'
-                                : 'bg-white text-slate-600 border-sakura-100 hover:bg-slate-50'
-                            }`}
-                            title={lang === 'zh' ? '略過今日' : 'Skip today'}
-                          >
-                            <span>{isSkippedToday ? (lang === 'zh' ? '已略過' : 'Skipped') : (lang === 'zh' ? '略過' : 'Skip')}</span>
-                          </button>
-                        )}
+                      {!isArchived && (
+                        <div className="space-y-1.5 pt-1">
+                          {getTodayDoseSlots(m, todayStr).map(slot => (
+                            <div key={slot.doseKey} className={`flex items-center gap-1.5 rounded-xl border px-2 py-1.5 ${
+                              slot.status === 'taken' ? 'bg-emerald-50 border-emerald-200'
+                              : slot.status === 'skipped' ? 'bg-slate-100 border-slate-200'
+                              : slot.isLate ? 'bg-amber-50 border-amber-200'
+                              : 'bg-white border-sakura-100'
+                            }`}>
+                              <span className="text-[11px] font-mono font-bold text-slate-700 w-12 shrink-0">
+                                {slot.time || (lang === 'zh' ? '全日' : 'Day')}
+                              </span>
+                              <span className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-full shrink-0 ${
+                                slot.status === 'taken' ? 'bg-emerald-500 text-white'
+                                : slot.status === 'skipped' ? 'bg-slate-500 text-white'
+                                : slot.isLate ? 'bg-amber-500 text-white'
+                                : 'bg-sakura-400 text-white'
+                              }`}>
+                                {slot.status === 'taken' ? (lang === 'zh' ? '已服' : 'Took')
+                                  : slot.status === 'skipped' ? (lang === 'zh' ? '略過' : 'Skip')
+                                  : slot.isLate ? (lang === 'zh' ? '遲到' : 'Late')
+                                  : (lang === 'zh' ? '待服' : 'Due')}
+                              </span>
+                              <div className="flex-1" />
+                              {slot.status === 'pending' ? (
+                                <>
+                                  <button type="button" onClick={() => onDoseAction ? onDoseAction(m.id, slot.doseKey, 'taken') : onRecordIntake(m.id)}
+                                    className="min-h-[36px] px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-sakura-400 text-white flex items-center gap-1">
+                                    <Icon name="Check" className="w-3.5 h-3.5" />{t.takeNow}
+                                  </button>
+                                  <button type="button" onClick={() => onDoseAction ? onDoseAction(m.id, slot.doseKey, 'skipped') : onSkipMed && onSkipMed(m.id)}
+                                    className="min-h-[36px] px-2 py-1 rounded-lg text-[11px] font-semibold bg-white border border-slate-200 text-slate-600">
+                                    {lang === 'zh' ? '略過' : 'Skip'}
+                                  </button>
+                                </>
+                              ) : (
+                                <button type="button" onClick={() => onDoseAction && onDoseAction(m.id, slot.doseKey, 'undo')}
+                                  className="min-h-[36px] px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white border border-slate-200 text-slate-600">
+                                  {lang === 'zh' ? '撤銷' : 'Undo'}
+                                </button>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      <div className="flex items-center gap-1.5 pt-1">
                         <button
                           type="button"
                           onClick={() => onEditMed(m)}
@@ -3462,7 +3637,7 @@ Parent / Guardian
     }
 
     // --- CASE DETAIL VIEW WITH EDIT/DELETE LOGS, MEDS AND CASE DETAILS ---
-    function CaseDetailView({ caseItem, logs, medicines, onBack, onOpenAddLog, onEditLog, onDeleteLog, onOpenAddMed, onEditMed, onDeleteMed, onEditCase, onOpenReport, onOpenAddVisit, onEditVisit, onDeleteVisit, onRecordIntake, onSkipMed, onPreviewImage, onUpdateCaseStatus, onDeleteCase, formatTemp, t, lang }) {
+    function CaseDetailView({ caseItem, logs, medicines, onBack, onOpenAddLog, onEditLog, onDeleteLog, onOpenAddMed, onEditMed, onDeleteMed, onEditCase, onOpenReport, onOpenAddVisit, onEditVisit, onDeleteVisit, onRecordIntake, onSkipMed, onDoseAction, onPreviewImage, onUpdateCaseStatus, onDeleteCase, formatTemp, t, lang }) {
       const sortedLogs = useMemo(() => [...logs].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp)), [logs]);
       const todayStr = getLocalDateString();
       const visits = caseItem.visits || [];
@@ -3511,31 +3686,35 @@ Parent / Guardian
           });
         });
         medicines.forEach(m => {
+          const med = ensureMedOutcomes(m);
           events.push({
-            id: 'med-' + m.id,
-            at: toSafeEventTime(m.startDate || m.createdAt || caseItem.startDate, '08:00:00'),
+            id: 'med-' + med.id,
+            at: toSafeEventTime(med.startDate || med.createdAt || caseItem.startDate, '08:00:00'),
             kind: 'med',
-            title: (lang === 'zh' ? '藥物：' : 'Med: ') + m.name,
-            detail: [m.dosage, m.frequency, (m.doseTimes || []).join(', ')].filter(Boolean).join(' · ')
+            title: (lang === 'zh' ? '藥物：' : 'Med: ') + med.name,
+            detail: [med.dosage, med.frequency, (med.doseTimes || []).join(', ')].filter(Boolean).join(' · ')
           });
-          (m.intakes || []).forEach((intake, ii) => {
-            if (intake.status === 'skipped') return;
-            events.push({
-              id: 'intake-' + m.id + '-' + ii,
-              at: toSafeEventTime(intake.timestamp),
-              kind: 'intake',
-              title: (lang === 'zh' ? '已服藥：' : 'Took: ') + m.name,
-              detail: m.dosage || ''
-            });
-          });
-          (m.skips || []).forEach((sk, si) => {
-            events.push({
-              id: 'skip-' + m.id + '-' + si,
-              at: toSafeEventTime(sk.timestamp),
-              kind: 'skip',
-              title: (lang === 'zh' ? '已略過：' : 'Skipped: ') + m.name,
-              detail: lang === 'zh' ? '今日略過此藥物' : 'Medicine skipped for the day'
-            });
+          // One timeline entry per dose outcome (stable doseKey — no duplicates on re-take)
+          (med.outcomes || []).forEach(o => {
+            if (!o || !o.doseKey || !o.actedAt) return;
+            const timeLabel = o.time ? o.time : (lang === 'zh' ? '全日' : 'daily');
+            if (o.status === 'taken') {
+              events.push({
+                id: 'dose-' + med.id + '-' + o.doseKey,
+                at: toSafeEventTime(o.actedAt),
+                kind: 'intake',
+                title: (lang === 'zh' ? '已服藥：' : 'Took: ') + med.name,
+                detail: [med.dosage, timeLabel].filter(Boolean).join(' · ')
+              });
+            } else if (o.status === 'skipped') {
+              events.push({
+                id: 'dose-' + med.id + '-' + o.doseKey,
+                at: toSafeEventTime(o.actedAt),
+                kind: 'skip',
+                title: (lang === 'zh' ? '已略過：' : 'Skipped: ') + med.name,
+                detail: [timeLabel, lang === 'zh' ? '略過此劑' : 'Dose skipped'].filter(Boolean).join(' · ')
+              });
+            }
           });
         });
         if (isRecovered) {
@@ -3750,16 +3929,46 @@ Parent / Guardian
                           ))}
                         </div>
                       )}
-                      <div className="flex items-center gap-1.5 pt-0.5">
-                        <button type="button" onClick={() => onRecordIntake(m.id)} className={`flex-1 min-h-[40px] text-xs font-semibold px-3 py-2 rounded-xl transition flex items-center justify-center gap-1 ${isTakenToday ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-sakura-400 hover:bg-sakura-500 text-white'}`}>
-                          <Icon name="Check" className="w-3.5 h-3.5" />
-                          {isTakenToday ? t.took : t.takeNow}
-                        </button>
-                        {onSkipMed && (
-                          <button type="button" onClick={() => onSkipMed(m.id)} className={`min-h-[40px] text-xs font-semibold px-3 py-2 rounded-xl border transition ${isSkippedToday ? 'bg-slate-200 text-slate-700 border-slate-300' : 'bg-white text-slate-600 border-sakura-100 hover:bg-slate-50'}`}>
-                            {isSkippedToday ? (lang === 'zh' ? '已略過' : 'Skipped') : (lang === 'zh' ? '略過' : 'Skip')}
-                          </button>
-                        )}
+                      <div className="space-y-1.5 pt-0.5">
+                        {getTodayDoseSlots(m, todayStr).map(slot => (
+                          <div key={slot.doseKey} className={`flex items-center gap-1.5 rounded-xl border px-2 py-1.5 ${
+                            slot.status === 'taken' ? 'bg-emerald-50 border-emerald-200'
+                            : slot.status === 'skipped' ? 'bg-slate-100 border-slate-200'
+                            : slot.isLate ? 'bg-amber-50 border-amber-200'
+                            : 'bg-white border-sakura-100'
+                          }`}>
+                            <span className="text-[11px] font-mono font-bold text-slate-700 w-12 shrink-0">{slot.time || (lang === 'zh' ? '全日' : 'Day')}</span>
+                            <span className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-full ${
+                              slot.status === 'taken' ? 'bg-emerald-500 text-white'
+                              : slot.status === 'skipped' ? 'bg-slate-500 text-white'
+                              : slot.isLate ? 'bg-amber-500 text-white'
+                              : 'bg-sakura-400 text-white'
+                            }`}>
+                              {slot.status === 'taken' ? (lang === 'zh' ? '已服' : 'Took')
+                                : slot.status === 'skipped' ? (lang === 'zh' ? '略過' : 'Skip')
+                                : slot.isLate ? (lang === 'zh' ? '遲到' : 'Late')
+                                : (lang === 'zh' ? '待服' : 'Due')}
+                            </span>
+                            <div className="flex-1" />
+                            {slot.status === 'pending' ? (
+                              <>
+                                <button type="button" onClick={() => onDoseAction ? onDoseAction(m.id, slot.doseKey, 'taken') : onRecordIntake(m.id)}
+                                  className="min-h-[36px] px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-sakura-400 text-white flex items-center gap-1">
+                                  <Icon name="Check" className="w-3.5 h-3.5" />{t.takeNow}
+                                </button>
+                                <button type="button" onClick={() => onDoseAction ? onDoseAction(m.id, slot.doseKey, 'skipped') : onSkipMed && onSkipMed(m.id)}
+                                  className="min-h-[36px] px-2 py-1 rounded-lg text-[11px] font-semibold bg-white border border-slate-200 text-slate-600">
+                                  {lang === 'zh' ? '略過' : 'Skip'}
+                                </button>
+                              </>
+                            ) : (
+                              <button type="button" onClick={() => onDoseAction && onDoseAction(m.id, slot.doseKey, 'undo')}
+                                className="min-h-[36px] px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white border border-slate-200 text-slate-600">
+                                {lang === 'zh' ? '撤銷' : 'Undo'}
+                              </button>
+                            )}
+                          </div>
+                        ))}
                       </div>
                     </div>
                   );
@@ -4586,6 +4795,7 @@ Parent / Guardian
             notes: m.notes.trim(),
             intakes: medToEdit ? (medToEdit.intakes || []) : [],
             skips: medToEdit ? (medToEdit.skips || []) : [],
+            outcomes: medToEdit ? (ensureMedOutcomes(medToEdit).outcomes || []) : [],
             archived: medToEdit ? !!medToEdit.archived : false
           }));
 
