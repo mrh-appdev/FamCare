@@ -137,9 +137,9 @@
     const { useState, useEffect, useMemo, Component, useRef } = React;
 
     // --- VERSION CONTROLS & METADATA ---
-    const APP_VERSION = 'v3.8.4';
+    const APP_VERSION = 'v3.9.0';
     const APP_RELEASE_DATE = '2026-11-30';
-    const APP_BUILD_ID = 'bld-20261130-v384';
+    const APP_BUILD_ID = 'bld-20261130-v390';
 
     function hasValidTemp(val) {
       return val !== null && val !== undefined && val !== '' && !isNaN(Number(val));
@@ -396,6 +396,44 @@
       return { year: 0, month: 0 };
     }
 
+    /** Members under 5 years (Baby care module gate). */
+    function isBabyMember(mem) {
+      if (!mem) return false;
+      const age = parseInt(mem.age, 10);
+      return !isNaN(age) && age >= 0 && age < 5;
+    }
+
+    function babyEventDay(ev) {
+      return getLocalDateString(ev && ev.at);
+    }
+
+    function formatBabyEventTitle(ev, lang) {
+      if (!ev) return '';
+      if (ev.type === 'feed') {
+        const kindMap = {
+          breast: lang === 'zh' ? '母乳' : 'Breast',
+          formula: lang === 'zh' ? '配方奶' : 'Formula',
+          solid: lang === 'zh' ? '固體食物' : 'Solid food',
+          mixed: lang === 'zh' ? '混合餵哺' : 'Mixed',
+          other: lang === 'zh' ? '其他' : 'Other'
+        };
+        const kind = kindMap[ev.feedKind] || kindMap.other;
+        const bits = [kind];
+        if (ev.amountMl) bits.push(ev.amountMl + ' ml');
+        if (ev.durationMin) bits.push(ev.durationMin + (lang === 'zh' ? ' 分鐘' : ' min'));
+        if (ev.foodNote) bits.push(ev.foodNote);
+        return (lang === 'zh' ? '餵食 · ' : 'Feed · ') + bits.join(' · ');
+      }
+      if (ev.type === 'nappy') {
+        const parts = [];
+        if (ev.wet) parts.push(lang === 'zh' ? '小便' : 'Wet');
+        if (ev.dirty) parts.push(lang === 'zh' ? '大便' : 'Dirty');
+        if (!parts.length) parts.push(lang === 'zh' ? '換片' : 'Change');
+        return (lang === 'zh' ? '尿片 · ' : 'Nappy · ') + parts.join(' + ');
+      }
+      return lang === 'zh' ? '嬰兒照顧' : 'Baby care';
+    }
+
     function toSafeEventTime(raw, defaultTime = '08:00:00') {
       if (!raw) return '';
       const s = String(raw).trim();
@@ -505,7 +543,7 @@
       const migrated = await idbGet('_migrated_from_ls');
       if (migrated) return;
       const keys = [
-        'fam_health_family', 'fam_health_cases', 'fam_health_logs', 'fam_health_meds',
+        'fam_health_family', 'fam_health_cases', 'fam_health_logs', 'fam_health_meds', 'fam_health_baby_events',
         'fam_health_pin', 'fam_health_selected_mem', 'fam_health_temp_unit', 'fam_health_lang',
         'fam_health_autobackup', 'fam_health_autocheck', 'fam_health_onboarded',
         'fam_health_last_onboard_ver', 'fam_health_version'
@@ -527,7 +565,7 @@
     }
 
     // ========== SERVICE WORKER (real PWA offline) ==========
-    const SW_VERSION = 'famcare-v3.8.4';
+    const SW_VERSION = 'famcare-v3.9.0';
     function registerFamCareServiceWorker() {
       if (!('serviceWorker' in navigator)) return;
       // Prefer real sw.js on the same origin (required for reliable PWA install)
@@ -597,6 +635,8 @@
         Archive: <path d="M21 8v13H3V8 M1 3h22v5H1z M10 12h4" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>,
         RotateCcw: <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8 M3 3v5h5" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>,
         ChevronLeft: <path d="m15 18-6-6 6-6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>,
+        Droplets: <path d="M7 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S7.29 6.75 7 5.3c-.29 1.45-1.14 2.84-2.29 3.76S3 11.1 3 12.25c0 2.22 1.8 4.05 4 4.05z M12.56 6.6A10.97 10.97 0 0 0 14 3.02c.5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a6.98 6.98 0 0 1-11.91 4.97" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>,
+        Baby: <path d="M9 12h.01 M15 12h.01 M10 16c.5.3 1.2.5 2 .5s1.5-.2 2-.5 M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>,
         Stethoscope: <path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3 M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4 M20 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4z" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
       };
 
@@ -664,6 +704,48 @@
         onboardForgotPin: "Forgot PIN / Reset protection",
         onboardStartFresh: "Start completely fresh",
         onboardClose: "Close & continue",
+        // Baby care (matcha theme)
+        babyCare: "Baby care",
+        babyCareSub: "Feeds & nappy log",
+        babyCareOpen: "Open baby care",
+        babyTodaySummary: "Today",
+        babyFeeds: "Feeds",
+        babyNappies: "Nappies",
+        babyAddFeed: "Log feed",
+        babyAddNappy: "Log nappy",
+        babyFeed: "Feed",
+        babyNappy: "Nappy",
+        babyNoEvents: "No baby care events for this day.",
+        babyPickDate: "Choose date",
+        babyPrevDay: "Previous day",
+        babyNextDay: "Next day",
+        babyFeedKind: "Feed type",
+        babyBreast: "Breast milk",
+        babyFormula: "Formula",
+        babySolid: "Solid food",
+        babyMixed: "Mixed",
+        babyOther: "Other",
+        babyAmountMl: "Amount (ml)",
+        babyDurationMin: "Duration (min)",
+        babyFoodNote: "Food / notes",
+        babySide: "Side",
+        babySideL: "Left",
+        babySideR: "Right",
+        babySideBoth: "Both",
+        babyWet: "Wet (urine)",
+        babyDirty: "Dirty (stool)",
+        babyStoolNote: "Stool notes",
+        babyEventTime: "Time",
+        babySaveEvent: "Save",
+        babyDeleteEvent: "Delete event",
+        babyEditEvent: "Edit event",
+        babyDetail: "Event detail",
+        babyLegendFeed: "Feed",
+        babyLegendWet: "Wet nappy",
+        babyLegendDirty: "Dirty nappy",
+        babyLegendBoth: "Wet + dirty",
+        babyBack: "Back",
+
         onboardLang: "Language",
 
         medReminders: "Medication Reminders Due Today",
@@ -824,6 +906,47 @@
         onboardForgotPin: "忘記 PIN / 解除保護",
         onboardStartFresh: "完全重新開始",
         onboardClose: "關閉並繼續",
+        babyCare: "嬰兒照顧",
+        babyCareSub: "餵食與換片紀錄",
+        babyCareOpen: "打開嬰兒照顧",
+        babyTodaySummary: "今日",
+        babyFeeds: "餵食",
+        babyNappies: "尿片",
+        babyAddFeed: "記錄餵食",
+        babyAddNappy: "記錄換片",
+        babyFeed: "餵食",
+        babyNappy: "尿片",
+        babyNoEvents: "這一天尚未有嬰兒照顧紀錄。",
+        babyPickDate: "選擇日期",
+        babyPrevDay: "前一天",
+        babyNextDay: "後一天",
+        babyFeedKind: "餵食類型",
+        babyBreast: "母乳",
+        babyFormula: "配方奶",
+        babySolid: "固體食物",
+        babyMixed: "混合餵哺",
+        babyOther: "其他",
+        babyAmountMl: "奶量 (毫升)",
+        babyDurationMin: "時間 (分鐘)",
+        babyFoodNote: "食物 / 備註",
+        babySide: "邊",
+        babySideL: "左",
+        babySideR: "右",
+        babySideBoth: "雙邊",
+        babyWet: "小便",
+        babyDirty: "大便",
+        babyStoolNote: "大便情況備註",
+        babyEventTime: "時間",
+        babySaveEvent: "儲存",
+        babyDeleteEvent: "刪除紀錄",
+        babyEditEvent: "編輯紀錄",
+        babyDetail: "紀錄詳情",
+        babyLegendFeed: "餵食",
+        babyLegendWet: "小便換片",
+        babyLegendDirty: "大便換片",
+        babyLegendBoth: "大小便",
+        babyBack: "返回",
+
         onboardLang: "語言",
 
         medReminders: "今日需服用藥物提醒",
@@ -1034,6 +1157,9 @@
       const [cases, setCases] = useState([]);
       const [logs, setLogs] = useState([]);
       const [medicines, setMedicines] = useState([]);
+      const [babyEvents, setBabyEvents] = useState([]);
+      const [showBabyCare, setShowBabyCare] = useState(false);
+      const [babyCareMemberId, setBabyCareMemberId] = useState(null);
       const [selectedMemberId, setSelectedMemberId] = useState('');
       const [selectedCaseId, setSelectedCaseId] = useState(null);
       const [dashboardFocus, setDashboardFocus] = useState(null); // member id when drilled into member home
@@ -1055,12 +1181,13 @@
           try {
             await migrateLocalStorageToIDB();
             const [
-              fam, cas, lg, med, pin, memId, unit, language, autobackup, autocheck, ver
+              fam, cas, lg, med, babyEv, pin, memId, unit, language, autobackup, autocheck, ver
             ] = await Promise.all([
               idbGet('fam_health_family'),
               idbGet('fam_health_cases'),
               idbGet('fam_health_logs'),
               idbGet('fam_health_meds'),
+              idbGet('fam_health_baby_events'),
               idbGet('fam_health_pin'),
               idbGet('fam_health_selected_mem'),
               idbGet('fam_health_temp_unit'),
@@ -1075,6 +1202,7 @@
             if (Array.isArray(cas)) setCases(cas);
             if (Array.isArray(lg)) setLogs(lg);
             if (Array.isArray(med)) setMedicines(med.map(m => ensureMedOutcomes(m)));
+            if (Array.isArray(babyEv)) setBabyEvents(babyEv);
             if (typeof pin === 'string') setSecurityPin(pin);
             if (unit === 'C' || unit === 'F') setTempUnit(unit);
             if (language === 'en' || language === 'zh') setLang(language);
@@ -1149,11 +1277,12 @@
         idbSet('fam_health_cases', cases);
         idbSet('fam_health_logs', logs);
         idbSet('fam_health_meds', medicines);
+        idbSet('fam_health_baby_events', babyEvents);
         idbSet('fam_health_pin', securityPin);
         idbSet('fam_health_selected_mem', selectedMemberId);
         idbSet('fam_health_temp_unit', tempUnit);
         idbSet('fam_health_lang', lang);
-      }, [dbReady, family, cases, logs, medicines, securityPin, selectedMemberId, tempUnit, lang]);
+      }, [dbReady, family, cases, logs, medicines, babyEvents, securityPin, selectedMemberId, tempUnit, lang]);
 
       useEffect(() => {
         if (!dbReady) return;
@@ -1266,6 +1395,7 @@
               cases: updatedCases || cases,
               logs: updatedLogs || logs,
               medicines: updatedMeds || medicines,
+              babyEvents: babyEvents,
               exportDate: new Date().toISOString()
             };
             const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: 'application/json' });
@@ -1323,6 +1453,32 @@
         }
         const skipped = [...slots].reverse().find(s => s.status === 'skipped');
         if (skipped) handleDoseAction(medId, skipped.doseKey, 'undo');
+      };
+
+      const openBabyCare = (memberId) => {
+        setBabyCareMemberId(memberId);
+        setShowBabyCare(true);
+        setSelectedCaseId(null);
+      };
+
+      const handleSaveBabyEvent = (ev) => {
+        if (!ev || !ev.memberId) return;
+        const withId = {
+          ...ev,
+          id: ev.id || ('baby_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7)),
+          at: ev.at || new Date().toISOString()
+        };
+        setBabyEvents(prev => {
+          const exists = prev.some(x => x.id === withId.id);
+          const next = exists ? prev.map(x => x.id === withId.id ? withId : x) : [withId, ...prev];
+          return next;
+        });
+        showToast(lang === 'zh' ? '嬰兒照顧紀錄已儲存' : 'Baby care event saved');
+      };
+
+      const handleDeleteBabyEvent = (id) => {
+        setBabyEvents(prev => prev.filter(x => x.id !== id));
+        showToast(lang === 'zh' ? '已刪除紀錄' : 'Event deleted');
       };
 
       const executeWithPinProtection = (onSuccessAction) => {
@@ -1504,7 +1660,8 @@ Parent / Guardian
             family, 
             cases, 
             logs, 
-            medicines, 
+            medicines,
+            babyEvents,
             exportDate: new Date().toISOString() 
           };
           const blob = new Blob([JSON.stringify(fullData, null, 2)], { type: 'application/json' });
@@ -1560,6 +1717,8 @@ Parent / Guardian
                 setCases(normCases);
                 setLogs(normLogs);
                 setMedicines(normMeds.map(m => ensureMedOutcomes(m)));
+                const normBaby = Array.isArray(imported.babyEvents) ? imported.babyEvents : [];
+                setBabyEvents(normBaby);
                 setSelectedMemberId(firstMemId);
                 setSelectedCaseId(null);
 
@@ -1568,6 +1727,7 @@ Parent / Guardian
                   idbSet('fam_health_cases', normCases),
                   idbSet('fam_health_logs', normLogs),
                   idbSet('fam_health_meds', normMeds),
+                  idbSet('fam_health_baby_events', normBaby),
                   idbSet('fam_health_selected_mem', firstMemId)
                 ]);
 
@@ -1609,7 +1769,7 @@ Parent / Guardian
               if (k && k.startsWith('fam_health_')) keysToRemove.push(k);
             }
             keysToRemove.forEach(k => localStorage.removeItem(k));
-            ['fam_health_family','fam_health_cases','fam_health_logs','fam_health_meds',
+            ['fam_health_family','fam_health_cases','fam_health_logs','fam_health_meds','fam_health_baby_events',
              'fam_health_pin','fam_health_autobackup','fam_health_selected_mem',
              'fam_health_temp_unit','fam_health_lang','fam_health_version',
              'fam_health_onboarded','fam_health_last_onboard_ver','fam_health_autocheck',
@@ -1626,6 +1786,7 @@ Parent / Guardian
         setCases([]);
         setLogs([]);
         setMedicines([]);
+                setBabyEvents([]);
         setSecurityPin('');
         setAutoBackupEnabled(false);
         setSelectedMemberId('');
@@ -1934,7 +2095,18 @@ Parent / Guardian
               />
             ) : (
               <>
-                {activeTab === 'dashboard' && !dashboardFocus && (
+                {showBabyCare && babyCareMemberId && (
+                  <BabyCareView
+                    member={family.find(f => f.id === babyCareMemberId) || currentMember}
+                    events={babyEvents}
+                    onBack={() => { setShowBabyCare(false); setBabyCareMemberId(null); }}
+                    onSave={handleSaveBabyEvent}
+                    onDelete={handleDeleteBabyEvent}
+                    t={t}
+                    lang={lang}
+                  />
+                )}
+                {!showBabyCare && activeTab === 'dashboard' && !dashboardFocus && (
                   <FamilyOverview 
                     family={family}
                     cases={cases}
@@ -1950,7 +2122,7 @@ Parent / Guardian
                     lang={lang}
                   />
                 )}
-                {activeTab === 'dashboard' && dashboardFocus && (
+                {!showBabyCare && activeTab === 'dashboard' && dashboardFocus && (
                   <DashboardView 
                     member={family.find(f => f.id === dashboardFocus) || currentMember}
                     memberCases={cases.filter(c => c.memberId === dashboardFocus)}
@@ -1967,6 +2139,7 @@ Parent / Guardian
                     }}
                     onOpenAddMember={() => { setEditingMember(null); setIsAddMemberOpen(true); }}
                     onOpenMemberProfile={(mem) => setViewingProfileMember(mem)}
+                    onOpenBabyCare={() => openBabyCare(dashboardFocus)}
                     onRecordIntake={handleToggleIntake}
                     onSkipMed={handleSkipMed}
                     onDoseAction={handleDoseAction}
@@ -1976,7 +2149,7 @@ Parent / Guardian
                   />
                 )}
 
-                {activeTab === 'cases' && (
+                {!showBabyCare && activeTab === 'cases' && (
                   <CasesListView 
                     member={currentMember}
                     cases={memberCases}
@@ -1998,7 +2171,7 @@ Parent / Guardian
                   />
                 )}
 
-                {activeTab === 'reminders' && (
+                {!showBabyCare && activeTab === 'reminders' && (
                   <RemindersView 
                     member={currentMember}
                     memberMeds={memberMeds}
@@ -2358,6 +2531,7 @@ Parent / Guardian
                 setCases([]);
                 setLogs([]);
                 setMedicines([]);
+                setBabyEvents([]);
                 setSecurityPin('');
                 setAutoBackupEnabled(false);
                 setAutoCheckUpdates(true);
@@ -2431,6 +2605,315 @@ Parent / Guardian
     // --- DASHBOARD VIEW WITH NEXT MEDICINE ALERT BANNER ---
 
     // --- FAMILY OVERVIEW (Dashboard home) ---
+
+    // ========== BABY CARE (matcha / soft teal theme) ==========
+    function BabyCareView({ member, events, onBack, onSave, onDelete, t, lang }) {
+      const [dayStr, setDayStr] = useState(getLocalDateString());
+      const [formOpen, setFormOpen] = useState(null); // 'feed' | 'nappy' | null
+      const [editing, setEditing] = useState(null);
+      const [detail, setDetail] = useState(null);
+
+      const dayEvents = useMemo(() => {
+        return (events || [])
+          .filter(e => e.memberId === member.id && babyEventDay(e) === dayStr)
+          .sort((a, b) => new Date(a.at) - new Date(b.at));
+      }, [events, member.id, dayStr]);
+
+      const feedCount = dayEvents.filter(e => e.type === 'feed').length;
+      const nappyCount = dayEvents.filter(e => e.type === 'nappy').length;
+
+      const shiftDay = (delta) => {
+        const d = new Date(dayStr + 'T12:00:00');
+        d.setDate(d.getDate() + delta);
+        setDayStr(getLocalDateString(d));
+      };
+
+      const openCreate = (type) => {
+        setEditing(null);
+        setFormOpen(type);
+      };
+
+      const openEdit = (ev) => {
+        setDetail(null);
+        setEditing(ev);
+        setFormOpen(ev.type);
+      };
+
+      const eventDotClass = (ev) => {
+        if (ev.type === 'feed') return 'bg-teal-400';
+        if (ev.wet && ev.dirty) return 'bg-violet-400';
+        if (ev.dirty) return 'bg-amber-400';
+        if (ev.wet) return 'bg-sky-400';
+        return 'bg-slate-300';
+      };
+
+      return (
+        <div className="space-y-4">
+          {/* Matcha header */}
+          <div className="rounded-2xl border border-teal-100 bg-gradient-to-br from-teal-50 via-[#F4FBF7] to-white p-4 shadow-sm">
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <button type="button" onClick={onBack} className="text-xs font-semibold text-teal-700 bg-white border border-teal-100 px-3 py-1.5 rounded-xl flex items-center gap-1">
+                <Icon name="ArrowLeft" className="w-3.5 h-3.5" />{t.babyBack || t.back}
+              </button>
+              <span className="text-[10px] font-bold uppercase tracking-wide text-teal-600">{t.babyCare}</span>
+            </div>
+            <div className="flex items-center gap-3">
+              <div className={`w-12 h-12 rounded-2xl flex items-center justify-center text-xl shadow-sm ${member.avatarBg || 'bg-teal-200'}`}>
+                {member.avatarEmoji || '👶'}
+              </div>
+              <div className="min-w-0">
+                <h2 className="font-bold text-slate-800 text-base truncate">{member.name}</h2>
+                <p className="text-xs text-teal-700/80">{t.babyCareSub}{member.age != null && member.age !== '' ? ` · ${member.age}` + (lang === 'zh' ? ' 歲' : ' yrs') : ''}</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Date nav */}
+          <div className="flex items-center gap-2 bg-white rounded-2xl border border-teal-100 p-2 shadow-sm">
+            <button type="button" onClick={() => shiftDay(-1)} className="min-h-[44px] min-w-[44px] rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center" aria-label={t.babyPrevDay}>
+              <Icon name="ChevronLeft" className="w-5 h-5" />
+            </button>
+            <div className="flex-1 text-center">
+              <input type="date" value={dayStr} onChange={e => setDayStr(e.target.value)} className="text-sm font-semibold text-slate-800 bg-transparent border-0 text-center w-full" />
+              <p className="text-[10px] text-teal-600 font-medium">{t.babyPickDate}</p>
+            </div>
+            <button type="button" onClick={() => shiftDay(1)} className="min-h-[44px] min-w-[44px] rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center" aria-label={t.babyNextDay}>
+              <Icon name="ChevronRight" className="w-5 h-5" />
+            </button>
+          </div>
+
+          {/* Summary chips */}
+          <div className="grid grid-cols-2 gap-2">
+            <div className="rounded-2xl bg-teal-50 border border-teal-100 p-3 text-center">
+              <p className="text-[10px] font-bold uppercase tracking-wide text-teal-600">{t.babyFeeds}</p>
+              <p className="text-2xl font-bold text-teal-800">{feedCount}</p>
+            </div>
+            <div className="rounded-2xl bg-sky-50 border border-sky-100 p-3 text-center">
+              <p className="text-[10px] font-bold uppercase tracking-wide text-sky-600">{t.babyNappies}</p>
+              <p className="text-2xl font-bold text-sky-800">{nappyCount}</p>
+            </div>
+          </div>
+
+          {/* Legend */}
+          <div className="flex flex-wrap gap-2 text-[10px] font-semibold text-slate-600">
+            <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-teal-400" />{t.babyLegendFeed}</span>
+            <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-sky-400" />{t.babyLegendWet}</span>
+            <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-amber-400" />{t.babyLegendDirty}</span>
+            <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-violet-400" />{t.babyLegendBoth}</span>
+          </div>
+
+          {/* Actions */}
+          <div className="flex gap-2">
+            <button type="button" onClick={() => openCreate('feed')} className="flex-1 min-h-[44px] bg-teal-500 hover:bg-teal-600 text-white font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm">
+              <Icon name="Plus" className="w-4 h-4" />{t.babyAddFeed}
+            </button>
+            <button type="button" onClick={() => openCreate('nappy')} className="flex-1 min-h-[44px] bg-sky-500 hover:bg-sky-600 text-white font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm">
+              <Icon name="Plus" className="w-4 h-4" />{t.babyAddNappy}
+            </button>
+          </div>
+
+          {/* Timeline */}
+          <div className="bg-white rounded-2xl border border-teal-100 p-4 shadow-sm space-y-0">
+            <h3 className="text-sm font-bold text-slate-800 mb-3 flex items-center gap-2">
+              <Icon name="Activity" className="w-4 h-4 text-teal-500" />
+              {lang === 'zh' ? '當日時間軸' : 'Day timeline'} ({dayEvents.length})
+            </h3>
+            {dayEvents.length === 0 ? (
+              <p className="text-xs text-slate-400 italic py-6 text-center">{t.babyNoEvents}</p>
+            ) : (
+              <div className="relative space-y-0">
+                <div className="absolute left-[15px] top-2 bottom-2 w-0.5 bg-teal-100" />
+                {dayEvents.map(ev => {
+                  const tm = (() => {
+                    try {
+                      const d = new Date(ev.at);
+                      if (isNaN(d.getTime())) return '--:--';
+                      return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+                    } catch(_) { return '--:--'; }
+                  })();
+                  return (
+                    <button key={ev.id} type="button" onClick={() => setDetail(ev)}
+                      className="relative w-full flex items-start gap-3 pl-0 py-2.5 text-left hover:bg-teal-50/50 rounded-xl transition">
+                      <span className={`relative z-10 w-8 h-8 rounded-full flex items-center justify-center text-white shrink-0 shadow-sm ${eventDotClass(ev)}`}>
+                        <Icon name={ev.type === 'feed' ? 'Droplets' : 'Baby'} className="w-3.5 h-3.5" />
+                      </span>
+                      <div className="min-w-0 flex-1 pt-0.5">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[11px] font-mono font-bold text-teal-700">{tm}</span>
+                          <span className="text-xs font-semibold text-slate-800 truncate">{formatBabyEventTitle(ev, lang)}</span>
+                        </div>
+                        {ev.notes && <p className="text-[11px] text-slate-500 mt-0.5 truncate">{ev.notes}</p>}
+                      </div>
+                      <Icon name="ChevronRight" className="w-4 h-4 text-slate-300 mt-1.5 shrink-0" />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Detail sheet */}
+          {detail && (
+            <div className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center bg-black/40 p-3" onClick={() => setDetail(null)}>
+              <div className="bg-white rounded-2xl w-full max-w-md p-5 space-y-3 shadow-xl border border-teal-100" onClick={e => e.stopPropagation()}>
+                <div className="flex items-center justify-between">
+                  <h3 className="font-bold text-slate-800 text-sm">{t.babyDetail}</h3>
+                  <button type="button" onClick={() => setDetail(null)} className="p-2 text-slate-400"><Icon name="X" className="w-4 h-4" /></button>
+                </div>
+                <p className="text-sm font-semibold text-slate-800">{formatBabyEventTitle(detail, lang)}</p>
+                <p className="text-xs text-slate-500">{detail.at ? new Date(detail.at).toLocaleString() : ''}</p>
+                {detail.stoolNote && <p className="text-xs text-slate-600">{detail.stoolNote}</p>}
+                {detail.notes && <p className="text-xs text-slate-600 italic">{detail.notes}</p>}
+                <div className="flex gap-2 pt-2">
+                  <button type="button" onClick={() => openEdit(detail)} className="flex-1 min-h-[44px] bg-teal-500 text-white text-xs font-semibold rounded-xl">{t.babyEditEvent}</button>
+                  <button type="button" onClick={() => { onDelete(detail.id); setDetail(null); }} className="min-h-[44px] px-4 bg-sakura-50 text-sakura-600 border border-sakura-100 text-xs font-semibold rounded-xl">{t.babyDeleteEvent}</button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Form sheet */}
+          {formOpen && (
+            <BabyEventForm
+              type={formOpen}
+              memberId={member.id}
+              initial={editing}
+              onClose={() => { setFormOpen(null); setEditing(null); }}
+              onSave={(ev) => { onSave(ev); setFormOpen(null); setEditing(null); }}
+              t={t}
+              lang={lang}
+            />
+          )}
+        </div>
+      );
+    }
+
+    function BabyEventForm({ type, memberId, initial, onClose, onSave, t, lang }) {
+      const nowLocal = toDatetimeLocalValue(initial && initial.at ? initial.at : null);
+      const [atLocal, setAtLocal] = useState(nowLocal);
+      const [feedKind, setFeedKind] = useState((initial && initial.feedKind) || 'formula');
+      const [amountMl, setAmountMl] = useState(initial && initial.amountMl != null ? String(initial.amountMl) : '');
+      const [durationMin, setDurationMin] = useState(initial && initial.durationMin != null ? String(initial.durationMin) : '');
+      const [foodNote, setFoodNote] = useState((initial && initial.foodNote) || '');
+      const [side, setSide] = useState((initial && initial.side) || '');
+      const [wet, setWet] = useState(initial ? !!initial.wet : true);
+      const [dirty, setDirty] = useState(initial ? !!initial.dirty : false);
+      const [stoolNote, setStoolNote] = useState((initial && initial.stoolNote) || '');
+      const [notes, setNotes] = useState((initial && initial.notes) || '');
+
+      const submit = (e) => {
+        e.preventDefault();
+        let atIso = new Date().toISOString();
+        try {
+          if (atLocal) {
+            const d = new Date(atLocal);
+            if (!isNaN(d.getTime())) atIso = d.toISOString();
+          }
+        } catch(_) {}
+        const base = {
+          id: initial && initial.id,
+          memberId,
+          type,
+          at: atIso,
+          notes: notes.trim() || undefined
+        };
+        if (type === 'feed') {
+          onSave({
+            ...base,
+            feedKind,
+            amountMl: amountMl !== '' ? Number(amountMl) : undefined,
+            durationMin: durationMin !== '' ? Number(durationMin) : undefined,
+            foodNote: foodNote.trim() || undefined,
+            side: side || undefined
+          });
+        } else {
+          onSave({
+            ...base,
+            wet: !!wet,
+            dirty: !!dirty,
+            stoolNote: stoolNote.trim() || undefined
+          });
+        }
+      };
+
+      return (
+        <div className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-black/40 p-3" onClick={onClose}>
+          <form onSubmit={submit} className="bg-white rounded-2xl w-full max-w-md p-5 space-y-3 shadow-xl border border-teal-100 max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between">
+              <h3 className="font-bold text-slate-800 text-sm">{type === 'feed' ? t.babyAddFeed : t.babyAddNappy}</h3>
+              <button type="button" onClick={onClose} className="p-2 text-slate-400"><Icon name="X" className="w-4 h-4" /></button>
+            </div>
+            <label className="block text-xs font-semibold text-slate-600">
+              {t.babyEventTime}
+              <input type="datetime-local" value={atLocal} onChange={e => setAtLocal(e.target.value)} className="mt-1 w-full border border-teal-100 rounded-xl px-3 py-2 text-sm" required />
+            </label>
+            {type === 'feed' ? (
+              <>
+                <div>
+                  <p className="text-xs font-semibold text-slate-600 mb-1.5">{t.babyFeedKind}</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {[['breast', t.babyBreast],['formula', t.babyFormula],['solid', t.babySolid],['mixed', t.babyMixed],['other', t.babyOther]].map(([k, lab]) => (
+                      <button key={k} type="button" onClick={() => setFeedKind(k)}
+                        className={`px-2.5 py-1.5 rounded-full text-[11px] font-semibold border ${feedKind === k ? 'bg-teal-500 text-white border-teal-500' : 'bg-white text-slate-600 border-teal-100'}`}>{lab}</button>
+                    ))}
+                  </div>
+                </div>
+                {(feedKind === 'formula' || feedKind === 'mixed' || feedKind === 'other') && (
+                  <label className="block text-xs font-semibold text-slate-600">
+                    {t.babyAmountMl}
+                    <input type="number" min="0" step="1" value={amountMl} onChange={e => setAmountMl(e.target.value)} className="mt-1 w-full border border-teal-100 rounded-xl px-3 py-2 text-sm" placeholder="120" />
+                  </label>
+                )}
+                {(feedKind === 'breast' || feedKind === 'mixed') && (
+                  <>
+                    <label className="block text-xs font-semibold text-slate-600">
+                      {t.babyDurationMin}
+                      <input type="number" min="0" step="1" value={durationMin} onChange={e => setDurationMin(e.target.value)} className="mt-1 w-full border border-teal-100 rounded-xl px-3 py-2 text-sm" placeholder="15" />
+                    </label>
+                    <div>
+                      <p className="text-xs font-semibold text-slate-600 mb-1.5">{t.babySide}</p>
+                      <div className="flex gap-1.5">
+                        {[['L', t.babySideL],['R', t.babySideR],['both', t.babySideBoth]].map(([k, lab]) => (
+                          <button key={k} type="button" onClick={() => setSide(k)}
+                            className={`px-3 py-1.5 rounded-full text-[11px] font-semibold border ${side === k ? 'bg-teal-500 text-white border-teal-500' : 'bg-white text-slate-600 border-teal-100'}`}>{lab}</button>
+                        ))}
+                      </div>
+                    </div>
+                  </>
+                )}
+                {(feedKind === 'solid' || feedKind === 'other' || feedKind === 'mixed') && (
+                  <label className="block text-xs font-semibold text-slate-600">
+                    {t.babyFoodNote}
+                    <input type="text" value={foodNote} onChange={e => setFoodNote(e.target.value)} className="mt-1 w-full border border-teal-100 rounded-xl px-3 py-2 text-sm" placeholder={lang === 'zh' ? '例：南瓜泥' : 'e.g. pumpkin puree'} />
+                  </label>
+                )}
+              </>
+            ) : (
+              <>
+                <div className="flex gap-2">
+                  <button type="button" onClick={() => setWet(v => !v)}
+                    className={`flex-1 min-h-[44px] rounded-xl text-xs font-semibold border ${wet ? 'bg-sky-500 text-white border-sky-500' : 'bg-white text-slate-600 border-sky-100'}`}>{t.babyWet}</button>
+                  <button type="button" onClick={() => setDirty(v => !v)}
+                    className={`flex-1 min-h-[44px] rounded-xl text-xs font-semibold border ${dirty ? 'bg-amber-500 text-white border-amber-500' : 'bg-white text-slate-600 border-amber-100'}`}>{t.babyDirty}</button>
+                </div>
+                {dirty && (
+                  <label className="block text-xs font-semibold text-slate-600">
+                    {t.babyStoolNote}
+                    <input type="text" value={stoolNote} onChange={e => setStoolNote(e.target.value)} className="mt-1 w-full border border-teal-100 rounded-xl px-3 py-2 text-sm" placeholder={lang === 'zh' ? '例：黃色軟便' : 'e.g. soft yellow'} />
+                  </label>
+                )}
+              </>
+            )}
+            <label className="block text-xs font-semibold text-slate-600">
+              {lang === 'zh' ? '備註' : 'Notes'}
+              <input type="text" value={notes} onChange={e => setNotes(e.target.value)} className="mt-1 w-full border border-teal-100 rounded-xl px-3 py-2 text-sm" />
+            </label>
+            <button type="submit" className="w-full min-h-[44px] bg-teal-500 hover:bg-teal-600 text-white font-semibold text-sm rounded-xl">{t.babySaveEvent}</button>
+          </form>
+        </div>
+      );
+    }
+
     function FamilyOverview({ family, cases, medicines, logs, onOpenMember, onOpenAddMember, onRecordIntake, onSkipMed, formatTemp, t, lang }) {
       const todayStr = getLocalDateString();
 
@@ -2582,7 +3065,7 @@ Parent / Guardian
       );
     }
 
-    function DashboardView({ member, memberCases, activeCases, memberMeds, cases, logs, onBackToFamily, onSelectCase, onOpenCreateCase, onOpenAddMember, onOpenMemberProfile, onRecordIntake, onSkipMed, onDoseAction, formatTemp, t, lang }) {
+    function DashboardView({ member, memberCases, activeCases, memberMeds, cases, logs, onBackToFamily, onSelectCase, onOpenCreateCase, onOpenAddMember, onOpenMemberProfile, onOpenBabyCare, onRecordIntake, onSkipMed, onDoseAction, formatTemp, t, lang }) {
       if (!member) {
         return (
           <div className="bg-white rounded-3xl p-10 border border-sakura-100 text-center space-y-5 shadow-sm my-6">
@@ -2711,6 +3194,26 @@ Parent / Guardian
                   ? t.warmHealthyMsg 
                   : t.activeIllnessCount.replace('{count}', activeCases.length)}
               </p>
+
+              {/* Baby care entry (under 5) — matcha theme */}
+              {isBabyMember(member) && onOpenBabyCare && (
+                <button
+                  type="button"
+                  onClick={onOpenBabyCare}
+                  className="mt-4 w-full text-left rounded-2xl border border-teal-200 bg-gradient-to-r from-teal-50 via-[#F4FBF7] to-white p-4 shadow-sm hover:border-teal-300 hover:shadow-md transition"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="w-11 h-11 rounded-2xl bg-teal-100 text-teal-600 flex items-center justify-center shrink-0">
+                      <Icon name="Baby" className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-bold text-teal-900">{t.babyCare}</p>
+                      <p className="text-[11px] text-teal-700/80">{t.babyCareSub}</p>
+                    </div>
+                    <span className="text-[11px] font-semibold text-teal-700 bg-white border border-teal-100 px-2.5 py-1 rounded-full shrink-0">{t.babyCareOpen}</span>
+                  </div>
+                </button>
+              )}
 
               {/* Quick actions */}
               <div className="mt-4 flex flex-wrap gap-2">
