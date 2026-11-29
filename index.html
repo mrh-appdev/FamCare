@@ -137,9 +137,9 @@
     const { useState, useEffect, useMemo, Component, useRef } = React;
 
     // --- VERSION CONTROLS & METADATA ---
-    const APP_VERSION = 'v3.8.1';
+    const APP_VERSION = 'v3.8.2';
     const APP_RELEASE_DATE = '2026-11-30';
-    const APP_BUILD_ID = 'bld-20261130-v381';
+    const APP_BUILD_ID = 'bld-20261130-v382';
 
     function hasValidTemp(val) {
       return val !== null && val !== undefined && val !== '' && !isNaN(Number(val));
@@ -161,12 +161,12 @@
       if (!med) return true;
       if (med.archived) return true;
       const today = todayStr || getLocalDateString();
-      // Not yet started: startDate in the future → inactive until effective date
+      // Not yet started
       if (med.startDate) {
         const start = String(med.startDate).trim().slice(0, 10);
         if (/^\d{4}-\d{2}-\d{2}$/.test(start) && today < start) return true;
       }
-      // Duration elapsed: only when both startDate and durationDays are set
+      // Duration elapsed
       if (med.startDate && med.durationDays) {
         const days = parseInt(med.durationDays, 10);
         if (!isNaN(days) && days > 0) {
@@ -178,7 +178,6 @@
           }
         }
       }
-      // No date / incomplete date info → treat as active
       return false;
     }
 
@@ -197,24 +196,46 @@
       return isMedTakenToday(med, todayStr) || isMedSkippedToday(med, todayStr);
     }
 
+    function parseDoseMins(t) {
+      const p = String(t || '').split(':').map(n => parseInt(n, 10));
+      if (p.length < 2 || isNaN(p[0]) || isNaN(p[1])) return null;
+      return p[0] * 60 + p[1];
+    }
+
+    function nowLocalMins() {
+      const n = new Date();
+      return n.getHours() * 60 + n.getMinutes();
+    }
+
+    // Due today if active by date range and not taken/skipped.
+    // With doseTimes: still due for the day until handled; "late" after earliest time.
+    // Without doseTimes: due all day while active by date; late after 20:00.
+    function isMedDueToday(med, todayStr) {
+      if (isMedInactive(med, todayStr)) return false;
+      if (isMedHandledToday(med, todayStr)) return false;
+      return true;
+    }
+
     function isMedLateToday(med, todayStr) {
-      if (isMedHandledToday(med, todayStr) || isMedInactive(med, todayStr)) return false;
+      if (!isMedDueToday(med, todayStr)) return false;
       const times = (med.doseTimes || []).map(t => String(t).trim()).filter(Boolean);
-      if (!times.length) {
-        // No scheduled times: mark late after 20:00 local
-        const now = new Date();
-        return now.getHours() * 60 + now.getMinutes() >= 20 * 60;
-      }
-      const parseMins = (t) => {
-        const p = String(t).split(':').map(n => parseInt(n, 10));
-        if (p.length < 2 || isNaN(p[0]) || isNaN(p[1])) return null;
-        return p[0] * 60 + p[1];
-      };
-      const minsList = times.map(parseMins).filter(m => m != null);
+      if (!times.length) return nowLocalMins() >= 20 * 60;
+      const minsList = times.map(parseDoseMins).filter(m => m != null);
       if (!minsList.length) return false;
-      const earliest = Math.min(...minsList);
-      const now = new Date();
-      return now.getHours() * 60 + now.getMinutes() > earliest;
+      return nowLocalMins() > Math.min(...minsList);
+    }
+
+    function nextDoseTimeToday(med) {
+      const times = (med.doseTimes || []).map(t => String(t).trim()).filter(Boolean);
+      if (!times.length) return '';
+      const now = nowLocalMins();
+      const future = times
+        .map(t => ({ t, m: parseDoseMins(t) }))
+        .filter(x => x.m != null && x.m >= now)
+        .sort((a, b) => a.m - b.m);
+      if (future.length) return future[0].t;
+      // all times passed — show earliest for reference
+      return times.slice().sort((a, b) => (parseDoseMins(a) || 0) - (parseDoseMins(b) || 0))[0] || '';
     }
 
     function parseLocalYearMonth(dateStr) {
@@ -357,7 +378,7 @@
     }
 
     // ========== SERVICE WORKER (real PWA offline) ==========
-    const SW_VERSION = 'famcare-v3.8.1';
+    const SW_VERSION = 'famcare-v3.8.2';
     function registerFamCareServiceWorker() {
       if (!('serviceWorker' in navigator)) return;
       // Prefer real sw.js on the same origin (required for reliable PWA install)
@@ -1121,7 +1142,6 @@
             if (hasTakenToday) {
               newIntakes = intakes.filter(i => !(getLocalDateString(i.timestamp) === todayStr && i.status !== 'skipped'));
             } else {
-              // Taking today clears any skip for today
               newIntakes = [{ timestamp: new Date().toISOString(), status: 'taken' }, ...intakes.filter(i => getLocalDateString(i.timestamp) !== todayStr || i.status !== 'skipped')];
               newSkips = skips.filter(s => getLocalDateString(s.timestamp) !== todayStr);
             }
@@ -1133,7 +1153,6 @@
           }
           return m;
         });
-
         setMedicines(updatedMeds);
         triggerAutoFileBackup(null, null, updatedMeds);
       };
@@ -1153,7 +1172,6 @@
               intakes: intakes.filter(i => !(getLocalDateString(i.timestamp) === todayStr && i.status === 'skipped'))
             };
           }
-          // Skip today: remove any take for today, add skip
           showToast(lang === 'zh' ? '已略過今日此藥物 (已記錄於時間軸)' : 'Medicine skipped for today (logged to timeline)');
           return {
             ...m,
@@ -1500,11 +1518,7 @@ Parent / Guardian
       const dueMedCount = useMemo(() => {
         const today = getLocalDateString();
         const validCaseIds = new Set(cases.map(c => c.id));
-        return medicines.filter(m => {
-          if (!validCaseIds.has(m.caseId)) return false;
-          if (isMedInactive(m, today)) return false;
-          return !isMedHandledToday(m, today);
-        }).length;
+        return medicines.filter(m => validCaseIds.has(m.caseId) && isMedDueToday(m, today)).length;
       }, [medicines, cases]);
 
       const activeCaseCount = useMemo(() => cases.filter(c => c.status === 'Active').length, [cases]);
@@ -1642,11 +1656,12 @@ Parent / Guardian
                   <div className="flex items-center space-x-2 overflow-x-auto py-0.5 no-scrollbar w-full">
                     {family && family.map(mem => {
                       const isSelected = mem.id === selectedMemberId;
+                      const activeCount = cases.filter(c => c.memberId === mem.id && c.status === 'Active').length;
                       return (
                         <button
                           key={mem.id}
                           onClick={() => { setSelectedMemberId(mem.id); setSelectedCaseId(null); }}
-                          className={`flex items-center space-x-2 px-3.5 py-2 rounded-full text-xs font-medium whitespace-nowrap transition ${
+                          className={`relative flex items-center space-x-2 px-3.5 py-2 rounded-full text-xs font-medium whitespace-nowrap transition ${
                             isSelected 
                               ? 'bg-[#5A4A4A] text-white shadow-md ring-2 ring-sakura-300 ring-offset-1' 
                               : 'bg-white text-slate-600 hover:bg-sakura-50 border border-sakura-100 shadow-sm'
@@ -1656,6 +1671,13 @@ Parent / Guardian
                             {mem.avatarEmoji || '🧑'}
                           </div>
                           <span>{mem.name || 'Member'}</span>
+                          {activeCount > 0 && (
+                            <span className={`min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold flex items-center justify-center ${
+                              isSelected ? 'bg-sakura-400 text-white' : 'bg-sakura-500 text-white'
+                            }`} title={lang === 'zh' ? `${activeCount} 個活躍個案` : `${activeCount} active case(s)`}>
+                              {activeCount}
+                            </span>
+                          )}
                         </button>
                       );
                     })}
@@ -2291,8 +2313,8 @@ Parent / Guardian
             const dueList = [];
             family.forEach(mem => {
               const caseIds = cases.filter(c => c.memberId === mem.id).map(c => c.id);
-              medicines.filter(m => caseIds.includes(m.caseId) && !isMedInactive(m, todayStr)).forEach(m => {
-                if (!isMedHandledToday(m, todayStr)) dueList.push({ mem, med: m });
+              medicines.filter(m => caseIds.includes(m.caseId) && isMedDueToday(m, todayStr)).forEach(m => {
+                dueList.push({ mem, med: m });
               });
             });
             if (!dueList.length) return null;
@@ -2320,7 +2342,7 @@ Parent / Guardian
               const active = mCases.filter(c => c.status === 'Active');
               const caseIds = mCases.map(c => c.id);
               const meds = medicines.filter(m => caseIds.includes(m.caseId) && !isMedInactive(m, todayStr));
-              const dueMeds = meds.filter(m => !isMedHandledToday(m, todayStr));
+              const dueMeds = meds.filter(m => isMedDueToday(m, todayStr));
               // Earliest upcoming scheduled time today (or any remaining dose time string)
               let nextMedTime = null;
               dueMeds.forEach(m => {
@@ -2435,18 +2457,19 @@ Parent / Guardian
       const latestLog = recentLogs.find(l => hasValidTemp(l.tempC)) || null;
       const todayStr = getLocalDateString();
 
-      // Active medicines not yet taken/skipped today (excludes archived, not-yet-started & expired)
-      const dueMeds = memberMeds.filter(m => {
-        if (isMedInactive(m, todayStr)) return false;
-        return !isMedHandledToday(m, todayStr);
-      }).map(m => {
+      // Active by date range, not taken/skipped today; next dose time + late flag
+      const dueMeds = memberMeds.filter(m => isMedDueToday(m, todayStr)).map(m => {
         const parentCase = cases.find(c => c.id === m.caseId);
         return {
           ...m,
           caseTitle: parentCase ? parentCase.title : '',
-          time: (m.doseTimes && m.doseTimes.length > 0) ? m.doseTimes[0] : '',
+          time: nextDoseTimeToday(m) || ((m.doseTimes && m.doseTimes.length > 0) ? m.doseTimes[0] : ''),
           isLate: isMedLateToday(m, todayStr)
         };
+      }).sort((a, b) => {
+        const ta = a.time || '99:99';
+        const tb = b.time || '99:99';
+        return String(ta).localeCompare(String(tb));
       });
 
       const nextMedItem = dueMeds.length > 0 ? dueMeds[0] : null;
@@ -3008,8 +3031,8 @@ Parent / Guardian
             <div className="rounded-2xl border border-sakura-200 bg-gradient-to-r from-sakura-50 to-white p-3.5 flex items-start gap-3 shadow-sm lg:hidden">
               <div className="w-10 h-10 rounded-xl bg-sakura-100 text-sakura-600 flex items-center justify-center shrink-0 text-lg">👈</div>
               <div className="flex-1 min-w-0">
-                <p className="text-xs font-semibold text-slate-800">{lang === 'zh' ? '小提示：向左滑動可快速刪除' : 'Tip: swipe left to quick-delete'}</p>
-                <p className="text-[11px] text-slate-500 mt-0.5">{lang === 'zh' ? '亦可直接使用卡片底部的編輯或結束按鈕。' : 'You can also use the Edit or Archive buttons on each card.'}</p>
+                <p className="text-xs font-semibold text-slate-800">{lang === 'zh' ? '小提示：向左滑動可結束／歸檔藥物' : 'Tip: swipe left to archive a medicine'}</p>
+                <p className="text-[11px] text-slate-500 mt-0.5">{lang === 'zh' ? '已結束清單中可向左滑動還原。亦可使用卡片底部的編輯按鈕。' : 'On archived list, swipe left to restore. You can also use the Edit button on each card.'}</p>
               </div>
               <button onClick={dismissSwipeTip} className="text-slate-400 hover:text-slate-600 min-h-[44px] min-w-[44px] flex items-center justify-center" aria-label="Dismiss">
                 <Icon name="X" className="w-4 h-4" />
@@ -3028,9 +3051,9 @@ Parent / Guardian
                 const isSkippedToday = isMedSkippedToday(m, todayStr);
                 const isArchived = medFilter === 'archived';
                 const isLate = !isArchived && isMedLateToday(m, todayStr);
-                const isDue = !isArchived && !isTakenToday && !isSkippedToday;
+                const isDue = !isArchived && isMedDueToday(m, todayStr);
                 const parentCase = cases.find(c => c.id === m.caseId);
-                let statusLabel = isArchived
+                const statusLabel = isArchived
                   ? (lang === 'zh' ? '已結束' : 'Archived')
                   : isTakenToday
                     ? (lang === 'zh' ? '已服藥' : 'Taken')
@@ -3039,7 +3062,7 @@ Parent / Guardian
                       : isLate
                         ? (lang === 'zh' ? '遲到' : 'Late')
                         : (lang === 'zh' ? '待服藥' : 'Med due');
-                let statusCls = isArchived
+                const statusCls = isArchived
                   ? 'bg-slate-400 text-white'
                   : isTakenToday
                     ? 'bg-emerald-500 text-white'
@@ -3048,7 +3071,7 @@ Parent / Guardian
                       : isLate
                         ? 'bg-amber-500 text-white'
                         : 'bg-sakura-400 text-white';
-                let cardCls = isArchived
+                const cardCls = isArchived
                   ? 'bg-white border-sakura-100 shadow-sm'
                   : isDue && isLate
                     ? 'bg-gradient-to-br from-amber-50 via-white to-amber-50/70 border-amber-300 shadow-md ring-2 ring-amber-200/70'
@@ -3154,22 +3177,13 @@ Parent / Guardian
                           <Icon name="Edit3" className="w-4 h-4" />
                           {isArchived && <span>{lang === 'zh' ? '編輯' : 'Edit'}</span>}
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => onToggleArchive && onToggleArchive(m)}
-                          title={m.archived ? (lang === 'zh' ? '還原' : 'Restore') : (lang === 'zh' ? '結束' : 'Archive')}
-                          className={`${isArchived ? 'flex-1' : 'w-10'} min-h-[40px] px-2.5 py-2 rounded-xl border border-sakura-100 text-xs font-semibold text-slate-600 hover:bg-sakura-50 bg-white flex items-center justify-center gap-1 transition`}
-                        >
-                          <Icon name={m.archived ? 'RotateCcw' : 'Archive'} className="w-4 h-4" />
-                          {isArchived && <span>{lang === 'zh' ? '還原' : 'Restore'}</span>}
-                        </button>
                       </div>
                     </div>
 
-                    <div data-actions className="absolute inset-y-0 right-0 w-28 bg-sakura-400 text-white flex flex-col items-center justify-center gap-2 translate-x-full transition-transform z-10">
-                      <button type="button" onClick={() => onDeleteMed(m.id)} className="flex flex-col items-center gap-1 text-xs font-semibold px-3 py-2 min-h-[44px]">
-                        <Icon name="Trash2" className="w-5 h-5" />
-                        {lang === 'zh' ? '刪除' : 'Delete'}
+                    <div data-actions className={`absolute inset-y-0 right-0 w-28 text-white flex flex-col items-center justify-center gap-2 translate-x-full transition-transform z-10 ${isArchived ? 'bg-emerald-500' : 'bg-slate-600'}`}>
+                      <button type="button" onClick={() => onToggleArchive && onToggleArchive(m)} className="flex flex-col items-center gap-1 text-xs font-semibold px-3 py-2 min-h-[44px]">
+                        <Icon name={isArchived ? 'RotateCcw' : 'Archive'} className="w-5 h-5" />
+                        {isArchived ? (lang === 'zh' ? '還原' : 'Restore') : (lang === 'zh' ? '結束' : 'Archive')}
                       </button>
                       <button type="button" onClick={(e) => e.currentTarget.parentElement.classList.add('translate-x-full')} className="text-[10px] opacity-80 underline">{lang === 'zh' ? '關閉' : 'Close'}</button>
                     </div>
