@@ -70,10 +70,44 @@
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
 
   <style>
-    /* Utility styles for touch interactions and hidden scrollbars */
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-    body { -webkit-tap-highlight-color: transparent; }
+    html { -webkit-text-size-adjust: 100%; height: 100%; }
+    body {
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+      min-height: 100%;
+      margin: 0;
+    }
+    #root { min-height: 100%; }
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      padding-top: env(safe-area-inset-top, 0px);
+      background: rgba(255, 255, 255, 0.97);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+    .safe-pb {
+      padding-bottom: calc(7.5rem + env(safe-area-inset-bottom, 0px)) !important;
+    }
+    @media (min-width: 1024px) {
+      .safe-pb { padding-bottom: 2rem !important; }
+    }
+    .safe-nav {
+      padding-bottom: max(0.65rem, env(safe-area-inset-bottom, 0px));
+      z-index: 45;
+    }
+    input, select, textarea, button { font-size: 16px; }
+    @media (min-width: 640px) {
+      input, select, textarea, button { font-size: inherit; }
+    }
+    input[type="time"], input[type="date"], input[type="datetime-local"] {
+      min-height: 44px;
+      -webkit-appearance: none;
+      appearance: none;
+    }
   </style>
 </head>
 <body class="bg-[#FDF8F6] text-[#5A4A4A] antialiased selection:bg-[#EEA9A9] selection:text-white">
@@ -86,9 +120,9 @@
     const { useState, useEffect, useMemo, Component, useRef } = React;
 
     // --- VERSION CONTROLS & METADATA ---
-    const APP_VERSION = 'v3.3.1';
+    const APP_VERSION = 'v3.3.2';
     const APP_RELEASE_DATE = '2026-11-29';
-    const APP_BUILD_ID = 'bld-20261129-time';
+    const APP_BUILD_ID = 'bld-20261129-fix2';
 
 
     function toDatetimeLocalValue(ts) {
@@ -105,46 +139,6 @@
       }
       const off = d.getTimezoneOffset() * 60000;
       return new Date(d.getTime() - off).toISOString().slice(0, 16);
-    }
-
-    function exportDoseTimesIcs(medicines, cases, family, lang) {
-      const pad = (n) => String(n).padStart(2, '0');
-      const toIcsDate = (d) => {
-        const x = new Date(d);
-        return x.getUTCFullYear() + pad(x.getUTCMonth() + 1) + pad(x.getUTCDate()) + 'T' + pad(x.getUTCHours()) + pad(x.getUTCMinutes()) + '00Z';
-      };
-      const today = new Date();
-      const y = today.getFullYear(), mo = today.getMonth(), day = today.getDate();
-      const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//FamCare//EN', 'CALSCALE:GREGORIAN'];
-      (medicines || []).forEach(med => {
-        const c = (cases || []).find(x => x.id === med.caseId);
-        const mem = c ? (family || []).find(f => f.id === c.memberId) : null;
-        const times = (med.doseTimes && med.doseTimes.length) ? med.doseTimes : ['09:00'];
-        times.forEach(tm => {
-          const parts = String(tm).split(':');
-          const hh = parseInt(parts[0], 10) || 9;
-          const mm = parseInt(parts[1], 10) || 0;
-          const start = new Date(y, mo, day, hh, mm, 0);
-          const end = new Date(start.getTime() + 15 * 60000);
-          const title = ((mem ? mem.name + ' - ' : '') + med.name + (med.dosage ? ' (' + med.dosage + ')' : '')).replace(/[,;\\]/g, ' ');
-          lines.push('BEGIN:VEVENT');
-          lines.push('UID:famcare-' + med.id + '-' + tm.replace(':', '') + '@famcare.local');
-          lines.push('DTSTAMP:' + toIcsDate(new Date()));
-          lines.push('DTSTART:' + toIcsDate(start));
-          lines.push('DTEND:' + toIcsDate(end));
-          lines.push('SUMMARY:' + title);
-          lines.push('DESCRIPTION:FamCare dose reminder');
-          lines.push('END:VEVENT');
-        });
-      });
-      lines.push('END:VCALENDAR');
-      const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'famcare_doses_' + new Date().toISOString().slice(0, 10) + '.ics';
-      a.click();
-      URL.revokeObjectURL(url);
     }
 
     // ========== INDEXEDDB DATA LAYER (v3) ==========
@@ -251,7 +245,7 @@
     }
 
     // ========== SERVICE WORKER (real PWA offline) ==========
-    const SW_VERSION = 'famcare-v3.3.0';
+    const SW_VERSION = 'famcare-v3.3.2';
     function registerFamCareServiceWorker() {
       if (!('serviceWorker' in navigator)) return;
       // Prefer real sw.js on the same origin (required for reliable PWA install)
@@ -1335,7 +1329,7 @@ Parent / Guardian
       return (
         <div className="min-h-screen bg-slate-50 text-slate-800 font-sans safe-pb">
           {/* HEADER BAR */}
-          <header className="bg-white/95 backdrop-blur-sm border-b border-sakura-100 sticky top-0 z-30 shadow-sm lg:pl-56">
+          <header className="app-header border-b border-sakura-100 shadow-sm lg:pl-56">
             <div className="max-w-6xl lg:max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
               <div className="flex items-center space-x-3">
                 <div className="bg-sakura-300 text-white p-2 rounded-xl shadow-md">
@@ -2527,16 +2521,10 @@ Parent / Guardian
               <h2 className="text-lg font-bold text-slate-900">{t.medicines} ({member.name})</h2>
               <p className="text-xs text-slate-500">{lang === 'zh' ? '正在進行的處方與每日服藥提醒' : 'Prescribed medicine list and schedule'}</p>
             </div>
-            <div className="flex items-center gap-2">
-              <button type="button" onClick={() => exportDoseTimesIcs(memberMeds, cases, family || [], lang)}
-                className="bg-white border border-sakura-200 text-sakura-700 font-semibold px-3 py-2 rounded-xl text-xs flex items-center gap-1">
-                {t.exportIcs || 'Export .ics'}
-              </button>
-              <button onClick={onOpenAddMed} className="bg-sakura-400 hover:bg-sakura-500 text-white font-semibold px-3 py-2 rounded-xl text-xs flex items-center gap-1 transition">
-                <Icon name="Plus" className="w-4 h-4" />
-                <span>{lang === 'zh' ? '新增處方藥' : 'Add Medication'}</span>
-              </button>
-            </div>
+            <button onClick={onOpenAddMed} className="bg-sakura-400 hover:bg-sakura-500 text-white font-semibold px-3 py-2 rounded-xl text-xs flex items-center gap-1 transition">
+              <Icon name="Plus" className="w-4 h-4" />
+              <span>{lang === 'zh' ? '新增處方藥' : 'Add Medication'}</span>
+            </button>
           </div>
 
           {memberMeds.length === 0 ? (
@@ -2551,6 +2539,11 @@ Parent / Guardian
                       <div>
                         <h3 className="font-bold text-slate-900 text-sm">{m.name}</h3>
                         <p className="text-xs text-slate-500">{m.dosage} • {m.frequency}</p>
+                        {(m.startDate || m.durationDays) && (
+                          <p className="text-[10px] text-sakura-600 mt-0.5">
+                            {m.startDate ? m.startDate : ''}{m.durationDays ? (lang === 'zh' ? ` · ${m.durationDays} 天` : ` · ${m.durationDays} days`) : ''}
+                          </p>
+                        )}
                       </div>
                       <div className="flex items-center space-x-1">
                         <button onClick={() => onEditMed(m)} className="p-1 text-slate-400 hover:text-slate-700">
@@ -3028,6 +3021,11 @@ Parent / Guardian
                         <div>
                           <h4 className="font-bold text-slate-900 text-xs">{m.name}</h4>
                           <p className="text-[11px] text-slate-500">{m.dosage} • {m.frequency}</p>
+                          {(m.startDate || m.durationDays) && (
+                            <p className="text-[10px] text-sakura-600 mt-0.5">
+                              {m.startDate ? m.startDate : ''}{m.durationDays ? (lang === 'zh' ? ` · ${m.durationDays} 天` : ` · ${m.durationDays} days`) : ''}
+                            </p>
+                          )}
                         </div>
                         <div className="flex items-center space-x-1">
                           <button onClick={() => onEditMed(m)} className="p-1 text-slate-400 hover:text-slate-700">
@@ -3543,7 +3541,17 @@ Parent / Guardian
 
               <div>
                 <label className="font-semibold text-slate-700 block mb-1">{lang === 'zh' ? '選擇症狀 (可複選)' : 'Select Symptoms (Multiple)'}</label>
-                <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto p-2 bg-slate-50 border rounded-xl">
+                {selectedSymptoms.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 mb-2">
+                    {selectedSymptoms.map(sym => (
+                      <button type="button" key={'csel-' + sym} onClick={() => toggleSymptom(sym)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] rounded-full font-semibold bg-sakura-400 text-white shadow-sm">
+                        {sym}<span className="opacity-80">×</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto p-2 bg-slate-50 border border-sakura-100 rounded-xl">
                   {symptomList.map(sym => {
                     const active = selectedSymptoms.includes(sym);
                     return (
@@ -3551,7 +3559,7 @@ Parent / Guardian
                         type="button"
                         key={sym}
                         onClick={() => toggleSymptom(sym)}
-                        className={`px-2.5 py-1 rounded-full font-medium transition ${active ? 'bg-sakura-400 text-white shadow-sm' : 'bg-sakura-50 text-sakura-800 border border-sakura-200 hover:bg-sakura-100'}`}
+                        className={`px-2.5 py-1 rounded-full font-medium transition ${active ? 'bg-sakura-400 text-white shadow-sm' : 'bg-white text-sakura-800 border border-sakura-200 hover:bg-sakura-100'}`}
                       >
                         {sym}
                       </button>
@@ -3565,9 +3573,10 @@ Parent / Guardian
                     placeholder={t.phCustomSymptom}
                     value={customSymptom}
                     onChange={e => setCustomSymptom(e.target.value)}
+                    onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); handleAddCustom(e); } }}
                     className="flex-1 p-2 border rounded-xl text-xs outline-none focus:ring-2 focus:ring-sakura-300"
                   />
-                  <button onClick={handleAddCustom} type="button" className="px-3 py-2 bg-slate-200 hover:bg-slate-300 font-semibold rounded-xl">{lang === 'zh' ? '新增' : 'Add'}</button>
+                  <button onClick={handleAddCustom} type="button" className="px-3 py-2 bg-sakura-400 text-white font-semibold rounded-xl min-h-[44px]">{lang === 'zh' ? '新增' : 'Add'}</button>
                 </div>
               </div>
 
@@ -3639,6 +3648,7 @@ Parent / Guardian
       });
       const [timestamp, setTimestamp] = useState(() => toDatetimeLocalValue(logToEdit ? logToEdit.timestamp : null));
       const [selectedSymptoms, setSelectedSymptoms] = useState(logToEdit ? (logToEdit.symptoms || []) : []);
+      const [customSymptom, setCustomSymptom] = useState('');
       const [notes, setNotes] = useState(logToEdit ? (logToEdit.notes || '') : '');
 
       const symptomList = lang === 'zh' ? PREDEFINED_SYMPTOMS_ZH : PREDEFINED_SYMPTOMS_EN;
@@ -3649,6 +3659,16 @@ Parent / Guardian
         } else {
           setSelectedSymptoms([...selectedSymptoms, sym]);
         }
+      };
+
+      const handleAddCustomSymptom = (e) => {
+        if (e) e.preventDefault();
+        const v = customSymptom.trim();
+        if (!v) return;
+        if (!selectedSymptoms.includes(v)) {
+          setSelectedSymptoms([...selectedSymptoms, v]);
+        }
+        setCustomSymptom('');
       };
 
       const handleSubmit = (e) => {
@@ -3705,7 +3725,21 @@ Parent / Guardian
 
               <div>
                 <label className="font-semibold text-slate-700 block mb-1">{lang === 'zh' ? '當前症狀' : 'Current Symptoms'}</label>
-                <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto p-2 bg-slate-50 border rounded-xl">
+                {selectedSymptoms.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 mb-2">
+                    {selectedSymptoms.map(sym => (
+                      <button
+                        type="button"
+                        key={'sel-' + sym}
+                        onClick={() => toggleSymptom(sym)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] rounded-full font-semibold bg-sakura-400 text-white shadow-sm"
+                      >
+                        {sym}<span className="opacity-80">×</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto p-2 bg-slate-50 border border-sakura-100 rounded-xl">
                   {symptomList.map(sym => {
                     const active = selectedSymptoms.includes(sym);
                     return (
@@ -3713,12 +3747,25 @@ Parent / Guardian
                         type="button"
                         key={sym}
                         onClick={() => toggleSymptom(sym)}
-                        className={`px-2.5 py-0.5 text-[11px] rounded-full font-medium transition ${active ? 'bg-sakura-400 text-white shadow-sm' : 'bg-sakura-50 text-sakura-800 border border-sakura-200 hover:bg-sakura-100'}`}
+                        className={`px-2.5 py-0.5 text-[11px] rounded-full font-medium transition ${active ? 'bg-sakura-400 text-white shadow-sm' : 'bg-white text-sakura-800 border border-sakura-200 hover:bg-sakura-50'}`}
                       >
                         {sym}
                       </button>
                     );
                   })}
+                </div>
+                <div className="flex gap-2 mt-2">
+                  <input
+                    type="text"
+                    value={customSymptom}
+                    onChange={e => setCustomSymptom(e.target.value)}
+                    onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); handleAddCustomSymptom(e); } }}
+                    placeholder={lang === 'zh' ? '自訂症狀…' : 'Custom symptom…'}
+                    className="flex-1 p-2.5 border border-sakura-100 rounded-xl outline-none focus:ring-2 focus:ring-sakura-300"
+                  />
+                  <button type="button" onClick={handleAddCustomSymptom} className="px-3 py-2 bg-sakura-400 text-white rounded-xl text-xs font-semibold min-h-[44px]">
+                    {lang === 'zh' ? '加入' : 'Add'}
+                  </button>
                 </div>
               </div>
 
@@ -3787,6 +3834,8 @@ Parent / Guardian
             dosage: m.dosage.trim() || (lang === 'zh' ? '1 次' : '1 dose'),
             frequency: m.frequency.trim(),
             doseTimes: m.doseTimesStr.split(',').map(s => s.trim()).filter(Boolean),
+            startDate: m.startDate || new Date().toISOString().slice(0, 10),
+            durationDays: m.durationDays !== '' && m.durationDays != null ? parseInt(m.durationDays, 10) || null : null,
             notes: m.notes.trim(),
             intakes: medToEdit ? (medToEdit.intakes || []) : []
           }));
@@ -3920,6 +3969,30 @@ Parent / Guardian
                     </div>
                   </div>
 
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="font-semibold text-slate-700 block mb-1">{t.medStartDate || (lang === 'zh' ? '開始日期' : 'Start date')}</label>
+                      <input
+                        type="date"
+                        value={med.startDate || ''}
+                        onChange={e => handleChange(idx, 'startDate', e.target.value)}
+                        className="w-full p-2 border border-sakura-100 rounded-xl bg-white outline-none focus:ring-2 focus:ring-sakura-300 min-h-[44px]"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-semibold text-slate-700 block mb-1">{t.medDuration || (lang === 'zh' ? '持續天數' : 'Duration (days)')}</label>
+                      <input
+                        type="number"
+                        min="1"
+                        inputMode="numeric"
+                        placeholder={lang === 'zh' ? '例如 5' : 'e.g. 5'}
+                        value={med.durationDays || ''}
+                        onChange={e => handleChange(idx, 'durationDays', e.target.value)}
+                        className="w-full p-2 border border-sakura-100 rounded-xl bg-white outline-none focus:ring-2 focus:ring-sakura-300 min-h-[44px]"
+                      />
+                    </div>
+                  </div>
+                  <p className="text-[10px] text-slate-400 -mt-1">{t.medDurationHint || ''}</p>
                   <div>
                     <label className="font-semibold text-slate-700 block mb-1">{lang === 'zh' ? '特別叮嚀 / 備註' : 'Special Precautions / Notes'}</label>
                     <input
