@@ -137,9 +137,9 @@
     const { useState, useEffect, useMemo, Component, useRef } = React;
 
     // --- VERSION CONTROLS & METADATA ---
-    const APP_VERSION = 'v3.8.0';
-    const APP_RELEASE_DATE = '2026-11-29';
-    const APP_BUILD_ID = 'bld-20261129-v380';
+    const APP_VERSION = 'v3.8.1';
+    const APP_RELEASE_DATE = '2026-11-30';
+    const APP_BUILD_ID = 'bld-20261130-v381';
 
     function hasValidTemp(val) {
       return val !== null && val !== undefined && val !== '' && !isNaN(Number(val));
@@ -160,6 +160,13 @@
     function isMedInactive(med, todayStr) {
       if (!med) return true;
       if (med.archived) return true;
+      const today = todayStr || getLocalDateString();
+      // Not yet started: startDate in the future → inactive until effective date
+      if (med.startDate) {
+        const start = String(med.startDate).trim().slice(0, 10);
+        if (/^\d{4}-\d{2}-\d{2}$/.test(start) && today < start) return true;
+      }
+      // Duration elapsed: only when both startDate and durationDays are set
       if (med.startDate && med.durationDays) {
         const days = parseInt(med.durationDays, 10);
         if (!isNaN(days) && days > 0) {
@@ -167,11 +174,47 @@
           if (parts.length === 3 && !parts.some(isNaN)) {
             const lastActive = new Date(parts[0], parts[1] - 1, parts[2] + days - 1);
             const lastActiveStr = getLocalDateString(lastActive);
-            return (todayStr || getLocalDateString()) > lastActiveStr;
+            if (today > lastActiveStr) return true;
           }
         }
       }
+      // No date / incomplete date info → treat as active
       return false;
+    }
+
+    function isMedTakenToday(med, todayStr) {
+      const day = todayStr || getLocalDateString();
+      return (med.intakes || []).some(i => getLocalDateString(i.timestamp) === day && i.status !== 'skipped');
+    }
+
+    function isMedSkippedToday(med, todayStr) {
+      const day = todayStr || getLocalDateString();
+      if ((med.skips || []).some(s => getLocalDateString(s.timestamp) === day)) return true;
+      return (med.intakes || []).some(i => getLocalDateString(i.timestamp) === day && i.status === 'skipped');
+    }
+
+    function isMedHandledToday(med, todayStr) {
+      return isMedTakenToday(med, todayStr) || isMedSkippedToday(med, todayStr);
+    }
+
+    function isMedLateToday(med, todayStr) {
+      if (isMedHandledToday(med, todayStr) || isMedInactive(med, todayStr)) return false;
+      const times = (med.doseTimes || []).map(t => String(t).trim()).filter(Boolean);
+      if (!times.length) {
+        // No scheduled times: mark late after 20:00 local
+        const now = new Date();
+        return now.getHours() * 60 + now.getMinutes() >= 20 * 60;
+      }
+      const parseMins = (t) => {
+        const p = String(t).split(':').map(n => parseInt(n, 10));
+        if (p.length < 2 || isNaN(p[0]) || isNaN(p[1])) return null;
+        return p[0] * 60 + p[1];
+      };
+      const minsList = times.map(parseMins).filter(m => m != null);
+      if (!minsList.length) return false;
+      const earliest = Math.min(...minsList);
+      const now = new Date();
+      return now.getHours() * 60 + now.getMinutes() > earliest;
     }
 
     function parseLocalYearMonth(dateStr) {
@@ -314,7 +357,7 @@
     }
 
     // ========== SERVICE WORKER (real PWA offline) ==========
-    const SW_VERSION = 'famcare-v3.8.0';
+    const SW_VERSION = 'famcare-v3.8.1';
     function registerFamCareServiceWorker() {
       if (!('serviceWorker' in navigator)) return;
       // Prefer real sw.js on the same origin (required for reliable PWA install)
@@ -1071,20 +1114,53 @@
         const updatedMeds = medicines.map(m => {
           if (m.id === medId) {
             const intakes = m.intakes || [];
-            const hasTakenToday = intakes.some(i => getLocalDateString(i.timestamp) === todayStr);
-            let newIntakes = hasTakenToday
-              ? intakes.filter(i => getLocalDateString(i.timestamp) !== todayStr)
-              : [{ timestamp: new Date().toISOString() }, ...intakes];
-            
-            showToast(hasTakenToday 
+            const skips = m.skips || [];
+            const hasTakenToday = isMedTakenToday(m, todayStr);
+            let newIntakes;
+            let newSkips = skips;
+            if (hasTakenToday) {
+              newIntakes = intakes.filter(i => !(getLocalDateString(i.timestamp) === todayStr && i.status !== 'skipped'));
+            } else {
+              // Taking today clears any skip for today
+              newIntakes = [{ timestamp: new Date().toISOString(), status: 'taken' }, ...intakes.filter(i => getLocalDateString(i.timestamp) !== todayStr || i.status !== 'skipped')];
+              newSkips = skips.filter(s => getLocalDateString(s.timestamp) !== todayStr);
+            }
+            showToast(hasTakenToday
               ? (lang === 'zh' ? '已取消今日服藥標記 (已自動儲存)' : 'Unticked today\'s medicine intake (Auto-saved)')
               : (lang === 'zh' ? '已成功記錄服藥時間！(已自動儲存)' : 'Medication intake logged! (Auto-saved)')
             );
-            return { ...m, intakes: newIntakes };
+            return { ...m, intakes: newIntakes, skips: newSkips };
           }
           return m;
         });
 
+        setMedicines(updatedMeds);
+        triggerAutoFileBackup(null, null, updatedMeds);
+      };
+
+      const handleSkipMed = (medId) => {
+        const todayStr = getLocalDateString();
+        const updatedMeds = medicines.map(m => {
+          if (m.id !== medId) return m;
+          const intakes = m.intakes || [];
+          const skips = m.skips || [];
+          const hasSkip = isMedSkippedToday(m, todayStr);
+          if (hasSkip) {
+            showToast(lang === 'zh' ? '已取消今日略過標記 (已自動儲存)' : 'Unskipped today\'s medicine (Auto-saved)');
+            return {
+              ...m,
+              skips: skips.filter(s => getLocalDateString(s.timestamp) !== todayStr),
+              intakes: intakes.filter(i => !(getLocalDateString(i.timestamp) === todayStr && i.status === 'skipped'))
+            };
+          }
+          // Skip today: remove any take for today, add skip
+          showToast(lang === 'zh' ? '已略過今日此藥物 (已記錄於時間軸)' : 'Medicine skipped for today (logged to timeline)');
+          return {
+            ...m,
+            intakes: intakes.filter(i => getLocalDateString(i.timestamp) !== todayStr),
+            skips: [{ timestamp: new Date().toISOString() }, ...skips]
+          };
+        });
         setMedicines(updatedMeds);
         triggerAutoFileBackup(null, null, updatedMeds);
       };
@@ -1315,7 +1391,8 @@ Parent / Guardian
                 const normMeds = Array.isArray(imported.medicines) ? imported.medicines.map(m => ({
                   ...m,
                   doseTimes: Array.isArray(m.doseTimes) ? m.doseTimes : (m.doseTimesStr ? String(m.doseTimesStr).split(',').map(s => s.trim()).filter(Boolean) : []),
-                  intakes: Array.isArray(m.intakes) ? m.intakes : []
+                  intakes: Array.isArray(m.intakes) ? m.intakes : [],
+                  skips: Array.isArray(m.skips) ? m.skips : []
                 })) : [];
                 const firstMemId = normFamily.length > 0 ? normFamily[0].id : '';
                 setFamily(normFamily);
@@ -1426,8 +1503,7 @@ Parent / Guardian
         return medicines.filter(m => {
           if (!validCaseIds.has(m.caseId)) return false;
           if (isMedInactive(m, today)) return false;
-          const taken = (m.intakes || []).some(i => getLocalDateString(i.timestamp) === today);
-          return !taken;
+          return !isMedHandledToday(m, today);
         }).length;
       }, [medicines, cases]);
 
@@ -1597,11 +1673,14 @@ Parent / Guardian
               )}
             </header>
 
-            {/* TOAST NOTIFICATION */}
+            {/* TOAST NOTIFICATION — above sticky header bar */}
             {toastMessage && (
-              <div className="fixed top-6 right-4 z-[60] bg-slate-900 text-white px-4 py-2.5 rounded-xl text-xs font-medium shadow-xl flex items-center gap-2 animate-bounce">
-                <Icon name="CheckCircle2" className="w-4 h-4 text-emerald-400" />
-                <span>{toastMessage}</span>
+              <div
+                className="fixed left-1/2 -translate-x-1/2 z-[100] bg-slate-900 text-white px-4 py-2.5 rounded-xl text-xs font-medium shadow-xl flex items-center gap-2 max-w-[min(92vw,28rem)] pointer-events-none"
+                style={{ top: 'max(0.5rem, env(safe-area-inset-top, 0px))' }}
+              >
+                <Icon name="CheckCircle2" className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span className="leading-snug">{toastMessage}</span>
               </div>
             )}
 
@@ -1654,6 +1733,7 @@ Parent / Guardian
                   });
                 }}
                 onRecordIntake={handleToggleIntake}
+                onSkipMed={handleSkipMed}
                 onPreviewImage={setPreviewImage}
                 onUpdateCaseStatus={(st) => { 
                   setCases(cases.map(c => c.id === selectedCaseId ? { 
@@ -1692,6 +1772,7 @@ Parent / Guardian
                     onOpenMember={(id) => { setSelectedMemberId(id); setDashboardFocus(id); }}
                     onOpenAddMember={() => { setEditingMember(null); setIsAddMemberOpen(true); }}
                     onRecordIntake={handleToggleIntake}
+                    onSkipMed={handleSkipMed}
                     formatTemp={formatTemp}
                     t={t}
                     lang={lang}
@@ -1715,6 +1796,7 @@ Parent / Guardian
                     onOpenAddMember={() => { setEditingMember(null); setIsAddMemberOpen(true); }}
                     onOpenMemberProfile={(mem) => setViewingProfileMember(mem)}
                     onRecordIntake={handleToggleIntake}
+                    onSkipMed={handleSkipMed}
                     formatTemp={formatTemp}
                     t={t}
                     lang={lang}
@@ -1750,6 +1832,7 @@ Parent / Guardian
                     cases={memberCases}
                     family={family}
                     onRecordIntake={handleToggleIntake}
+                    onSkipMed={handleSkipMed}
                     onToggleArchive={(med) => {
                       setMedicines(prev => prev.map(m => m.id === med.id ? { ...m, archived: !m.archived } : m));
                       showToast(med.archived
@@ -2174,7 +2257,7 @@ Parent / Guardian
     // --- DASHBOARD VIEW WITH NEXT MEDICINE ALERT BANNER ---
 
     // --- FAMILY OVERVIEW (Dashboard home) ---
-    function FamilyOverview({ family, cases, medicines, logs, onOpenMember, onOpenAddMember, onRecordIntake, formatTemp, t, lang }) {
+    function FamilyOverview({ family, cases, medicines, logs, onOpenMember, onOpenAddMember, onRecordIntake, onSkipMed, formatTemp, t, lang }) {
       const todayStr = getLocalDateString();
 
       if (!family || family.length === 0) {
@@ -2209,8 +2292,7 @@ Parent / Guardian
             family.forEach(mem => {
               const caseIds = cases.filter(c => c.memberId === mem.id).map(c => c.id);
               medicines.filter(m => caseIds.includes(m.caseId) && !isMedInactive(m, todayStr)).forEach(m => {
-                const taken = (m.intakes || []).some(i => getLocalDateString(i.timestamp) === todayStr);
-                if (!taken) dueList.push({ mem, med: m });
+                if (!isMedHandledToday(m, todayStr)) dueList.push({ mem, med: m });
               });
             });
             if (!dueList.length) return null;
@@ -2238,7 +2320,7 @@ Parent / Guardian
               const active = mCases.filter(c => c.status === 'Active');
               const caseIds = mCases.map(c => c.id);
               const meds = medicines.filter(m => caseIds.includes(m.caseId) && !isMedInactive(m, todayStr));
-              const dueMeds = meds.filter(m => !(m.intakes || []).some(i => getLocalDateString(i.timestamp) === todayStr));
+              const dueMeds = meds.filter(m => !isMedHandledToday(m, todayStr));
               // Earliest upcoming scheduled time today (or any remaining dose time string)
               let nextMedTime = null;
               dueMeds.forEach(m => {
@@ -2326,7 +2408,7 @@ Parent / Guardian
       );
     }
 
-    function DashboardView({ member, memberCases, activeCases, memberMeds, cases, logs, onBackToFamily, onSelectCase, onOpenCreateCase, onOpenAddMember, onOpenMemberProfile, onRecordIntake, formatTemp, t, lang }) {
+    function DashboardView({ member, memberCases, activeCases, memberMeds, cases, logs, onBackToFamily, onSelectCase, onOpenCreateCase, onOpenAddMember, onOpenMemberProfile, onRecordIntake, onSkipMed, formatTemp, t, lang }) {
       if (!member) {
         return (
           <div className="bg-white rounded-3xl p-10 border border-sakura-100 text-center space-y-5 shadow-sm my-6">
@@ -2353,17 +2435,17 @@ Parent / Guardian
       const latestLog = recentLogs.find(l => hasValidTemp(l.tempC)) || null;
       const todayStr = getLocalDateString();
 
-      // Active medicines not yet taken today (excludes archived & expired)
+      // Active medicines not yet taken/skipped today (excludes archived, not-yet-started & expired)
       const dueMeds = memberMeds.filter(m => {
         if (isMedInactive(m, todayStr)) return false;
-        const isTakenToday = (m.intakes || []).some(i => getLocalDateString(i.timestamp) === todayStr);
-        return !isTakenToday;
+        return !isMedHandledToday(m, todayStr);
       }).map(m => {
         const parentCase = cases.find(c => c.id === m.caseId);
         return {
           ...m,
           caseTitle: parentCase ? parentCase.title : '',
-          time: (m.doseTimes && m.doseTimes.length > 0) ? m.doseTimes[0] : ''
+          time: (m.doseTimes && m.doseTimes.length > 0) ? m.doseTimes[0] : '',
+          isLate: isMedLateToday(m, todayStr)
         };
       });
 
@@ -2513,19 +2595,36 @@ Parent / Guardian
                 ) : (
                   <div className="space-y-2.5">
                     {dueMeds.map(m => (
-                      <div key={m.id} className="flex items-center justify-between gap-3 bg-sakura-50/60 border border-sakura-100 rounded-2xl p-3">
+                      <div key={m.id} className={`flex items-center justify-between gap-3 rounded-2xl p-3 border ${m.isLate ? 'bg-amber-50/80 border-amber-300 ring-1 ring-amber-200' : 'bg-sakura-50/60 border-sakura-100'}`}>
                         <div className="min-w-0 flex-1">
-                          <p className="font-semibold text-sm text-slate-800 leading-snug break-words">{m.name}</p>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <p className="font-semibold text-sm text-slate-800 leading-snug break-words">{m.name}</p>
+                            {m.isLate && (
+                              <span className="text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-full bg-amber-500 text-white shadow-sm">
+                                {lang === 'zh' ? '遲到' : 'Late'}
+                              </span>
+                            )}
+                          </div>
                           <p className="text-[11px] text-slate-500 break-words">{m.dosage} {m.time ? '· ' + m.time : ''}</p>
                           {m.caseTitle && <p className="text-[10px] text-sakura-600 mt-0.5 break-words">{m.caseTitle}</p>}
                         </div>
-                        <button
-                          onClick={() => onRecordIntake(m.id)}
-                          className="shrink-0 bg-sakura-400 hover:bg-sakura-500 text-white text-xs font-bold px-3 py-2 rounded-xl shadow-sm transition flex items-center gap-1"
-                        >
-                          <Icon name="Check" className="w-3.5 h-3.5" />
-                          {t.takeNow}
-                        </button>
+                        <div className="flex flex-col gap-1.5 shrink-0">
+                          <button
+                            onClick={() => onRecordIntake(m.id)}
+                            className="bg-sakura-400 hover:bg-sakura-500 text-white text-xs font-bold px-3 py-2 rounded-xl shadow-sm transition flex items-center gap-1"
+                          >
+                            <Icon name="Check" className="w-3.5 h-3.5" />
+                            {t.takeNow}
+                          </button>
+                          {onSkipMed && (
+                            <button
+                              onClick={() => onSkipMed(m.id)}
+                              className="bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 text-[11px] font-semibold px-3 py-1.5 rounded-xl transition"
+                            >
+                              {lang === 'zh' ? '略過' : 'Skip'}
+                            </button>
+                          )}
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -2848,7 +2947,7 @@ Parent / Guardian
       );
     }
 
-    function RemindersView({ member, memberMeds, cases, family, onRecordIntake, onOpenAddMed, onOpenAddMember, onEditMed, onDeleteMed, onToggleArchive, t, lang }) {
+    function RemindersView({ member, memberMeds, cases, family, onRecordIntake, onSkipMed, onOpenAddMed, onOpenAddMember, onEditMed, onDeleteMed, onToggleArchive, t, lang }) {
       const [showSwipeTip, setShowSwipeTip] = useState(() => {
         try { return localStorage.getItem('famcare_swipe_tip') !== '1'; } catch { return true; }
       });
@@ -2910,7 +3009,7 @@ Parent / Guardian
               <div className="w-10 h-10 rounded-xl bg-sakura-100 text-sakura-600 flex items-center justify-center shrink-0 text-lg">👈</div>
               <div className="flex-1 min-w-0">
                 <p className="text-xs font-semibold text-slate-800">{lang === 'zh' ? '小提示：向左滑動可快速刪除' : 'Tip: swipe left to quick-delete'}</p>
-                <p className="text-[11px] text-slate-500 mt-0.5">{lang === 'zh' ? '亦可直接使用卡片底部的編輯、結束或刪除按鈕。' : 'You can also use the Edit, Archive, or Delete buttons on each card.'}</p>
+                <p className="text-[11px] text-slate-500 mt-0.5">{lang === 'zh' ? '亦可直接使用卡片底部的編輯或結束按鈕。' : 'You can also use the Edit or Archive buttons on each card.'}</p>
               </div>
               <button onClick={dismissSwipeTip} className="text-slate-400 hover:text-slate-600 min-h-[44px] min-w-[44px] flex items-center justify-center" aria-label="Dismiss">
                 <Icon name="X" className="w-4 h-4" />
@@ -2925,18 +3024,41 @@ Parent / Guardian
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {shown.map(m => {
-                const isTakenToday = (m.intakes || []).some(i => getLocalDateString(i.timestamp) === todayStr);
+                const isTakenToday = isMedTakenToday(m, todayStr);
+                const isSkippedToday = isMedSkippedToday(m, todayStr);
                 const isArchived = medFilter === 'archived';
-                const isDue = !isArchived && !isTakenToday;
+                const isLate = !isArchived && isMedLateToday(m, todayStr);
+                const isDue = !isArchived && !isTakenToday && !isSkippedToday;
                 const parentCase = cases.find(c => c.id === m.caseId);
+                let statusLabel = isArchived
+                  ? (lang === 'zh' ? '已結束' : 'Archived')
+                  : isTakenToday
+                    ? (lang === 'zh' ? '已服藥' : 'Taken')
+                    : isSkippedToday
+                      ? (lang === 'zh' ? '已略過' : 'Skipped')
+                      : isLate
+                        ? (lang === 'zh' ? '遲到' : 'Late')
+                        : (lang === 'zh' ? '待服藥' : 'Med due');
+                let statusCls = isArchived
+                  ? 'bg-slate-400 text-white'
+                  : isTakenToday
+                    ? 'bg-emerald-500 text-white'
+                    : isSkippedToday
+                      ? 'bg-slate-500 text-white'
+                      : isLate
+                        ? 'bg-amber-500 text-white'
+                        : 'bg-sakura-400 text-white';
+                let cardCls = isArchived
+                  ? 'bg-white border-sakura-100 shadow-sm'
+                  : isDue && isLate
+                    ? 'bg-gradient-to-br from-amber-50 via-white to-amber-50/70 border-amber-300 shadow-md ring-2 ring-amber-200/70'
+                    : isDue
+                      ? 'bg-gradient-to-br from-sakura-50 via-white to-sakura-50/80 border-sakura-300 shadow-md ring-2 ring-sakura-200/80'
+                      : 'bg-white border-sakura-100 shadow-sm hover:border-sakura-300 hover:shadow-md';
 
                 return (
                   <div key={m.id}
-                    className={`relative overflow-hidden rounded-3xl border transition flex flex-col justify-between ${
-                      isDue
-                        ? 'bg-gradient-to-br from-sakura-50 via-white to-sakura-50/80 border-sakura-300 shadow-md ring-2 ring-sakura-200/80'
-                        : 'bg-white border-sakura-100 shadow-sm hover:border-sakura-300 hover:shadow-md'
-                    }`}
+                    className={`relative overflow-hidden rounded-3xl border transition flex flex-col justify-between ${cardCls}`}
                     onTouchStart={(e) => { e.currentTarget.dataset.sx = e.touches[0].clientX; }}
                     onTouchEnd={(e) => {
                       const sx = parseFloat(e.currentTarget.dataset.sx || '0');
@@ -2945,19 +3067,17 @@ Parent / Guardian
                       if (dx > 40) e.currentTarget.querySelector('[data-actions]')?.classList.add('translate-x-full');
                     }}
                   >
-                    <span className={`absolute top-3 right-3 text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full shadow-sm ${
-                      isArchived ? 'bg-slate-400 text-white' : isDue ? 'bg-sakura-400 text-white' : 'bg-emerald-500 text-white'
-                    }`}>
-                      {isArchived ? (lang === 'zh' ? '已結束' : 'Archived') : isDue ? (lang === 'zh' ? '待服藥' : 'Med due') : (lang === 'zh' ? '已服藥' : 'Taken')}
+                    <span className={`absolute top-3 right-3 text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full shadow-sm ${statusCls}`}>
+                      {statusLabel}
                     </span>
 
                     <div className="p-5 space-y-3 flex-1 flex flex-col justify-between">
                       <div className="space-y-3">
                         <div className="flex items-start gap-3 pr-16">
                           <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shadow-sm shrink-0 ${
-                            isArchived ? 'bg-slate-100 text-slate-500' : isDue ? 'bg-sakura-100 text-sakura-600' : 'bg-emerald-50 text-emerald-600'
+                            isArchived ? 'bg-slate-100 text-slate-500' : isTakenToday ? 'bg-emerald-50 text-emerald-600' : isSkippedToday ? 'bg-slate-100 text-slate-500' : isLate ? 'bg-amber-100 text-amber-700' : isDue ? 'bg-sakura-100 text-sakura-600' : 'bg-emerald-50 text-emerald-600'
                           }`}>
-                            <Icon name={isArchived ? 'Archive' : isTakenToday ? 'CheckCircle2' : 'Pill'} className="w-6 h-6" />
+                            <Icon name={isArchived ? 'Archive' : isTakenToday ? 'CheckCircle2' : isSkippedToday ? 'X' : 'Pill'} className="w-6 h-6" />
                           </div>
                           <div className="min-w-0 flex-1">
                             <h3 className="font-bold text-slate-800 text-sm leading-snug break-words">{m.name}</h3>
@@ -2996,7 +3116,7 @@ Parent / Guardian
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-1.5 pt-1">
+                      <div className="flex items-center gap-1.5 pt-1 flex-wrap">
                         {!isArchived && (
                           <button
                             type="button"
@@ -3009,6 +3129,20 @@ Parent / Guardian
                           >
                             <Icon name="Check" className="w-3.5 h-3.5" />
                             <span>{isTakenToday ? t.took : t.takeNow}</span>
+                          </button>
+                        )}
+                        {!isArchived && onSkipMed && (
+                          <button
+                            type="button"
+                            onClick={() => onSkipMed(m.id)}
+                            className={`min-h-[40px] px-2.5 py-2 rounded-xl text-xs font-semibold transition flex items-center justify-center gap-1 border ${
+                              isSkippedToday
+                                ? 'bg-slate-200 text-slate-700 border-slate-300'
+                                : 'bg-white text-slate-600 border-sakura-100 hover:bg-slate-50'
+                            }`}
+                            title={lang === 'zh' ? '略過今日' : 'Skip today'}
+                          >
+                            <span>{isSkippedToday ? (lang === 'zh' ? '已略過' : 'Skipped') : (lang === 'zh' ? '略過' : 'Skip')}</span>
                           </button>
                         )}
                         <button
@@ -3028,14 +3162,6 @@ Parent / Guardian
                         >
                           <Icon name={m.archived ? 'RotateCcw' : 'Archive'} className="w-4 h-4" />
                           {isArchived && <span>{lang === 'zh' ? '還原' : 'Restore'}</span>}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onDeleteMed(m.id)}
-                          title={lang === 'zh' ? '刪除' : 'Delete'}
-                          className="w-10 min-h-[40px] px-2 py-2 rounded-xl border border-sakura-100 text-sakura-500 hover:bg-sakura-50 bg-white flex items-center justify-center transition"
-                        >
-                          <Icon name="Trash2" className="w-4 h-4" />
                         </button>
                       </div>
                     </div>
@@ -3308,7 +3434,7 @@ Parent / Guardian
     }
 
     // --- CASE DETAIL VIEW WITH EDIT/DELETE LOGS, MEDS AND CASE DETAILS ---
-    function CaseDetailView({ caseItem, logs, medicines, onBack, onOpenAddLog, onEditLog, onDeleteLog, onOpenAddMed, onEditMed, onDeleteMed, onEditCase, onOpenReport, onOpenAddVisit, onEditVisit, onDeleteVisit, onRecordIntake, onPreviewImage, onUpdateCaseStatus, onDeleteCase, formatTemp, t, lang }) {
+    function CaseDetailView({ caseItem, logs, medicines, onBack, onOpenAddLog, onEditLog, onDeleteLog, onOpenAddMed, onEditMed, onDeleteMed, onEditCase, onOpenReport, onOpenAddVisit, onEditVisit, onDeleteVisit, onRecordIntake, onSkipMed, onPreviewImage, onUpdateCaseStatus, onDeleteCase, formatTemp, t, lang }) {
       const sortedLogs = useMemo(() => [...logs].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp)), [logs]);
       const todayStr = getLocalDateString();
       const visits = caseItem.visits || [];
@@ -3363,6 +3489,25 @@ Parent / Guardian
             kind: 'med',
             title: (lang === 'zh' ? '藥物：' : 'Med: ') + m.name,
             detail: [m.dosage, m.frequency, (m.doseTimes || []).join(', ')].filter(Boolean).join(' · ')
+          });
+          (m.intakes || []).forEach((intake, ii) => {
+            if (intake.status === 'skipped') return;
+            events.push({
+              id: 'intake-' + m.id + '-' + ii,
+              at: toSafeEventTime(intake.timestamp),
+              kind: 'intake',
+              title: (lang === 'zh' ? '已服藥：' : 'Took: ') + m.name,
+              detail: m.dosage || ''
+            });
+          });
+          (m.skips || []).forEach((sk, si) => {
+            events.push({
+              id: 'skip-' + m.id + '-' + si,
+              at: toSafeEventTime(sk.timestamp),
+              kind: 'skip',
+              title: (lang === 'zh' ? '已略過：' : 'Skipped: ') + m.name,
+              detail: lang === 'zh' ? '今日略過此藥物' : 'Medicine skipped for the day'
+            });
           });
         });
         if (isRecovered) {
@@ -3531,12 +3676,18 @@ Parent / Guardian
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {medicines.map(m => {
-                  const isTakenToday = (m.intakes || []).some(i => getLocalDateString(i.timestamp) === todayStr);
+                  const isTakenToday = isMedTakenToday(m, todayStr);
+                  const isSkippedToday = isMedSkippedToday(m, todayStr);
+                  const isLate = isMedLateToday(m, todayStr);
                   return (
-                    <div key={m.id} className="bg-slate-50 border border-sakura-100 p-3 rounded-xl space-y-2">
-                      <div className="flex justify-between items-start">
-                        <div>
-                          <h4 className="font-bold text-slate-900 text-xs leading-snug break-words">{m.name}</h4>
+                    <div key={m.id} className={`border p-3 rounded-xl space-y-2 ${isLate ? 'bg-amber-50/70 border-amber-200' : 'bg-slate-50 border-sakura-100'}`}>
+                      <div className="flex justify-between items-start gap-2">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <h4 className="font-bold text-slate-900 text-xs leading-snug break-words">{m.name}</h4>
+                            {isLate && <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-amber-500 text-white">{lang === 'zh' ? '遲到' : 'Late'}</span>}
+                            {isSkippedToday && <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-slate-500 text-white">{lang === 'zh' ? '已略過' : 'Skipped'}</span>}
+                          </div>
                           <p className="text-[11px] text-slate-500">{m.dosage} • {m.frequency}</p>
                           {(m.startDate || m.durationDays) && (
                             <p className="text-[10px] text-sakura-600 mt-0.5">
@@ -3544,7 +3695,7 @@ Parent / Guardian
                             </p>
                           )}
                         </div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-1.5 flex-wrap justify-end">
                           <button onClick={() => onEditMed(m)} className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-500 hover:text-slate-800 rounded-xl border border-sakura-100">
                             <Icon name="Edit3" className="w-4 h-4" />
                           </button>
@@ -3554,6 +3705,11 @@ Parent / Guardian
                           <button onClick={() => onRecordIntake(m.id)} className={`min-h-[44px] text-xs font-semibold px-3 py-2 rounded-xl transition ${isTakenToday ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' : 'bg-emerald-600 hover:bg-emerald-700 text-white'}`}>
                             {isTakenToday ? t.took : t.takeNow}
                           </button>
+                          {onSkipMed && (
+                            <button onClick={() => onSkipMed(m.id)} className={`min-h-[44px] text-xs font-semibold px-3 py-2 rounded-xl border transition ${isSkippedToday ? 'bg-slate-200 text-slate-700 border-slate-300' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}>
+                              {isSkippedToday ? (lang === 'zh' ? '已略過' : 'Skipped') : (lang === 'zh' ? '略過' : 'Skip')}
+                            </button>
+                          )}
                         </div>
                       </div>
                       {m.doseTimes && m.doseTimes.length > 0 && (
@@ -3593,7 +3749,7 @@ Parent / Guardian
             ) : (
               <div className="space-y-3 relative before:absolute before:inset-y-2 before:left-3 before:w-0.5 before:bg-sakura-100">
                 {journeyEvents.map((ev) => {
-                  const color = ev.kind === 'onset' ? 'bg-slate-400' : ev.kind === 'visit' ? 'bg-sakura-400' : ev.kind === 'log' ? 'bg-amber-400' : ev.kind === 'med' ? 'bg-blue-400' : 'bg-emerald-500';
+                  const color = ev.kind === 'onset' ? 'bg-slate-400' : ev.kind === 'visit' ? 'bg-sakura-400' : ev.kind === 'log' ? 'bg-amber-400' : ev.kind === 'med' ? 'bg-blue-400' : ev.kind === 'skip' ? 'bg-slate-400' : ev.kind === 'intake' ? 'bg-emerald-400' : 'bg-emerald-500';
                   const isLog = ev.kind === 'log' && ev.log;
                   return (
                     <div key={ev.id} className="relative pl-7 space-y-1">
@@ -4387,6 +4543,7 @@ Parent / Guardian
             durationDays: m.durationDays !== '' && m.durationDays != null ? parseInt(m.durationDays, 10) || null : null,
             notes: m.notes.trim(),
             intakes: medToEdit ? (medToEdit.intakes || []) : [],
+            skips: medToEdit ? (medToEdit.skips || []) : [],
             archived: medToEdit ? !!medToEdit.archived : false
           }));
 

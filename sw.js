@@ -1,5 +1,5 @@
-/* FamCare Service Worker v3.8.0 */
-const CACHE = 'famcare-v3.8.0';
+/* FamCare Service Worker v3.8.1 */
+const CACHE = 'famcare-v3.8.1';
 const LOCAL_CORE = [
   './',
   './index.html',
