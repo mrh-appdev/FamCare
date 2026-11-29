@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="sakuraGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#EEA9A9"/>
+      <stop offset="100%" stop-color="#D46B6B"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Squircle Base -->
+  <rect width="512" height="512" rx="115" fill="url(#sakuraGrad)"/>
+
+  <!-- Nurse Cap (Sitting gently on the head) -->
+  <g transform="translate(256, 128)">
+    <path d="M-40 25 L-30 -22 Q0 -32 30 -22 L40 25" fill="none" stroke="#FFFFFF" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M-50 25 Q0 38 50 25" fill="none" stroke="#FFFFFF" stroke-width="16" stroke-linecap="round"/>
+    <!-- Medic Cross -->
+    <line x1="0" y1="-10" x2="0" y2="14" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round"/>
+    <line x1="-12" y1="2" x2="12" y2="2" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round"/>
+  </g>
+
+  <!-- Continuous Outline for Chubby Cat Head + Perky Triangular Ears -->
+  <path d="
+    M 206 153
+    L 136 100
+    C 126 92 114 102 118 116
+    L 126 172
+    C 86 218 84 326 142 376
+    C 192 414 320 414 370 376
+    C 428 326 426 218 386 172
+    L 394 116
+    C 398 102 386 92 376 100
+    L 306 153
+  " fill="none" stroke="#FFFFFF" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Adorable Big Oval Eyes (Sanrio / Chiikawa style) -->
+  <ellipse cx="185" cy="265" rx="15" ry="20" fill="#FFFFFF"/>
+  <ellipse cx="327" cy="265" rx="15" ry="20" fill="#FFFFFF"/>
+
+  <!-- Tiny Nose & Cat Smile (ω) -->
+  <circle cx="256" cy="285" r="4" fill="#FFFFFF"/>
+  <path d="M236 298 Q246 312 256 302 Q266 312 276 298" fill="none" stroke="#FFFFFF" stroke-width="14" stroke-linecap="round"/>
+
+  <!-- Blushing Cheeks (Soft Semi-transparent Pill/Oval) -->
+  <ellipse cx="140" cy="292" rx="20" ry="11" fill="#FFFFFF" opacity="0.4"/>
+  <ellipse cx="372" cy="292" rx="20" ry="11" fill="#FFFFFF" opacity="0.4"/>
+
+  <!-- 2 Whiskers on Each Cheek -->
+  <line x1="110" y1="275" x2="72" y2="270" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round"/>
+  <line x1="112" y1="302" x2="76" y2="308" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round"/>
+  <line x1="402" y1="275" x2="440" y2="270" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round"/>
+  <line x1="400" y1="302" x2="436" y2="308" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round"/>
+</svg>
