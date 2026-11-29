@@ -120,7 +120,7 @@
     const { useState, useEffect, useMemo, Component, useRef } = React;
 
     // --- VERSION CONTROLS & METADATA ---
-    const APP_VERSION = 'v3.3.3';
+    const APP_VERSION = 'v3.3.4';
     const APP_RELEASE_DATE = '2026-11-29';
     const APP_BUILD_ID = 'bld-20261129-group';
 
@@ -245,7 +245,7 @@
     }
 
     // ========== SERVICE WORKER (real PWA offline) ==========
-    const SW_VERSION = 'famcare-v3.3.3';
+    const SW_VERSION = 'famcare-v3.3.4';
     function registerFamCareServiceWorker() {
       if (!('serviceWorker' in navigator)) return;
       // Prefer real sw.js on the same origin (required for reliable PWA install)
@@ -2440,7 +2440,31 @@ Parent / Guardian
         if (filterStatus === 'Active') return c.status === 'Active';
         if (filterStatus === 'Recovered') return c.status === 'Recovered';
         return true;
+      }).sort((a, b) => new Date(b.startDate || 0) - new Date(a.startDate || 0));
+
+      // Group by year then month
+      const grouped = {};
+      filteredCases.forEach(c => {
+        let y = 0, m = 0;
+        if (c.startDate) {
+          const d = new Date(c.startDate);
+          if (!isNaN(d.getTime())) {
+            y = d.getFullYear();
+            m = d.getMonth();
+          } else {
+            const parts = String(c.startDate).split('-');
+            y = parseInt(parts[0], 10) || 0;
+            m = (parseInt(parts[1], 10) || 1) - 1;
+          }
+        }
+        if (!grouped[y]) grouped[y] = {};
+        if (!grouped[y][m]) grouped[y][m] = [];
+        grouped[y][m].push(c);
       });
+      const years = Object.keys(grouped).map(Number).sort((a, b) => b - a);
+      const monthNames = lang === 'zh'
+        ? ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月']
+        : ['January','February','March','April','May','June','July','August','September','October','November','December'];
 
       return (
         <div className="space-y-4">
