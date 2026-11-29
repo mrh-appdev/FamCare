@@ -1,8 +1,13 @@
-/* FamCare Service Worker v3.5.0 */
-const CACHE = 'famcare-v3.5.0';
+/* FamCare Service Worker v3.6.0 */
+const CACHE = 'famcare-v3.6.0';
 const LOCAL_CORE = [
   './',
-  './index.html'
+  './index.html',
+  './manifest.json',
+  './favicon.png',
+  './apple-touch-icon.png',
+  './icon-192.png',
+  './icon-512.png'
 ];
 const CDN_ASSETS = [
   'https://cdn.tailwindcss.com',
@@ -14,7 +19,9 @@ const CDN_ASSETS = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE).then(async (cache) => {
-      await cache.addAll(LOCAL_CORE).catch(() => {});
+      await Promise.all(
+        LOCAL_CORE.map((url) => cache.add(url).catch(() => {}))
+      );
       await Promise.all(
         CDN_ASSETS.map((url) => cache.add(url).catch(() => {}))
       );
