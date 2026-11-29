@@ -1,5 +1,5 @@
-/* FamCare Service Worker v3.0.0 */
-const CACHE = 'famcare-v3.0.1';
+/* FamCare Service Worker v3.3.1 */
+const CACHE = 'famcare-v3.3.1';
 const CORE = [
   './',
   './index.html',
@@ -26,6 +26,22 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
+  // Network-first for HTML so updates apply quickly; cache fallback offline
+  const isHTML = req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html');
+  if (isHTML) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => caches.match(req).then((c) => c || caches.match('./index.html')))
+    );
+    return;
+  }
   event.respondWith(
     caches.match(req).then((cached) => {
       const network = fetch(req)
