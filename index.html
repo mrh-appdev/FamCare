@@ -137,9 +137,9 @@
     const { useState, useEffect, useMemo, Component, useRef } = React;
 
     // --- VERSION CONTROLS & METADATA ---
-    const APP_VERSION = 'v3.8.2';
+    const APP_VERSION = 'v3.8.3';
     const APP_RELEASE_DATE = '2026-11-30';
-    const APP_BUILD_ID = 'bld-20261130-v382';
+    const APP_BUILD_ID = 'bld-20261130-v383';
 
     function hasValidTemp(val) {
       return val !== null && val !== undefined && val !== '' && !isNaN(Number(val));
@@ -378,7 +378,7 @@
     }
 
     // ========== SERVICE WORKER (real PWA offline) ==========
-    const SW_VERSION = 'famcare-v3.8.2';
+    const SW_VERSION = 'famcare-v3.8.3';
     function registerFamCareServiceWorker() {
       if (!('serviceWorker' in navigator)) return;
       // Prefer real sw.js on the same origin (required for reliable PWA install)
@@ -3031,8 +3031,8 @@ Parent / Guardian
             <div className="rounded-2xl border border-sakura-200 bg-gradient-to-r from-sakura-50 to-white p-3.5 flex items-start gap-3 shadow-sm lg:hidden">
               <div className="w-10 h-10 rounded-xl bg-sakura-100 text-sakura-600 flex items-center justify-center shrink-0 text-lg">👈</div>
               <div className="flex-1 min-w-0">
-                <p className="text-xs font-semibold text-slate-800">{lang === 'zh' ? '小提示：向左滑動可結束／歸檔藥物' : 'Tip: swipe left to archive a medicine'}</p>
-                <p className="text-[11px] text-slate-500 mt-0.5">{lang === 'zh' ? '已結束清單中可向左滑動還原。亦可使用卡片底部的編輯按鈕。' : 'On archived list, swipe left to restore. You can also use the Edit button on each card.'}</p>
+                <p className="text-xs font-semibold text-slate-800">{lang === 'zh' ? '滑動提示' : 'Swipe tips'}</p>
+                <p className="text-[11px] text-slate-500 mt-0.5">{lang === 'zh' ? '← 向左滑：結束／歸檔（已結束可還原）　→ 向右滑：刪除　· 底部可編輯／服藥／略過' : '← Swipe left: archive / restore　→ Swipe right: delete　· Footer: edit / take / skip'}</p>
               </div>
               <button onClick={dismissSwipeTip} className="text-slate-400 hover:text-slate-600 min-h-[44px] min-w-[44px] flex items-center justify-center" aria-label="Dismiss">
                 <Icon name="X" className="w-4 h-4" />
@@ -3086,8 +3086,13 @@ Parent / Guardian
                     onTouchEnd={(e) => {
                       const sx = parseFloat(e.currentTarget.dataset.sx || '0');
                       const dx = e.changedTouches[0].clientX - sx;
-                      if (dx < -70) e.currentTarget.querySelector('[data-actions]')?.classList.remove('translate-x-full');
-                      if (dx > 40) e.currentTarget.querySelector('[data-actions]')?.classList.add('translate-x-full');
+                      const arch = e.currentTarget.querySelector('[data-actions-archive]');
+                      const del = e.currentTarget.querySelector('[data-actions-delete]');
+                      // reset both first
+                      arch?.classList.add('translate-x-full');
+                      del?.classList.add('-translate-x-full');
+                      if (dx < -70) arch?.classList.remove('translate-x-full'); // swipe left → archive panel from right
+                      if (dx > 70) del?.classList.remove('-translate-x-full'); // swipe right → delete panel from left
                     }}
                   >
                     <span className={`absolute top-3 right-3 text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full shadow-sm ${statusCls}`}>
@@ -3180,12 +3185,21 @@ Parent / Guardian
                       </div>
                     </div>
 
-                    <div data-actions className={`absolute inset-y-0 right-0 w-28 text-white flex flex-col items-center justify-center gap-2 translate-x-full transition-transform z-10 ${isArchived ? 'bg-emerald-500' : 'bg-slate-600'}`}>
+                    {/* Swipe left reveals archive/restore (from right edge) */}
+                    <div data-actions-archive className={`absolute inset-y-0 right-0 w-28 text-white flex flex-col items-center justify-center gap-2 translate-x-full transition-transform z-10 ${isArchived ? 'bg-emerald-500' : 'bg-slate-600'}`}>
                       <button type="button" onClick={() => onToggleArchive && onToggleArchive(m)} className="flex flex-col items-center gap-1 text-xs font-semibold px-3 py-2 min-h-[44px]">
                         <Icon name={isArchived ? 'RotateCcw' : 'Archive'} className="w-5 h-5" />
                         {isArchived ? (lang === 'zh' ? '還原' : 'Restore') : (lang === 'zh' ? '結束' : 'Archive')}
                       </button>
                       <button type="button" onClick={(e) => e.currentTarget.parentElement.classList.add('translate-x-full')} className="text-[10px] opacity-80 underline">{lang === 'zh' ? '關閉' : 'Close'}</button>
+                    </div>
+                    {/* Swipe right reveals delete (from left edge) */}
+                    <div data-actions-delete className="absolute inset-y-0 left-0 w-28 bg-sakura-500 text-white flex flex-col items-center justify-center gap-2 -translate-x-full transition-transform z-10">
+                      <button type="button" onClick={() => onDeleteMed(m.id)} className="flex flex-col items-center gap-1 text-xs font-semibold px-3 py-2 min-h-[44px]">
+                        <Icon name="Trash2" className="w-5 h-5" />
+                        {lang === 'zh' ? '刪除' : 'Delete'}
+                      </button>
+                      <button type="button" onClick={(e) => e.currentTarget.parentElement.classList.add('-translate-x-full')} className="text-[10px] opacity-80 underline">{lang === 'zh' ? '關閉' : 'Close'}</button>
                     </div>
                   </div>
                 );
@@ -3533,7 +3547,17 @@ Parent / Guardian
             detail: ''
           });
         }
-        return events.sort((a, b) => {
+        // Only show events that have occurred as of end of today (hide future-dated items)
+        const endOfToday = new Date();
+        endOfToday.setHours(23, 59, 59, 999);
+        const endMs = endOfToday.getTime();
+        const occurred = events.filter(ev => {
+          if (!ev.at) return true;
+          const t = new Date(ev.at).getTime();
+          if (isNaN(t)) return true;
+          return t <= endMs;
+        });
+        return occurred.sort((a, b) => {
           const ta = a.at ? new Date(a.at).getTime() : 0;
           const tb = b.at ? new Date(b.at).getTime() : 0;
           return (isNaN(ta) ? 0 : ta) - (isNaN(tb) ? 0 : tb);
@@ -3694,45 +3718,49 @@ Parent / Guardian
                   const isSkippedToday = isMedSkippedToday(m, todayStr);
                   const isLate = isMedLateToday(m, todayStr);
                   return (
-                    <div key={m.id} className={`border p-3 rounded-xl space-y-2 ${isLate ? 'bg-amber-50/70 border-amber-200' : 'bg-slate-50 border-sakura-100'}`}>
-                      <div className="flex justify-between items-start gap-2">
-                        <div className="min-w-0">
+                    <div key={m.id} className={`border p-3.5 rounded-2xl space-y-3 flex flex-col ${isLate ? 'bg-amber-50/70 border-amber-200' : 'bg-slate-50 border-sakura-100'}`}>
+                      <div className="flex items-start gap-2">
+                        <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5 flex-wrap">
                             <h4 className="font-bold text-slate-900 text-xs leading-snug break-words">{m.name}</h4>
                             {isLate && <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-amber-500 text-white">{lang === 'zh' ? '遲到' : 'Late'}</span>}
                             {isSkippedToday && <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-slate-500 text-white">{lang === 'zh' ? '已略過' : 'Skipped'}</span>}
+                            {isTakenToday && <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-emerald-500 text-white">{lang === 'zh' ? '已服藥' : 'Taken'}</span>}
                           </div>
-                          <p className="text-[11px] text-slate-500">{m.dosage} • {m.frequency}</p>
+                          <p className="text-[11px] text-slate-500 mt-0.5">{m.dosage} • {m.frequency}</p>
                           {(m.startDate || m.durationDays) && (
                             <p className="text-[10px] text-sakura-600 mt-0.5">
                               {m.startDate ? m.startDate : ''}{m.durationDays ? (lang === 'zh' ? ` · ${m.durationDays} 天` : ` · ${m.durationDays} days`) : ''}
                             </p>
                           )}
                         </div>
-                        <div className="flex items-center gap-1.5 flex-wrap justify-end">
-                          <button onClick={() => onEditMed(m)} className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-500 hover:text-slate-800 rounded-xl border border-sakura-100">
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button type="button" onClick={() => onEditMed(m)} title={lang === 'zh' ? '編輯' : 'Edit'} className="w-10 min-h-[40px] flex items-center justify-center text-slate-500 hover:text-slate-800 rounded-xl border border-sakura-100 bg-white">
                             <Icon name="Edit3" className="w-4 h-4" />
                           </button>
-                          <button onClick={() => onDeleteMed(m.id)} className="min-h-[44px] min-w-[44px] flex items-center justify-center text-sakura-500 hover:text-sakura-700 rounded-xl border border-sakura-100 bg-sakura-50">
+                          <button type="button" onClick={() => onDeleteMed(m.id)} title={lang === 'zh' ? '刪除' : 'Delete'} className="w-10 min-h-[40px] flex items-center justify-center text-sakura-500 hover:text-sakura-700 rounded-xl border border-sakura-100 bg-white">
                             <Icon name="Trash2" className="w-4 h-4" />
                           </button>
-                          <button onClick={() => onRecordIntake(m.id)} className={`min-h-[44px] text-xs font-semibold px-3 py-2 rounded-xl transition ${isTakenToday ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' : 'bg-emerald-600 hover:bg-emerald-700 text-white'}`}>
-                            {isTakenToday ? t.took : t.takeNow}
-                          </button>
-                          {onSkipMed && (
-                            <button onClick={() => onSkipMed(m.id)} className={`min-h-[44px] text-xs font-semibold px-3 py-2 rounded-xl border transition ${isSkippedToday ? 'bg-slate-200 text-slate-700 border-slate-300' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}>
-                              {isSkippedToday ? (lang === 'zh' ? '已略過' : 'Skipped') : (lang === 'zh' ? '略過' : 'Skip')}
-                            </button>
-                          )}
                         </div>
                       </div>
                       {m.doseTimes && m.doseTimes.length > 0 && (
-                        <div className="flex flex-wrap gap-1 pt-1">
+                        <div className="flex flex-wrap gap-1">
                           {m.doseTimes.map((tm, i) => (
-                            <span key={i} className="text-[10px] font-mono font-semibold bg-sakura-50 text-sakura-700 border border-sakura-100 px-2 py-0.5 rounded-full">{tm}</span>
+                            <span key={i} className="text-[10px] font-mono font-semibold bg-white text-sakura-700 border border-sakura-100 px-2 py-0.5 rounded-full">{tm}</span>
                           ))}
                         </div>
                       )}
+                      <div className="flex items-center gap-1.5 pt-0.5">
+                        <button type="button" onClick={() => onRecordIntake(m.id)} className={`flex-1 min-h-[40px] text-xs font-semibold px-3 py-2 rounded-xl transition flex items-center justify-center gap-1 ${isTakenToday ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-sakura-400 hover:bg-sakura-500 text-white'}`}>
+                          <Icon name="Check" className="w-3.5 h-3.5" />
+                          {isTakenToday ? t.took : t.takeNow}
+                        </button>
+                        {onSkipMed && (
+                          <button type="button" onClick={() => onSkipMed(m.id)} className={`min-h-[40px] text-xs font-semibold px-3 py-2 rounded-xl border transition ${isSkippedToday ? 'bg-slate-200 text-slate-700 border-slate-300' : 'bg-white text-slate-600 border-sakura-100 hover:bg-slate-50'}`}>
+                            {isSkippedToday ? (lang === 'zh' ? '已略過' : 'Skipped') : (lang === 'zh' ? '略過' : 'Skip')}
+                          </button>
+                        )}
+                      </div>
                     </div>
                   );
                 })}
