@@ -87,7 +87,7 @@
       -webkit-backdrop-filter: blur(10px);
     }
     .safe-pb {
-      padding-bottom: calc(7.5rem + env(safe-area-inset-bottom, 0px)) !important;
+      padding-bottom: calc(8.5rem + env(safe-area-inset-bottom, 0px)) !important;
     }
     @media (min-width: 1024px) {
       .safe-pb { padding-bottom: 2rem !important; }
@@ -137,9 +137,9 @@
     const { useState, useEffect, useMemo, Component, useRef } = React;
 
     // --- VERSION CONTROLS & METADATA ---
-    const APP_VERSION = 'v3.6.0';
+    const APP_VERSION = 'v3.7.0';
     const APP_RELEASE_DATE = '2026-11-29';
-    const APP_BUILD_ID = 'bld-20261129-owl';
+    const APP_BUILD_ID = 'bld-20261129-ui';
 
     function getLocalDateString(ts) {
       if (typeof ts === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(ts.trim())) {
@@ -310,7 +310,7 @@
     }
 
     // ========== SERVICE WORKER (real PWA offline) ==========
-    const SW_VERSION = 'famcare-v3.6.0';
+    const SW_VERSION = 'famcare-v3.7.0';
     function registerFamCareServiceWorker() {
       if (!('serviceWorker' in navigator)) return;
       // Prefer real sw.js on the same origin (required for reliable PWA install)
@@ -1451,100 +1451,141 @@ Parent / Guardian
         );
       }
 
+      const showMemberSelector = activeTab === 'cases' || activeTab === 'reminders' || Boolean(selectedCaseId);
+
       return (
         <div className="min-h-screen bg-slate-50 text-slate-800 font-sans safe-pb">
-          {/* HEADER BAR */}
-          <header className="app-header border-b border-sakura-100 shadow-sm lg:pl-56">
-            <div className="max-w-6xl lg:max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
-              <div className="flex items-center space-x-3">
-                <AppLogo className="w-10 h-10 rounded-xl shadow-md shrink-0" />
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h1 className="font-bold text-lg leading-tight text-slate-900">{t.appTitle}</h1>
-                  </div>
-                  <p className="text-xs text-slate-500">{t.appSub}</p>
-                </div>
+          {/* LEFT SIDEBAR for iPad / Tablet / Desktop (top-left brand + nav + bottom lang/temp) */}
+          <aside className="hidden lg:flex fixed left-0 top-0 bottom-0 w-56 bg-white/95 backdrop-blur-sm border-r border-sakura-100 z-50 flex-col pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] px-3 shadow-sm">
+            <div className="flex items-center gap-2.5 px-2.5 mb-7">
+              <AppLogo className="w-10 h-10 rounded-xl shadow-md shrink-0" />
+              <div className="min-w-0">
+                <span className="font-bold text-slate-900 text-base leading-tight block truncate">{t.appTitle}</span>
+                <span className="text-[10px] text-slate-400 leading-tight block truncate">{t.appSub}</span>
               </div>
+            </div>
 
-              <div className="flex items-center space-x-2">
+            <nav className="flex-1 space-y-1 overflow-y-auto no-scrollbar">
+              {[
+                { id: 'dashboard', icon: 'Activity', label: t.dashboard },
+                { id: 'cases', icon: 'FileText', label: t.cases, badge: activeCaseCount },
+                { id: 'reminders', icon: 'Pill', label: t.medicines, badge: dueMedCount },
+                { id: 'config', icon: 'Settings', label: t.settings }
+              ].map(item => (
                 <button
-                  onClick={() => setLang(lang === 'en' ? 'zh' : 'en')}
-                  className="bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 transition"
+                  key={item.id}
+                  onClick={() => { setActiveTab(item.id); setSelectedCaseId(null); if (item.id === 'dashboard') setDashboardFocus(null); }}
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition ${
+                    activeTab === item.id && !selectedCaseId
+                      ? 'bg-sakura-100 text-sakura-700 font-semibold'
+                      : 'text-slate-600 hover:bg-sakura-50'
+                  }`}
                 >
-                  <Icon name="Globe" className="w-4 h-4 text-blue-600" />
+                  <Icon name={item.icon} className="w-5 h-5 shrink-0" />
+                  <span className="flex-1 text-left truncate">{item.label}</span>
+                  {item.badge > 0 && <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-sakura-400 text-white text-[10px] font-bold flex items-center justify-center">{item.badge}</span>}
+                </button>
+              ))}
+            </nav>
+
+            <div className="mt-4 pt-3 border-t border-sakura-100 space-y-2.5 px-1">
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setLang(lang === 'en' ? 'zh' : 'en')}
+                  className="bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 px-2.5 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition"
+                >
+                  <Icon name="Globe" className="w-4 h-4 text-blue-600 shrink-0" />
                   <span>{t.langToggle}</span>
                 </button>
 
                 <button
+                  type="button"
                   onClick={() => setTempUnit(tempUnit === 'C' ? 'F' : 'C')}
-                  className="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition"
+                  className="bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 px-2.5 py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1 transition"
                 >
-                  <Icon name="Thermometer" className="w-4 h-4 text-sakura-400" />
+                  <Icon name="Thermometer" className="w-4 h-4 text-sakura-400 shrink-0" />
                   <span>°{tempUnit}</span>
                 </button>
               </div>
+              <p className="text-[10px] text-slate-400 px-1 font-mono">{APP_VERSION}</p>
             </div>
+          </aside>
 
-            {/* FAMILY MEMBER SELECTOR — only on Cases & Medicines (not Dashboard / Settings) */}
-            {(activeTab === 'cases' || activeTab === 'reminders' || selectedCaseId) && (
-            <div className="bg-slate-100 border-t border-sakura-100 px-4 py-2">
-              <div className="max-w-6xl lg:max-w-7xl mx-auto flex items-center justify-between">
-                <div className="flex items-center space-x-2 overflow-x-auto py-1 no-scrollbar w-full">
-                  {family && family.map(mem => {
-                    const isSelected = mem.id === selectedMemberId;
-                    return (
-                      <button
-                        key={mem.id}
-                        onClick={() => { setSelectedMemberId(mem.id); setSelectedCaseId(null); }}
-                        className={`flex items-center space-x-2 px-3.5 py-2 rounded-full text-xs font-medium whitespace-nowrap transition ${
-                          isSelected 
-                            ? 'bg-[#5A4A4A] text-white shadow-md ring-2 ring-sakura-300 ring-offset-1' 
-                            : 'bg-white text-slate-600 hover:bg-sakura-50 border border-sakura-100 shadow-sm'
-                        }`}
-                      >
-                        <div className={`w-6 h-6 rounded-full ${mem.avatarBg || 'bg-sakura-300'} flex items-center justify-center text-sm leading-none shadow-sm`}>
-                          {mem.avatarEmoji || '🧑'}
-                        </div>
-                        <span>{mem.name || 'Member'}</span>
-                      </button>
-                    );
-                  })}
+          {/* RIGHT CONTENT COLUMN (starts clear of left sidebar on lg+) */}
+          <div className="lg:pl-56 min-h-screen flex flex-col">
+            {/* HEADER BAR (mobile brand bar + sticky member selector on Cases/Medicines) */}
+            <header className={`app-header border-b border-sakura-100 shadow-sm ${showMemberSelector ? '' : 'lg:hidden'}`}>
+              <div className="max-w-6xl lg:max-w-7xl mx-auto px-4 py-3 flex items-center justify-between lg:hidden">
+                <div className="flex items-center space-x-3">
+                  <AppLogo className="w-10 h-10 rounded-xl shadow-md shrink-0" />
+                  <div>
+                    <h1 className="font-bold text-lg leading-tight text-slate-900">{t.appTitle}</h1>
+                    <p className="text-xs text-slate-500">{t.appSub}</p>
+                  </div>
+                </div>
+              </div>
 
-                  <button
-                    onClick={() => { setEditingMember(null); setIsAddMemberOpen(true); }}
-                    className="flex items-center space-x-1 px-3 py-1.5 rounded-full text-xs font-medium bg-white text-blue-600 border border-dashed border-blue-300 hover:bg-blue-50 whitespace-nowrap"
-                  >
-                    <Icon name="Plus" className="w-3.5 h-3.5" />
-                    <span>{t.addMember}</span>
+              {/* FAMILY MEMBER SELECTOR — only on Cases & Medicines (not Dashboard / Settings) */}
+              {showMemberSelector && (
+              <div className="bg-slate-100/95 border-t lg:border-t-0 border-sakura-100 px-4 py-2.5">
+                <div className="max-w-6xl lg:max-w-7xl mx-auto flex items-center justify-between">
+                  <div className="flex items-center space-x-2 overflow-x-auto py-0.5 no-scrollbar w-full">
+                    {family && family.map(mem => {
+                      const isSelected = mem.id === selectedMemberId;
+                      return (
+                        <button
+                          key={mem.id}
+                          onClick={() => { setSelectedMemberId(mem.id); setSelectedCaseId(null); }}
+                          className={`flex items-center space-x-2 px-3.5 py-2 rounded-full text-xs font-medium whitespace-nowrap transition ${
+                            isSelected 
+                              ? 'bg-[#5A4A4A] text-white shadow-md ring-2 ring-sakura-300 ring-offset-1' 
+                              : 'bg-white text-slate-600 hover:bg-sakura-50 border border-sakura-100 shadow-sm'
+                          }`}
+                        >
+                          <div className={`w-6 h-6 rounded-full ${mem.avatarBg || 'bg-sakura-300'} flex items-center justify-center text-sm leading-none shadow-sm`}>
+                            {mem.avatarEmoji || '🧑'}
+                          </div>
+                          <span>{mem.name || 'Member'}</span>
+                        </button>
+                      );
+                    })}
+
+                    <button
+                      onClick={() => { setEditingMember(null); setIsAddMemberOpen(true); }}
+                      className="flex items-center space-x-1 px-3 py-1.5 rounded-full text-xs font-medium bg-white text-blue-600 border border-dashed border-blue-300 hover:bg-blue-50 whitespace-nowrap"
+                    >
+                      <Icon name="Plus" className="w-3.5 h-3.5" />
+                      <span>{t.addMember}</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+              )}
+            </header>
+
+            {/* TOAST NOTIFICATION */}
+            {toastMessage && (
+              <div className="fixed top-6 right-4 z-[60] bg-slate-900 text-white px-4 py-2.5 rounded-xl text-xs font-medium shadow-xl flex items-center gap-2 animate-bounce">
+                <Icon name="CheckCircle2" className="w-4 h-4 text-emerald-400" />
+                <span>{toastMessage}</span>
+              </div>
+            )}
+
+            {/* IMAGE FULLSCREEN PREVIEW */}
+            {previewImage && (
+              <div className="fixed inset-0 bg-slate-950/90 z-[70] flex items-center justify-center p-4" onClick={() => setPreviewImage(null)}>
+                <div className="relative max-w-3xl max-h-[90vh] overflow-hidden rounded-2xl">
+                  <img src={previewImage} alt="Enlarged medical document" className="max-w-full max-h-[85vh] object-contain rounded-xl" />
+                  <button onClick={() => setPreviewImage(null)} className="absolute top-3 right-3 bg-slate-900/80 text-white p-2 rounded-full hover:bg-slate-800">
+                    <Icon name="X" className="w-5 h-5" />
                   </button>
                 </div>
               </div>
-            </div>
             )}
-          </header>
 
-          {/* TOAST NOTIFICATION */}
-          {toastMessage && (
-            <div className="fixed top-20 right-4 z-50 bg-slate-900 text-white px-4 py-2.5 rounded-xl text-xs font-medium shadow-xl flex items-center gap-2 animate-bounce">
-              <Icon name="CheckCircle2" className="w-4 h-4 text-emerald-400" />
-              <span>{toastMessage}</span>
-            </div>
-          )}
-
-          {/* IMAGE FULLSCREEN PREVIEW */}
-          {previewImage && (
-            <div className="fixed inset-0 bg-slate-950/90 z-50 flex items-center justify-center p-4" onClick={() => setPreviewImage(null)}>
-              <div className="relative max-w-3xl max-h-[90vh] overflow-hidden rounded-2xl">
-                <img src={previewImage} alt="Enlarged medical document" className="max-w-full max-h-[85vh] object-contain rounded-xl" />
-                <button onClick={() => setPreviewImage(null)} className="absolute top-3 right-3 bg-slate-900/80 text-white p-2 rounded-full hover:bg-slate-800">
-                  <Icon name="X" className="w-5 h-5" />
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* MAIN CONTAINER */}
-          <main className="max-w-6xl lg:max-w-7xl mx-auto px-4 py-6 lg:pl-60">
+            {/* MAIN CONTAINER */}
+            <main className="w-full max-w-6xl lg:max-w-7xl mx-auto px-4 sm:px-6 py-6 flex-1">
             {selectedCaseId && currentCase ? (
               <CaseDetailView 
                 caseItem={currentCase} 
@@ -1754,68 +1795,58 @@ Parent / Guardian
                 )}
               </>
             )}
-          </main>
+            </main>
+          </div>
 
-          {/* BOTTOM NAV (mobile) + SIDEBAR (lg+) */}
-          <nav className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-sm border-t border-sakura-100 z-40 py-2.5 shadow-lg lg:hidden safe-nav">
-            <div className="max-w-md mx-auto flex items-center justify-around">
-              <button onClick={() => { setActiveTab('dashboard'); setSelectedCaseId(null); setDashboardFocus(null); }}
-                className={`flex flex-col items-center px-3 py-1 text-xs font-medium ${activeTab === 'dashboard' && !selectedCaseId ? 'text-sakura-500' : 'text-slate-500'}`}>
-                <Icon name="Activity" className="w-5 h-5 mb-0.5" />{t.dashboard}
-              </button>
-              <button onClick={() => { setActiveTab('cases'); setSelectedCaseId(null); }}
-                className={`flex flex-col items-center px-3 py-1 text-xs font-medium relative ${activeTab === 'cases' && !selectedCaseId ? 'text-sakura-500' : 'text-slate-500'}`}>
-                <span className="relative">
-                  <Icon name="FileText" className="w-5 h-5 mb-0.5" />
-                  {activeCaseCount > 0 && <span className="absolute -top-1 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-sakura-400 text-white text-[9px] font-bold flex items-center justify-center">{activeCaseCount}</span>}
-                </span>
-                {t.cases}
-              </button>
-              <button onClick={() => { setActiveTab('reminders'); setSelectedCaseId(null); }}
-                className={`flex flex-col items-center px-3 py-1 text-xs font-medium relative ${activeTab === 'reminders' && !selectedCaseId ? 'text-sakura-500' : 'text-slate-500'}`}>
-                <span className="relative">
-                  <Icon name="Pill" className="w-5 h-5 mb-0.5" />
-                  {dueMedCount > 0 && <span className="absolute -top-1 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-sakura-400 text-white text-[9px] font-bold flex items-center justify-center">{dueMedCount}</span>}
-                </span>
-                {t.medicines}
-              </button>
-              <button onClick={() => { setActiveTab('config'); setSelectedCaseId(null); }}
-                className={`flex flex-col items-center px-3 py-1 text-xs font-medium ${activeTab === 'config' && !selectedCaseId ? 'text-sakura-500' : 'text-slate-500'}`}>
-                <Icon name="Settings" className="w-5 h-5 mb-0.5" />{t.settings}
-              </button>
+          {/* BOTTOM NAV (mobile < lg) with Language & Temperature toggles at bottom */}
+          <nav className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-sm border-t border-sakura-100 z-40 pt-2 shadow-lg lg:hidden safe-nav">
+            <div className="max-w-md mx-auto px-2">
+              <div className="flex items-center justify-around">
+                <button onClick={() => { setActiveTab('dashboard'); setSelectedCaseId(null); setDashboardFocus(null); }}
+                  className={`flex flex-col items-center px-3 py-1 text-xs font-medium ${activeTab === 'dashboard' && !selectedCaseId ? 'text-sakura-500 font-semibold' : 'text-slate-500'}`}>
+                  <Icon name="Activity" className="w-5 h-5 mb-0.5" />{t.dashboard}
+                </button>
+                <button onClick={() => { setActiveTab('cases'); setSelectedCaseId(null); }}
+                  className={`flex flex-col items-center px-3 py-1 text-xs font-medium relative ${activeTab === 'cases' && !selectedCaseId ? 'text-sakura-500 font-semibold' : 'text-slate-500'}`}>
+                  <span className="relative">
+                    <Icon name="FileText" className="w-5 h-5 mb-0.5" />
+                    {activeCaseCount > 0 && <span className="absolute -top-1 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-sakura-400 text-white text-[9px] font-bold flex items-center justify-center">{activeCaseCount}</span>}
+                  </span>
+                  {t.cases}
+                </button>
+                <button onClick={() => { setActiveTab('reminders'); setSelectedCaseId(null); }}
+                  className={`flex flex-col items-center px-3 py-1 text-xs font-medium relative ${activeTab === 'reminders' && !selectedCaseId ? 'text-sakura-500 font-semibold' : 'text-slate-500'}`}>
+                  <span className="relative">
+                    <Icon name="Pill" className="w-5 h-5 mb-0.5" />
+                    {dueMedCount > 0 && <span className="absolute -top-1 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-sakura-400 text-white text-[9px] font-bold flex items-center justify-center">{dueMedCount}</span>}
+                  </span>
+                  {t.medicines}
+                </button>
+                <button onClick={() => { setActiveTab('config'); setSelectedCaseId(null); }}
+                  className={`flex flex-col items-center px-3 py-1 text-xs font-medium ${activeTab === 'config' && !selectedCaseId ? 'text-sakura-500 font-semibold' : 'text-slate-500'}`}>
+                  <Icon name="Settings" className="w-5 h-5 mb-0.5" />{t.settings}
+                </button>
+              </div>
+              <div className="flex items-center justify-center gap-2 pt-1.5 mt-1 border-t border-sakura-50">
+                <button
+                  type="button"
+                  onClick={() => setLang(lang === 'en' ? 'zh' : 'en')}
+                  className="bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 px-3 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 transition"
+                >
+                  <Icon name="Globe" className="w-3.5 h-3.5 text-blue-600" />
+                  <span>{t.langToggle}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTempUnit(tempUnit === 'C' ? 'F' : 'C')}
+                  className="bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 px-3 py-1 rounded-lg text-[11px] font-semibold flex items-center gap-1 transition"
+                >
+                  <Icon name="Thermometer" className="w-3.5 h-3.5 text-sakura-400" />
+                  <span>°{tempUnit}</span>
+                </button>
+              </div>
             </div>
           </nav>
-
-          {/* LEFT SIDEBAR for tablet / PC */}
-          <aside className="hidden lg:flex fixed left-0 top-0 bottom-0 w-56 bg-white/95 backdrop-blur-sm border-r border-sakura-100 z-40 flex-col py-6 px-3 shadow-sm">
-            <div className="flex items-center gap-2.5 px-3 mb-8">
-              <AppLogo className="w-9 h-9 rounded-xl shadow-sm shrink-0" />
-              <span className="font-bold text-slate-800 text-sm">FamCare</span>
-            </div>
-            <nav className="flex-1 space-y-1">
-              {[
-                { id: 'dashboard', icon: 'Activity', label: t.dashboard },
-                { id: 'cases', icon: 'FileText', label: t.cases, badge: activeCaseCount },
-                { id: 'reminders', icon: 'Pill', label: t.medicines, badge: dueMedCount },
-                { id: 'config', icon: 'Settings', label: t.settings }
-              ].map(item => (
-                <button
-                  key={item.id}
-                  onClick={() => { setActiveTab(item.id); setSelectedCaseId(null); if (item.id === 'dashboard') setDashboardFocus(null); }}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition ${
-                    activeTab === item.id && !selectedCaseId
-                      ? 'bg-sakura-100 text-sakura-700'
-                      : 'text-slate-600 hover:bg-sakura-50'
-                  }`}
-                >
-                  <Icon name={item.icon} className="w-5 h-5" />
-                  <span className="flex-1 text-left">{item.label}</span>
-                  {item.badge > 0 && <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-sakura-400 text-white text-[10px] font-bold flex items-center justify-center">{item.badge}</span>}
-                </button>
-              ))}
-            </nav>
-            <p className="text-[10px] text-slate-400 px-3 mt-4">v{APP_VERSION}</p>
-          </aside>
 
           {/* MODAL WRAPPERS FOR ADD & EDITING */}
           {(isAddCaseOpen || editingCase) && (
@@ -2593,7 +2624,7 @@ Parent / Guardian
 
       if (!member) {
         return (
-          <div className="bg-white rounded-2xl p-8 border border-sakura-100 text-center space-y-4 shadow-sm my-6">
+          <div className="bg-white rounded-3xl p-10 border border-sakura-100 text-center space-y-5 shadow-sm my-6">
             <div className="w-16 h-16 bg-sakura-50 text-sakura-400 rounded-full flex items-center justify-center mx-auto shadow-inner">
               <Icon name="User" className="w-8 h-8" />
             </div>
@@ -2651,7 +2682,7 @@ Parent / Guardian
             </button>
           </div>
 
-          {/* Filter Bar (Matching Medicine Page Filter Design) */}
+          {/* Filter Bar */}
           <div className="flex gap-2 flex-wrap">
             <button 
               onClick={() => setFilterStatus('Active')} 
@@ -2685,9 +2716,9 @@ Parent / Guardian
             </button>
           </div>
 
-          {/* Case List or Tailored Empty State */}
+          {/* Case Cards Grid — Aligned with Dashboard Summary Card Design */}
           {filteredCases.length === 0 ? (
-            <div className="bg-white border border-sakura-100 rounded-2xl p-8 text-center text-xs text-slate-500">
+            <div className="bg-white border border-sakura-100 rounded-3xl p-8 text-center text-xs text-slate-500 shadow-sm">
               {filterStatus === 'Active' && (lang === 'zh' ? '目前沒有進行中的患病個案。' : 'No active sickness cases.')}
               {filterStatus === 'Recovered' && (lang === 'zh' ? '目前沒有已康復的個案紀錄。' : 'No recovered case records.')}
               {filterStatus === 'All' && (lang === 'zh' ? '尚無任何患病個案紀錄。' : 'No case records found.')}
@@ -2696,27 +2727,90 @@ Parent / Guardian
             <div className="space-y-6">
               {years.map(y => (
                 <div key={y} className="space-y-3">
-                  <h3 className="text-sm font-bold text-sakura-700 sticky top-[var(--header-h,56px)] bg-[#FDF8F6]/90 backdrop-blur-sm py-1 px-1 -mx-1 rounded-lg">{y}</h3>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-sm font-bold text-sakura-700">{y}</h3>
+                    <div className="h-px flex-1 bg-sakura-100" />
+                  </div>
                   {Object.keys(grouped[y]).map(Number).sort((a,b) => b - a).map(m => (
-                    <div key={m} className="space-y-2">
+                    <div key={m} className="space-y-2.5">
                       <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 ml-1">{monthNames[m]}</p>
-                      <div className="space-y-2">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                         {grouped[y][m].map(c => {
-                          const caseLogs = logs.filter(l => l.caseId === c.id);
+                          const caseLogs = logs.filter(l => l.caseId === c.id).sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+                          const latestLog = caseLogs[0];
+                          const visitCount = (c.visits || []).length;
+                          const isActive = c.status === 'Active';
                           return (
-                            <div key={c.id} onClick={() => onSelectCase(c.id)} className="bg-white hover:bg-slate-50 border border-sakura-100 rounded-2xl p-4 shadow-sm cursor-pointer transition flex items-center justify-between min-w-0">
-                              <div className="min-w-0 flex-1">
-                                <div className="flex items-center space-x-2 min-w-0">
-                                  <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${c.status === 'Recovered' ? 'bg-emerald-500' : 'bg-sakura-300'}`} />
-                                  <h3 className="font-bold text-slate-900 text-sm truncate">{c.title}</h3>
+                            <button
+                              key={c.id}
+                              type="button"
+                              onClick={() => onSelectCase(c.id)}
+                              className={`text-left rounded-3xl border p-5 transition space-y-3 relative overflow-hidden flex flex-col justify-between ${
+                                isActive
+                                  ? 'bg-gradient-to-br from-sakura-50 via-white to-sakura-50/80 border-sakura-300 shadow-md ring-2 ring-sakura-200/80 hover:ring-sakura-300'
+                                  : 'bg-white border-sakura-100 shadow-sm hover:border-sakura-300 hover:shadow-md'
+                              }`}
+                            >
+                              <span className={`absolute top-3 right-3 text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full shadow-sm ${
+                                isActive ? 'bg-sakura-400 text-white' : 'bg-emerald-500 text-white'
+                              }`}>
+                                {isActive ? (lang === 'zh' ? '進行中' : 'Active') : (lang === 'zh' ? '已康復' : 'Recovered')}
+                              </span>
+
+                              <div className="space-y-3 w-full">
+                                <div className="flex items-center gap-3 pr-14">
+                                  <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shadow-sm shrink-0 ${
+                                    isActive ? 'bg-sakura-100 text-sakura-600' : 'bg-emerald-50 text-emerald-600'
+                                  }`}>
+                                    <Icon name={isActive ? 'Activity' : 'CheckCircle2'} className="w-6 h-6" />
+                                  </div>
+                                  <div className="min-w-0">
+                                    <h3 className="font-bold text-slate-800 text-sm truncate">{c.title}</h3>
+                                    <p className="text-[11px] text-slate-500">{t.onset}: {c.startDate}</p>
+                                    <span className={`inline-block mt-1 text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                                      isActive ? 'bg-sakura-100 text-sakura-700' : 'bg-slate-100 text-slate-600'
+                                    }`}>
+                                      {lang === 'zh'
+                                        ? `${caseLogs.length} 筆體溫${visitCount ? ` · ${visitCount} 次診症` : ''}`
+                                        : `${caseLogs.length} log(s)${visitCount ? ` · ${visitCount} visit(s)` : ''}`}
+                                    </span>
+                                  </div>
                                 </div>
-                                <p className="text-xs text-slate-500 mt-1">{t.onset}: {c.startDate}</p>
+
+                                <div className={`rounded-2xl p-3 space-y-1 border ${
+                                  isActive ? 'bg-sakura-100/70 border-sakura-200' : 'bg-sakura-50/60 border-sakura-100'
+                                }`}>
+                                  <p className="text-[10px] font-bold uppercase tracking-wide text-sakura-600">
+                                    {latestLog ? (t.latestTempLabel || (lang === 'zh' ? '最新體溫' : 'Latest temp')) : (t.diagnosis || (lang === 'zh' ? '診斷' : 'Diagnosis'))}
+                                  </p>
+                                  {latestLog ? (
+                                    <p className="text-xs text-slate-700 font-medium flex items-center justify-between gap-2">
+                                      <span className={`font-bold ${latestLog.tempC >= 38 ? 'text-sakura-600' : 'text-emerald-700'}`}>
+                                        {formatTemp(latestLog.tempC)}
+                                      </span>
+                                      <span className="text-[10px] text-slate-400 truncate">
+                                        {new Date(latestLog.timestamp).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                                      </span>
+                                    </p>
+                                  ) : c.diagnosis ? (
+                                    <p className="text-xs text-slate-700 font-medium truncate">{c.diagnosis}</p>
+                                  ) : (
+                                    <p className="text-xs text-slate-400 italic">{lang === 'zh' ? '尚未記錄體溫' : 'No vitals logged yet'}</p>
+                                  )}
+                                </div>
                               </div>
-                              <div className="flex items-center space-x-2 text-slate-400 shrink-0 ml-2">
-                                <span className="text-xs font-semibold text-slate-500">{caseLogs.length}</span>
-                                <Icon name="ChevronRight" className="w-4 h-4" />
+
+                              <div className="flex items-center justify-between gap-2 w-full pt-0.5">
+                                <div className="flex flex-wrap gap-1 min-w-0">
+                                  {(c.symptoms && c.symptoms.length > 0) ? c.symptoms.slice(0, 3).map((s, idx) => (
+                                    <span key={idx} className="text-[10px] bg-amber-50 text-amber-800 border border-amber-100 px-2 py-0.5 rounded-full truncate max-w-[110px]">{s}</span>
+                                  )) : (
+                                    <span className="text-[10px] text-slate-400">{c.doctorName || (lang === 'zh' ? '點擊查看歷程' : 'Tap to open')}</span>
+                                  )}
+                                </div>
+                                <Icon name="ChevronRight" className="w-4 h-4 text-sakura-400 shrink-0" />
                               </div>
-                            </div>
+                            </button>
                           );
                         })}
                       </div>
@@ -2741,7 +2835,7 @@ Parent / Guardian
       };
       if (!member) {
         return (
-          <div className="bg-white rounded-2xl p-8 border border-sakura-100 text-center space-y-4 shadow-sm my-6">
+          <div className="bg-white rounded-3xl p-10 border border-sakura-100 text-center space-y-5 shadow-sm my-6">
             <div className="w-16 h-16 bg-sakura-50 text-sakura-400 rounded-full flex items-center justify-center mx-auto shadow-inner">
               <Icon name="User" className="w-8 h-8" />
             </div>
@@ -2751,7 +2845,7 @@ Parent / Guardian
             </div>
             <button 
               onClick={onOpenAddMember}
-              className="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-4 py-2.5 rounded-xl text-xs inline-flex items-center gap-1.5 shadow-sm transition"
+              className="bg-sakura-400 hover:bg-sakura-500 text-white font-semibold px-4 py-2.5 rounded-xl text-xs inline-flex items-center gap-1.5 shadow-sm transition"
             >
               <Icon name="Plus" className="w-4 h-4" />
               <span>{t.addMember}</span>
@@ -2772,27 +2866,27 @@ Parent / Guardian
               <h2 className="text-lg font-bold text-slate-900">{t.medicines} ({member.name})</h2>
               <p className="text-xs text-slate-500">{lang === 'zh' ? '進行中與已結束的處方' : 'Active and archived prescriptions'}</p>
             </div>
-            <button onClick={onOpenAddMed} className="bg-sakura-400 hover:bg-sakura-500 text-white font-semibold px-3 py-2 rounded-xl text-xs flex items-center gap-1 transition">
+            <button onClick={onOpenAddMed} className="bg-sakura-400 hover:bg-sakura-500 text-white font-semibold px-3 py-2 rounded-xl text-xs flex items-center gap-1 transition shadow-sm">
               <Icon name="Plus" className="w-4 h-4" />
               <span>{lang === 'zh' ? '新增處方藥' : 'Add Medication'}</span>
             </button>
           </div>
 
           <div className="flex gap-2">
-            <button onClick={() => setMedFilter('active')} className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition ${medFilter === 'active' ? 'bg-sakura-400 text-white border-sakura-400' : 'bg-white text-slate-600 border-sakura-100'}`}>
+            <button onClick={() => setMedFilter('active')} className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition ${medFilter === 'active' ? 'bg-sakura-400 text-white border-sakura-400 shadow-sm' : 'bg-white text-slate-600 border-sakura-100 hover:bg-sakura-50'}`}>
               {lang === 'zh' ? '進行中' : 'Active'} ({activeMeds.length})
             </button>
-            <button onClick={() => setMedFilter('archived')} className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition ${medFilter === 'archived' ? 'bg-slate-500 text-white border-slate-500' : 'bg-white text-slate-600 border-sakura-100'}`}>
+            <button onClick={() => setMedFilter('archived')} className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition ${medFilter === 'archived' ? 'bg-slate-500 text-white border-slate-500 shadow-sm' : 'bg-white text-slate-600 border-sakura-100 hover:bg-sakura-50'}`}>
               {lang === 'zh' ? '已結束' : 'Archived'} ({archivedMeds.length})
             </button>
           </div>
 
           {showSwipeTip && shown.length > 0 && (
-            <div className="rounded-2xl border border-sakura-200 bg-gradient-to-r from-sakura-50 to-white p-3.5 flex items-start gap-3 shadow-sm">
+            <div className="rounded-2xl border border-sakura-200 bg-gradient-to-r from-sakura-50 to-white p-3.5 flex items-start gap-3 shadow-sm lg:hidden">
               <div className="w-10 h-10 rounded-xl bg-sakura-100 text-sakura-600 flex items-center justify-center shrink-0 text-lg">👈</div>
               <div className="flex-1 min-w-0">
-                <p className="text-xs font-semibold text-slate-800">{lang === 'zh' ? '新功能：向左滑動刪除' : 'New: swipe left to delete'}</p>
-                <p className="text-[11px] text-slate-500 mt-0.5">{lang === 'zh' ? '在藥物卡片上向左滑動，即可快速刪除。編輯與結束仍用下方按鈕。' : 'Swipe a medicine card left for quick delete. Edit and Archive stay as buttons below.'}</p>
+                <p className="text-xs font-semibold text-slate-800">{lang === 'zh' ? '小提示：向左滑動可快速刪除' : 'Tip: swipe left to quick-delete'}</p>
+                <p className="text-[11px] text-slate-500 mt-0.5">{lang === 'zh' ? '亦可直接使用卡片底部的編輯、結束或刪除按鈕。' : 'You can also use the Edit, Archive, or Delete buttons on each card.'}</p>
               </div>
               <button onClick={dismissSwipeTip} className="text-slate-400 hover:text-slate-600 min-h-[44px] min-w-[44px] flex items-center justify-center" aria-label="Dismiss">
                 <Icon name="X" className="w-4 h-4" />
@@ -2801,14 +2895,24 @@ Parent / Guardian
           )}
 
           {shown.length === 0 ? (
-            <div className="bg-white border border-sakura-100 rounded-2xl p-8 text-center text-xs text-slate-500">{medFilter === 'active' ? (lang === 'zh' ? '沒有進行中的藥物。' : 'No active medicines.') : (lang === 'zh' ? '沒有已結束的藥物。' : 'No archived medicines.')}</div>
+            <div className="bg-white border border-sakura-100 rounded-3xl p-8 text-center text-xs text-slate-500 shadow-sm">
+              {medFilter === 'active' ? (lang === 'zh' ? '沒有進行中的藥物。' : 'No active medicines.') : (lang === 'zh' ? '沒有已結束的藥物。' : 'No archived medicines.')}
+            </div>
           ) : (
-            <div className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {shown.map(m => {
                 const isTakenToday = (m.intakes || []).some(i => getLocalDateString(i.timestamp) === todayStr);
+                const isArchived = medFilter === 'archived';
+                const isDue = !isArchived && !isTakenToday;
+                const parentCase = cases.find(c => c.id === m.caseId);
+
                 return (
                   <div key={m.id}
-                    className="relative overflow-hidden bg-white border border-sakura-100 rounded-2xl shadow-sm"
+                    className={`relative overflow-hidden rounded-3xl border transition flex flex-col justify-between ${
+                      isDue
+                        ? 'bg-gradient-to-br from-sakura-50 via-white to-sakura-50/80 border-sakura-300 shadow-md ring-2 ring-sakura-200/80'
+                        : 'bg-white border-sakura-100 shadow-sm hover:border-sakura-300 hover:shadow-md'
+                    }`}
                     onTouchStart={(e) => { e.currentTarget.dataset.sx = e.touches[0].clientX; }}
                     onTouchEnd={(e) => {
                       const sx = parseFloat(e.currentTarget.dataset.sx || '0');
@@ -2817,42 +2921,107 @@ Parent / Guardian
                       if (dx > 40) e.currentTarget.querySelector('[data-actions]')?.classList.add('translate-x-full');
                     }}
                   >
-                    <div className="p-4 space-y-3">
-                      <div className="flex justify-between items-start gap-3">
-                        <div className="min-w-0">
-                          <h3 className="font-bold text-slate-900 text-sm truncate">{m.name}</h3>
-                          <p className="text-xs text-slate-500">{m.dosage} • {m.frequency}</p>
+                    <span className={`absolute top-3 right-3 text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full shadow-sm ${
+                      isArchived ? 'bg-slate-400 text-white' : isDue ? 'bg-sakura-400 text-white' : 'bg-emerald-500 text-white'
+                    }`}>
+                      {isArchived ? (lang === 'zh' ? '已結束' : 'Archived') : isDue ? (lang === 'zh' ? '待服藥' : 'Med due') : (lang === 'zh' ? '已服藥' : 'Taken')}
+                    </span>
+
+                    <div className="p-5 space-y-3 flex-1 flex flex-col justify-between">
+                      <div className="space-y-3">
+                        <div className="flex items-center gap-3 pr-14">
+                          <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shadow-sm shrink-0 ${
+                            isArchived ? 'bg-slate-100 text-slate-500' : isDue ? 'bg-sakura-100 text-sakura-600' : 'bg-emerald-50 text-emerald-600'
+                          }`}>
+                            <Icon name={isArchived ? 'Archive' : isTakenToday ? 'CheckCircle2' : 'Pill'} className="w-6 h-6" />
+                          </div>
+                          <div className="min-w-0">
+                            <h3 className="font-bold text-slate-800 text-sm truncate">{m.name}</h3>
+                            <p className="text-[11px] text-slate-500 truncate">{m.dosage} · {m.frequency}</p>
+                            {parentCase && (
+                              <span className="inline-block mt-1 text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-100 px-2 py-0.5 rounded-full truncate max-w-full">
+                                {parentCase.title}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className={`rounded-2xl p-3 space-y-1.5 border ${
+                          isDue ? 'bg-sakura-100/70 border-sakura-200' : 'bg-sakura-50/60 border-sakura-100'
+                        }`}>
+                          <p className="text-[10px] font-bold uppercase tracking-wide text-sakura-600">
+                            {t.doseTimesLabel || (lang === 'zh' ? '服藥時間' : 'Scheduled times')}
+                          </p>
+                          {m.doseTimes && m.doseTimes.length > 0 ? (
+                            <div className="flex flex-wrap gap-1">
+                              {m.doseTimes.map((tm, ti) => (
+                                <span key={ti} className="text-[11px] font-mono font-semibold bg-white/90 text-sakura-700 border border-sakura-200 px-2 py-0.5 rounded-full">{tm}</span>
+                              ))}
+                            </div>
+                          ) : (
+                            <p className="text-xs text-slate-400 italic">{lang === 'zh' ? '未指定時間點' : 'No fixed times'}</p>
+                          )}
                           {(m.startDate || m.durationDays) && (
-                            <p className="text-[10px] text-sakura-600 mt-0.5">
-                              {m.startDate || ''}{m.durationDays ? (lang === 'zh' ? ` · ${m.durationDays} 天` : ` · ${m.durationDays} days`) : ''}
+                            <p className="text-[10px] text-slate-500 pt-0.5">
+                              {m.startDate || ''}{m.durationDays ? (lang === 'zh' ? ` · 共 ${m.durationDays} 天` : ` · ${m.durationDays} day(s)`) : ''}
                             </p>
                           )}
-                          {m.doseTimes && m.doseTimes.length > 0 && (
-                            <p className="text-[10px] font-mono text-slate-400 mt-1">{m.doseTimes.join(' · ')}</p>
+                          {m.notes && (
+                            <p className="text-[11px] text-slate-600 italic truncate">{m.notes}</p>
                           )}
                         </div>
-                        <button onClick={() => onRecordIntake(m.id)} className={`shrink-0 font-semibold text-xs px-3.5 py-2.5 rounded-xl transition min-h-[44px] ${isTakenToday ? 'bg-emerald-100 text-emerald-800' : 'bg-emerald-600 text-white'}`}>
-                          {isTakenToday ? t.took : t.takeNow}
-                        </button>
                       </div>
-                      <div className="flex flex-wrap gap-2 pt-1 border-t border-sakura-50">
-                        <button onClick={() => onEditMed(m)} className="flex-1 min-h-[44px] px-3 py-2 rounded-xl border border-sakura-100 text-xs font-semibold text-slate-700 bg-white flex items-center justify-center gap-1">
-                          <Icon name="Edit3" className="w-4 h-4" />{lang === 'zh' ? '編輯' : 'Edit'}
+
+                      <div className="flex items-center gap-1.5 pt-1">
+                        {!isArchived && (
+                          <button
+                            type="button"
+                            onClick={() => onRecordIntake(m.id)}
+                            className={`flex-1 min-h-[40px] px-3 py-2 rounded-xl text-xs font-semibold transition flex items-center justify-center gap-1 shadow-xs ${
+                              isTakenToday
+                                ? 'bg-emerald-100 text-emerald-800 border border-emerald-200 hover:bg-emerald-200/70'
+                                : 'bg-sakura-400 hover:bg-sakura-500 text-white'
+                            }`}
+                          >
+                            <Icon name="Check" className="w-3.5 h-3.5" />
+                            <span>{isTakenToday ? t.took : t.takeNow}</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => onEditMed(m)}
+                          title={lang === 'zh' ? '編輯' : 'Edit'}
+                          className={`${isArchived ? 'flex-1' : 'w-10'} min-h-[40px] px-2.5 py-2 rounded-xl border border-sakura-100 text-xs font-semibold text-slate-600 hover:bg-sakura-50 bg-white flex items-center justify-center gap-1 transition`}
+                        >
+                          <Icon name="Edit3" className="w-4 h-4" />
+                          {isArchived && <span>{lang === 'zh' ? '編輯' : 'Edit'}</span>}
                         </button>
-                        <button onClick={() => onToggleArchive && onToggleArchive(m)} className="flex-1 min-h-[44px] px-3 py-2 rounded-xl border border-sakura-100 text-xs font-semibold text-slate-700 bg-white flex items-center justify-center gap-1">
-                          <Icon name={m.archived ? 'RotateCcw' : 'Archive'} className="w-4 h-4" />{m.archived ? (lang === 'zh' ? '還原' : 'Restore') : (lang === 'zh' ? '結束' : 'Archive')}
+                        <button
+                          type="button"
+                          onClick={() => onToggleArchive && onToggleArchive(m)}
+                          title={m.archived ? (lang === 'zh' ? '還原' : 'Restore') : (lang === 'zh' ? '結束' : 'Archive')}
+                          className={`${isArchived ? 'flex-1' : 'w-10'} min-h-[40px] px-2.5 py-2 rounded-xl border border-sakura-100 text-xs font-semibold text-slate-600 hover:bg-sakura-50 bg-white flex items-center justify-center gap-1 transition`}
+                        >
+                          <Icon name={m.archived ? 'RotateCcw' : 'Archive'} className="w-4 h-4" />
+                          {isArchived && <span>{lang === 'zh' ? '還原' : 'Restore'}</span>}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onDeleteMed(m.id)}
+                          title={lang === 'zh' ? '刪除' : 'Delete'}
+                          className="w-10 min-h-[40px] px-2 py-2 rounded-xl border border-sakura-100 text-sakura-500 hover:bg-sakura-50 bg-white flex items-center justify-center transition"
+                        >
+                          <Icon name="Trash2" className="w-4 h-4" />
                         </button>
                       </div>
                     </div>
+
                     <div data-actions className="absolute inset-y-0 right-0 w-28 bg-sakura-400 text-white flex flex-col items-center justify-center gap-2 translate-x-full transition-transform z-10">
-                      <button onClick={() => onDeleteMed(m.id)} className="flex flex-col items-center gap-1 text-xs font-semibold px-3 py-2 min-h-[44px]">
+                      <button type="button" onClick={() => onDeleteMed(m.id)} className="flex flex-col items-center gap-1 text-xs font-semibold px-3 py-2 min-h-[44px]">
                         <Icon name="Trash2" className="w-5 h-5" />
                         {lang === 'zh' ? '刪除' : 'Delete'}
                       </button>
-                      <button onClick={(e) => e.currentTarget.parentElement.classList.add('translate-x-full')} className="text-[10px] opacity-80 underline">{lang === 'zh' ? '關閉' : 'Close'}</button>
-                    </div>
-                    <div className="absolute right-1.5 top-1/2 -translate-y-1/2 text-sakura-300 pointer-events-none opacity-70">
-                      <Icon name="ChevronLeft" className="w-4 h-4" />
+                      <button type="button" onClick={(e) => e.currentTarget.parentElement.classList.add('translate-x-full')} className="text-[10px] opacity-80 underline">{lang === 'zh' ? '關閉' : 'Close'}</button>
                     </div>
                   </div>
                 );
