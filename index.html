@@ -137,9 +137,11 @@
     const { useState, useEffect, useMemo, Component, useRef } = React;
 
     // --- VERSION CONTROLS & METADATA ---
-    const APP_VERSION = 'v4.0.0';
+    const APP_VERSION = 'v4.0.1';
+    // Set when Google Form is ready, e.g. 'https://forms.gle/...'
+    const BUG_REPORT_FORM_URL = '';
     const APP_RELEASE_DATE = '2026-11-30';
-    const APP_BUILD_ID = 'bld-20261130-v400';
+    const APP_BUILD_ID = 'bld-20261130-v401';
 
     function hasValidTemp(val) {
       return val !== null && val !== undefined && val !== '' && !isNaN(Number(val));
@@ -616,7 +618,7 @@
     }
 
     // ========== SERVICE WORKER (real PWA offline) ==========
-    const SW_VERSION = 'famcare-v4.0.0';
+    const SW_VERSION = 'famcare-v4.0.1';
     function registerFamCareServiceWorker() {
       if (!('serviceWorker' in navigator)) return;
       // Prefer real sw.js on the same origin (required for reliable PWA install)
@@ -939,10 +941,14 @@
         phMedicalHistory: "e.g. Asthma, G6PD Deficiency, Hypertension",
         relSon: "Son", relDaughter: "Daughter", relFather: "Father", relMother: "Mother", relSpouse: "Spouse", relGrandparent: "Grandparent", relOther: "Other",
         disclaimer: "Disclaimer: This application is provided for personal record-keeping and informational purposes only. The developer assumes no liability or responsibility for any loss, injury, damage, or medical decisions arising directly or indirectly from the use of or reliance on this app.",
-        credits: "App Designed by Mr H using Gemini",
+        credits: "© FamCare. App designed by Mr H.",
         noMembersYet: "No Family Members Found",
         noMembersDesc: "Click 'Add Member' above to create your first family health profile.",
         versionControls: "Version & Updates",
+        reportBug: "Report a bug",
+        reportBugDesc: "Tell us if something is not working. A feedback form will open in your browser.",
+        reportBugSoon: "Feedback form link coming soon. Please check back after the next update.",
+        reportBugOpen: "Open feedback form",
         installedVersion: "Installed Version",
         releaseDate: "Release Date",
         buildId: "Build ID",
@@ -1184,10 +1190,14 @@
         phMedicalHistory: "例：哮喘、G6PD (蠶豆症)、高血壓",
         relSon: "兒子", relDaughter: "女兒", relFather: "父親", relMother: "母親", relSpouse: "配偶", relGrandparent: "祖父母", relOther: "其他",
         disclaimer: "免責聲明：本應用程式僅供個人紀錄與資訊參考使用。對於因使用或依賴本應用程式所導致的任何損失、損害、人身傷害或醫療決策，開發者概不承擔任何法律責任。",
-        credits: "本應用程式由 Mr H 使用 Gemini 設計",
+        credits: "© FamCare。應用程式由 Mr H 設計。",
         noMembersYet: "尚無成員資料",
         noMembersDesc: "請點擊上方「新增成員」按鈕開始建立家庭成員健康檔案。",
         versionControls: "版本資訊與更新",
+        reportBug: "回報問題",
+        reportBugDesc: "如發現錯誤或異常，歡迎透過表單告訴我們（將在瀏覽器開啟）。",
+        reportBugSoon: "意見回報表單連結即將提供，請留意後續更新。",
+        reportBugOpen: "開啟回報表單",
         installedVersion: "目前安裝版本",
         releaseDate: "發佈日期",
         buildId: "版本編號",
@@ -2401,6 +2411,7 @@ Parent / Guardian
                       setAutoCheckUpdates(val);
                       idbSet('fam_health_autocheck', !!val);
                     }}
+                    onNotify={showToast}
                     t={t}
                     lang={lang}
                   />
@@ -4466,7 +4477,7 @@ Parent / Guardian
       onOpenAddMember, onOpenMemberProfile, onEditMember,
       appVersion, releaseDate, buildId, updateStatus, availableVersion,
       onCheckUpdates, onApplyUpdate, autoCheckUpdates, onToggleAutoCheck,
-      t, lang 
+      onNotify, t, lang 
     }) {
       return (
         <div className="space-y-6">
@@ -4677,7 +4688,41 @@ Parent / Guardian
             </div>
           </div>
 
-          {/* 6. USER MANUAL / GUIDE */}
+          {/* 6. REPORT A BUG */}
+          <div className="bg-white border border-sakura-100 rounded-2xl p-5 shadow-sm space-y-3 overflow-hidden">
+            <div className="flex items-center justify-between gap-3 -mx-5 -mt-5 mb-3 px-5 py-3.5 rounded-t-2xl bg-gradient-to-r from-[#FDF2F0] via-[#FFF8F6] to-washi-50 border-b border-sakura-100/80">
+              <div className="flex items-center space-x-3 min-w-0">
+                <div className="p-2.5 rounded-xl bg-white/80 text-sakura-600 shadow-xs shrink-0">
+                  <Icon name="AlertCircle" className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <h4 className="font-bold text-slate-900 text-sm leading-snug break-words">{t.reportBug}</h4>
+                  <p className="text-xs text-slate-500 leading-snug break-words">{t.reportBugDesc}</p>
+                </div>
+              </div>
+            </div>
+            <p className="text-xs text-slate-600 leading-relaxed">{t.reportBugSoon}</p>
+            <button
+              type="button"
+              onClick={() => {
+                if (BUG_REPORT_FORM_URL) {
+                  window.open(BUG_REPORT_FORM_URL, '_blank', 'noopener,noreferrer');
+                } else if (typeof onNotify === 'function') {
+                  onNotify(t.reportBugSoon);
+                }
+              }}
+              className={`w-full min-h-[44px] rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition border ${
+                BUG_REPORT_FORM_URL
+                  ? 'bg-sakura-400 hover:bg-sakura-500 text-white border-sakura-400'
+                  : 'bg-slate-100 text-slate-500 border-slate-200 cursor-default'
+              }`}
+            >
+              <Icon name="FileText" className="w-4 h-4" />
+              <span>{t.reportBugOpen}</span>
+            </button>
+          </div>
+
+          {/* 7. USER MANUAL / GUIDE */}
           <div className="bg-white border border-sakura-100 rounded-2xl p-5 shadow-sm space-y-3 overflow-hidden">
             <div className="flex items-center justify-between gap-3 -mx-5 -mt-5 mb-3 px-5 py-3.5 rounded-t-2xl bg-gradient-to-r from-[#EEF6EE] via-[#F8FBF8] to-washi-50 border-b border-care-200/70">
               <div className="flex items-center space-x-3 min-w-0">
@@ -4686,18 +4731,27 @@ Parent / Guardian
                 </div>
                 <div className="min-w-0">
                   <h4 className="font-bold text-slate-900 text-sm leading-snug break-words">{lang === "zh" ? "使用說明 / 用戶手冊" : "User Manual & Guide"}</h4>
-                  <p className="text-xs text-slate-500 leading-snug break-words">{lang === "zh" ? "離線運作方式與使用重點" : "Offline notes & usage guide"}</p>
+                  <p className="text-xs text-slate-500 leading-snug break-words">{lang === "zh" ? "離線運作、病情與嬰兒照顧重點" : "Offline use, illness & baby care"}</p>
                 </div>
               </div>
             </div>
             <div className="space-y-2 text-xs text-slate-700 leading-relaxed">
               <p className="font-semibold text-sakura-700">{t.reminderQuestionTitle}</p>
               <p>{t.reminderQuestionAnswer}</p>
+              <p className="font-semibold text-slate-800 pt-1">{lang === "zh" ? "基本流程" : "Basics"}</p>
               <ul className="list-disc pl-4 space-y-1 text-[11px] text-slate-600">
-                <li>{lang === "zh" ? "家庭成員是核心：先新增成員，再為其建立病情個案。" : "Family members are core: add members first, then log cases for them."}</li>
-                <li>{lang === "zh" ? "時間軸概念：每個個案都有體溫與症狀的時間軸紀錄。" : "Timeline concept: each case has a vitals & symptoms timeline."}</li>
-                <li>{lang === "zh" ? "資料全部儲存在本機，支援 JSON 備份與還原。" : "All data is stored locally. Use JSON backup & restore."}</li>
-                <li>{lang === "zh" ? "可設定 6 位數 PIN 保護敏感操作。" : "Optional 6-digit PIN protects sensitive actions."}</li>
+                <li>{lang === "zh" ? "先新增家庭成員（建議填寫出生日期以自動計算年齡）。" : "Add family members first (date of birth recommended so age stays accurate)."}</li>
+                <li>{lang === "zh" ? "病情：為成員建立個案 → 記錄診症、體溫／症狀、處方藥。" : "Illness: create a case → log visits, vitals/symptoms, prescribed medicines."}</li>
+                <li>{lang === "zh" ? "藥物以「每一劑」追蹤；可標記已服、略過或撤銷，並寫入時間軸。" : "Medicines are tracked per dose; mark taken, skipped, or undo — logged on the timeline."}</li>
+                <li>{lang === "zh" ? "資料僅存本機；請用設定頁定期導出 JSON 備份。" : "Data stays on device; export JSON backups regularly from Settings."}</li>
+                <li>{lang === "zh" ? "可設定 6 位數 PIN 保護開啟應用與敏感操作。" : "Optional 6-digit PIN protects app open and sensitive actions."}</li>
+              </ul>
+              <p className="font-semibold text-[#5C6B3A] pt-1">{lang === "zh" ? "嬰兒照顧（約 0–5 歲）" : "Baby care (ages about 0–5)"}</p>
+              <ul className="list-disc pl-4 space-y-1 text-[11px] text-slate-600">
+                <li>{lang === "zh" ? "符合年齡的成員會在家庭總覽與個人「今日照顧」看到嬰兒照顧入口。" : "Eligible members show a baby-care entry on family overview and Today’s Care."}</li>
+                <li>{lang === "zh" ? "可記錄餵食、換片（含情況標籤）、睡眠時段與生長數據。" : "Log feeds, nappies (with status tags), sleep stretches, and growth measurements."}</li>
+                <li>{lang === "zh" ? "以日期瀏覽時間軸；有兩位以上幼童時可在頂部切換成員。" : "Browse by day on the timeline; switch children in the top bar when more than one is under 6."}</li>
+                <li>{lang === "zh" ? "生長紀錄會顯示表格；有足夠體重點時會顯示簡單趨勢。" : "Growth entries appear in a table; a simple weight trend shows when enough points exist."}</li>
               </ul>
             </div>
           </div>
@@ -6790,19 +6844,19 @@ Parent / Guardian
                       <div className="px-4 py-3 text-[11px] text-slate-600 space-y-1.5 border-t border-sakura-100 bg-white">
                         {lang === 'zh' ? (
                           <>
-                            <p>• 全新櫻花粉小護士貓頭鷹圖示與跨平台主畫面支援</p>
-                            <p>• 獨立完成式新手設定精靈（無縫建立成員與 PIN 碼）</p>
-                            <p>• 患病記錄篩選改用與藥物頁一致的計數標籤設計</p>
-                            <p>• 統一設定頁分區標題條與更新狀態檢查</p>
-                            <p>• 修正本地時區日期判斷、過期藥物計算與 iOS 輸入排版</p>
+                            <p>• <b>嬰兒照顧（v4）</b>：0–5 歲成員可記錄餵食、換片、睡眠與生長；抹茶風日曆時間軸</p>
+                            <p>• 換片狀態標籤（含自訂）、快速新增模板、生長表格與體重趨勢</p>
+                            <p>• 藥物改為「每劑」追蹤（日期＋時間），服藥／略過／撤銷寫入時間軸</p>
+                            <p>• 出生日期自動計算年齡；家庭總覽與今日照顧顯示嬰兒照顧摘要</p>
+                            <p>• 離線 PWA、JSON 備份還原、6 位 PIN 與設定精靈</p>
                           </>
                         ) : (
                           <>
-                            <p>• New Sakura Nurse Owl mascot & cross-platform PNG home-screen icons</p>
-                            <p>• Self-contained Setup Wizard (wipe, add members & PIN in one flow)</p>
-                            <p>• Cases filter redesigned with live count badges matching Medicines</p>
-                            <p>• Unified Settings section header banners & refined update checker</p>
-                            <p>• Fixed local-timezone dates, expired med counts & iOS modal layouts</p>
+                            <p>• <b>Baby care (v4)</b>: for ages 0–5 — log feeds, nappies, sleep & growth on a matcha day timeline</p>
+                            <p>• Nappy status tags (with custom), quick templates, growth table & weight trend</p>
+                            <p>• Dose-level medicine tracking (date + time); take / skip / undo on the care timeline</p>
+                            <p>• Date of birth auto-calculates age; family & Today’s Care show baby-care summaries</p>
+                            <p>• Offline PWA, JSON backup/restore, 6-digit PIN & setup wizard</p>
                           </>
                         )}
                       </div>
@@ -6823,17 +6877,19 @@ Parent / Guardian
                       <div className="px-4 py-3 text-[11px] text-slate-600 space-y-1.5 border-t border-sakura-100 bg-white">
                         {lang === 'zh' ? (
                           <>
-                            <p>• 純離線運作 — 不提供背景自動推播鬧鐘提醒</p>
-                            <p>• 所有資料僅儲存於本機裝置</p>
-                            <p>• 請定期導出 JSON 備份以防資料遺失</p>
-                            <p>• 非醫療器材 — 僅供個人健康紀錄參考</p>
+                            <p>• 純離線運作 — 不提供背景自動推播／系統鬧鐘提醒</p>
+                            <p>• 所有資料（含嬰兒照顧）僅儲存於本機裝置，不會上傳雲端</p>
+                            <p>• 請定期導出 JSON 備份；換機或清除網站資料可能導致紀錄遺失</p>
+                            <p>• 非醫療器材 — 餵食／換片／生長與病情紀錄僅供個人參考，不能取代專業醫療意見</p>
+                            <p>• 嬰兒照顧適用約 0–5 歲；請以出生日期維持正確年齡</p>
                           </>
                         ) : (
                           <>
-                            <p>• Offline only — no automatic push alarms</p>
-                            <p>• Data stored locally on this device</p>
-                            <p>• Please export JSON backups regularly</p>
-                            <p>• Not a medical device — for personal records only</p>
+                            <p>• Offline only — no background push or system alarm reminders</p>
+                            <p>• All data (including baby care) stays on this device; nothing is uploaded to the cloud</p>
+                            <p>• Export JSON backups regularly; clearing site data or changing device can lose records</p>
+                            <p>• Not a medical device — feeds, nappies, growth and illness logs are for personal use only</p>
+                            <p>• Baby care is intended for ages about 0–5; keep date of birth up to date for age checks</p>
                           </>
                         )}
                       </div>
