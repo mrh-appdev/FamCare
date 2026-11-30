@@ -2924,7 +2924,7 @@ Parent / Guardian
       if (ev.type === 'feed') {
         if (ev.feedKind === 'water') {
           return {
-            iconEmoji: '💧',
+            iconEmoji: '🥛',
             badgeBg: 'bg-cyan-50 text-cyan-800 border-cyan-200',
             category: isZh ? '飲水' : 'Hydration',
             metric: ev.amountMl ? `${ev.amountMl} ml` : (isZh ? '水分攝取' : 'Water'),
@@ -3062,7 +3062,7 @@ Parent / Guardian
         if (ev.heightCm != null && ev.heightCm !== '') bits.push(`${ev.heightCm} cm`);
         if (ev.headCm != null && ev.headCm !== '') bits.push(`${isZh ? '頭圍 ' : 'HC '}${ev.headCm} cm`);
         return {
-          iconEmoji: '📏',
+          iconEmoji: '📈',
           badgeBg: 'bg-emerald-50 text-emerald-800 border-emerald-200',
           category: isZh ? '成長測量' : 'Growth Check',
           metric: bits.join(' · ') || (isZh ? '體格數值' : 'Measurement'),
