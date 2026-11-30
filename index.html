@@ -137,9 +137,9 @@
     const { useState, useEffect, useMemo, Component, useRef } = React;
 
     // --- VERSION CONTROLS & METADATA ---
-    const APP_VERSION = 'v3.9.3';
+    const APP_VERSION = 'v3.9.4';
     const APP_RELEASE_DATE = '2026-11-30';
-    const APP_BUILD_ID = 'bld-20261130-v393';
+    const APP_BUILD_ID = 'bld-20261130-v394';
 
     function hasValidTemp(val) {
       return val !== null && val !== undefined && val !== '' && !isNaN(Number(val));
@@ -615,7 +615,7 @@
     }
 
     // ========== SERVICE WORKER (real PWA offline) ==========
-    const SW_VERSION = 'famcare-v3.9.3';
+    const SW_VERSION = 'famcare-v3.9.4';
     function registerFamCareServiceWorker() {
       if (!('serviceWorker' in navigator)) return;
       // Prefer real sw.js on the same origin (required for reliable PWA install)
@@ -2030,7 +2030,7 @@ Parent / Guardian
               ].map(item => (
                 <button
                   key={item.id}
-                  onClick={() => { setActiveTab(item.id); setSelectedCaseId(null); if (item.id === 'dashboard') setDashboardFocus(null); }}
+                  onClick={() => { setActiveTab(item.id); setSelectedCaseId(null); setShowBabyCare(false); setBabyCareMemberId(null); if (item.id === 'dashboard') setDashboardFocus(null); }}
                   className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition ${
                     activeTab === item.id && !selectedCaseId
                       ? 'bg-sakura-100 text-sakura-700 font-semibold'
@@ -2256,6 +2256,7 @@ Parent / Guardian
                     cases={cases}
                     medicines={medicines}
                     logs={logs}
+                    babyEvents={babyEvents}
                     onOpenMember={(id) => { setSelectedMemberId(id); setDashboardFocus(id); }}
                     onOpenAddMember={() => { setEditingMember(null); setIsAddMemberOpen(true); }}
                     onRecordIntake={handleToggleIntake}
@@ -2359,7 +2360,7 @@ Parent / Guardian
                   />
                 )}
 
-                {activeTab === 'config' && (
+                {!showBabyCare && activeTab === 'config' && (
                   <ConfigView 
                     family={family}
                     cases={cases}
@@ -2408,11 +2409,11 @@ Parent / Guardian
           {/* BOTTOM NAV (mobile < lg) */}
           <nav className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-sm border-t border-sakura-100 z-40 py-2.5 shadow-lg lg:hidden safe-nav">
             <div className="max-w-md mx-auto flex items-center justify-around">
-              <button onClick={() => { setActiveTab('dashboard'); setSelectedCaseId(null); setDashboardFocus(null); }}
-                className={`flex flex-col items-center px-3 py-1 text-xs font-medium ${activeTab === 'dashboard' && !selectedCaseId ? 'text-sakura-500 font-semibold' : 'text-slate-500'}`}>
+              <button onClick={() => { setActiveTab('dashboard'); setSelectedCaseId(null); setDashboardFocus(null); setShowBabyCare(false); setBabyCareMemberId(null); }}
+                className={`flex flex-col items-center px-3 py-1 text-xs font-medium ${activeTab === 'dashboard' && !selectedCaseId && !showBabyCare ? 'text-sakura-500 font-semibold' : 'text-slate-500'}`}>
                 <Icon name="Activity" className="w-5 h-5 mb-0.5" />{t.dashboard}
               </button>
-              <button onClick={() => { setActiveTab('cases'); setSelectedCaseId(null); }}
+              <button onClick={() => { setActiveTab('cases'); setSelectedCaseId(null); setShowBabyCare(false); setBabyCareMemberId(null); }}
                 className={`flex flex-col items-center px-3 py-1 text-xs font-medium relative ${activeTab === 'cases' && !selectedCaseId ? 'text-sakura-500 font-semibold' : 'text-slate-500'}`}>
                 <span className="relative">
                   <Icon name="FileText" className="w-5 h-5 mb-0.5" />
@@ -2420,7 +2421,7 @@ Parent / Guardian
                 </span>
                 {t.cases}
               </button>
-              <button onClick={() => { setActiveTab('reminders'); setSelectedCaseId(null); }}
+              <button onClick={() => { setActiveTab('reminders'); setSelectedCaseId(null); setShowBabyCare(false); setBabyCareMemberId(null); }}
                 className={`flex flex-col items-center px-3 py-1 text-xs font-medium relative ${activeTab === 'reminders' && !selectedCaseId ? 'text-sakura-500 font-semibold' : 'text-slate-500'}`}>
                 <span className="relative">
                   <Icon name="Pill" className="w-5 h-5 mb-0.5" />
@@ -2428,7 +2429,7 @@ Parent / Guardian
                 </span>
                 {t.medicines}
               </button>
-              <button onClick={() => { setActiveTab('config'); setSelectedCaseId(null); }}
+              <button onClick={() => { setActiveTab('config'); setSelectedCaseId(null); setShowBabyCare(false); setBabyCareMemberId(null); }}
                 className={`flex flex-col items-center px-3 py-1 text-xs font-medium ${activeTab === 'config' && !selectedCaseId ? 'text-sakura-500 font-semibold' : 'text-slate-500'}`}>
                 <Icon name="Settings" className="w-5 h-5 mb-0.5" />{t.settings}
               </button>
@@ -2783,6 +2784,26 @@ Parent / Guardian
         } catch(_) { return '—'; }
       })() : '—';
 
+      const growthRecords = useMemo(() => {
+        return memberEvents
+          .filter(e => e.type === 'growth')
+          .sort((a, b) => new Date(a.at) - new Date(b.at));
+      }, [memberEvents]);
+
+      const growthChart = useMemo(() => {
+        const withW = growthRecords.filter(g => g.weightKg != null && !isNaN(Number(g.weightKg)));
+        if (withW.length < 1) return null;
+        const vals = withW.map(g => Number(g.weightKg));
+        const minV = Math.min(...vals);
+        const maxV = Math.max(...vals);
+        const span = Math.max(maxV - minV, 0.1);
+        return withW.map(g => {
+          const v = Number(g.weightKg);
+          const pct = ((v - minV) / span) * 100;
+          return { id: g.id, at: g.at, weight: v, height: g.heightCm, head: g.headCm, pct };
+        });
+      }, [growthRecords]);
+
       const shiftDay = (delta) => {
         const d = new Date(dayStr + 'T12:00:00');
         d.setDate(d.getDate() + delta);
@@ -2976,6 +2997,58 @@ Parent / Guardian
             </div>
           </div>
 
+          {/* Growth history */}
+          {growthRecords.length > 0 && (
+            <div className="rounded-2xl border border-[#C5D4A8] bg-white p-4 shadow-sm space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-bold text-[#3D4828] flex items-center gap-2">
+                  <Icon name="Activity" className="w-4 h-4 text-[#8B9E6B]" />
+                  {t.babyGrowth}
+                </h3>
+                <span className="text-[10px] font-semibold text-[#6B7D4A]">{growthRecords.length} {lang === 'zh' ? '筆' : 'entries'}</span>
+              </div>
+              {growthChart && growthChart.length >= 2 && (
+                <div className="rounded-xl bg-[#F3F6EB] border border-[#C5D4A8] p-3">
+                  <p className="text-[10px] font-bold text-[#6B7D4A] mb-2">{lang === 'zh' ? '體重趨勢 (kg)' : 'Weight trend (kg)'}</p>
+                  <div className="flex items-end gap-1 h-20">
+                    {growthChart.map((pt, i) => (
+                      <div key={pt.id} className="flex-1 flex flex-col items-center justify-end h-full gap-1 min-w-0">
+                        <span className="text-[9px] font-mono font-bold text-[#5C6B3A] truncate w-full text-center">{pt.weight}</span>
+                        <div className="w-full max-w-[28px] mx-auto rounded-t-md bg-[#7A8F58]" style={{ height: Math.max(8, pt.pct) + '%' }} title={String(pt.weight)} />
+                      </div>
+                    ))}
+                  </div>
+                  <div className="flex justify-between mt-1 text-[9px] text-slate-400 font-mono">
+                    <span>{growthChart[0].at ? getLocalDateString(growthChart[0].at) : ''}</span>
+                    <span>{growthChart[growthChart.length-1].at ? getLocalDateString(growthChart[growthChart.length-1].at) : ''}</span>
+                  </div>
+                </div>
+              )}
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs text-left">
+                  <thead>
+                    <tr className="text-[10px] uppercase tracking-wide text-[#6B7D4A] border-b border-[#C5D4A8]">
+                      <th className="py-1.5 pr-2 font-bold">{lang === 'zh' ? '日期' : 'Date'}</th>
+                      <th className="py-1.5 pr-2 font-bold">{t.babyWeightKg}</th>
+                      <th className="py-1.5 pr-2 font-bold">{t.babyHeightCm}</th>
+                      <th className="py-1.5 font-bold">{t.babyHeadCm}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[...growthRecords].reverse().map(g => (
+                      <tr key={g.id} className="border-b border-[#E8EFD9] last:border-0">
+                        <td className="py-2 pr-2 font-mono text-slate-600 whitespace-nowrap">{g.at ? getLocalDateString(g.at) : '—'}</td>
+                        <td className="py-2 pr-2 font-semibold text-[#3D4828]">{g.weightKg != null ? g.weightKg : '—'}</td>
+                        <td className="py-2 pr-2 text-slate-700">{g.heightCm != null ? g.heightCm : '—'}</td>
+                        <td className="py-2 text-slate-700">{g.headCm != null ? g.headCm : '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
           {/* Quick templates */}
           <div className="space-y-1.5">
             <p className="text-[10px] font-bold uppercase tracking-wide text-[#6B7D4A] px-0.5">{t.babyQuickTemplates}</p>
@@ -3009,16 +3082,16 @@ Parent / Guardian
           </div>
 
           <div className="grid grid-cols-2 gap-2">
-            <button type="button" onClick={() => openCreate('feed')} className="min-h-[44px] bg-[#7A8F58] hover:bg-[#5C6B3A] text-white font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm">
+            <button type="button" onClick={() => openCreate('feed')} className="min-h-[44px] bg-[#7A8F58] hover:bg-[#5C6B3A] text-white font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm border border-[#6B7D4A]">
               <Icon name="Plus" className="w-4 h-4" />{t.babyAddFeed}
             </button>
-            <button type="button" onClick={() => openCreate('nappy')} className="min-h-[44px] bg-[#8B9E6B] hover:bg-[#5C6B3A] text-white font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm">
+            <button type="button" onClick={() => openCreate('nappy')} className="min-h-[44px] bg-[#8B9E6B] hover:bg-[#5C6B3A] text-white font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm border border-[#7A8F58]">
               <Icon name="Plus" className="w-4 h-4" />{t.babyAddNappy}
             </button>
-            <button type="button" onClick={() => openCreate('sleep')} className="min-h-[44px] bg-indigo-500 hover:bg-indigo-600 text-white font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm">
+            <button type="button" onClick={() => openCreate('sleep')} className="min-h-[44px] bg-[#6B7D4A] hover:bg-[#5C6B3A] text-white font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm border border-[#5C6B3A]">
               <Icon name="Plus" className="w-4 h-4" />{t.babyAddSleep}
             </button>
-            <button type="button" onClick={() => openCreate('growth')} className="min-h-[44px] bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm">
+            <button type="button" onClick={() => openCreate('growth')} className="min-h-[44px] bg-[#5C6B3A] hover:bg-[#3D4828] text-white font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm border border-[#4A5730]">
               <Icon name="Plus" className="w-4 h-4" />{t.babyAddGrowth}
             </button>
           </div>
@@ -3258,9 +3331,9 @@ Parent / Guardian
               <>
                 <div className="flex gap-2">
                   <button type="button" onClick={() => setWet(v => !v)}
-                    className={`flex-1 min-h-[44px] rounded-xl text-xs font-semibold border ${wet ? 'bg-sky-500 text-white border-sky-500' : unsel}`}>{t.babyWet}</button>
+                    className={`flex-1 min-h-[44px] rounded-xl text-xs font-semibold border ${wet ? 'bg-[#7A8F58] text-white border-[#7A8F58]' : unsel}`}>{t.babyWet}</button>
                   <button type="button" onClick={() => setDirty(v => !v)}
-                    className={`flex-1 min-h-[44px] rounded-xl text-xs font-semibold border ${dirty ? 'bg-amber-500 text-white border-amber-500' : unsel}`}>{t.babyDirty}</button>
+                    className={`flex-1 min-h-[44px] rounded-xl text-xs font-semibold border ${dirty ? 'bg-[#5C6B3A] text-white border-[#5C6B3A]' : unsel}`}>{t.babyDirty}</button>
                 </div>
                 <div>
                   <p className="text-xs font-semibold text-slate-600 mb-1">{t.babyNappyStatus}</p>
@@ -3268,13 +3341,13 @@ Parent / Guardian
                   <div className="flex flex-wrap gap-1.5 mb-2">
                     {PRESET_NAPPY_TAGS.map(tag => (
                       <button key={tag} type="button" onClick={() => toggleTag(tag)}
-                        className={`px-2.5 py-1.5 rounded-full text-[11px] font-semibold border transition ${statusTags.includes(tag) ? 'bg-amber-500 text-white border-amber-500' : 'bg-white text-slate-600 border-amber-100 hover:bg-amber-50'}`}>
+                        className={`px-2.5 py-1.5 rounded-full text-[11px] font-semibold border transition ${statusTags.includes(tag) ? 'bg-[#7A8F58] text-white border-[#7A8F58]' : 'bg-white text-slate-600 border-[#C5D4A8] hover:bg-[#E8EFD9]'}`}>
                         {tag}
                       </button>
                     ))}
                     {statusTags.filter(tg => !PRESET_NAPPY_TAGS.includes(tg)).map(tag => (
                       <button key={tag} type="button" onClick={() => toggleTag(tag)}
-                        className="px-2.5 py-1.5 rounded-full text-[11px] font-semibold border bg-amber-500 text-white border-amber-500">
+                        className="px-2.5 py-1.5 rounded-full text-[11px] font-semibold border bg-[#7A8F58] text-white border-[#7A8F58]">
                         {tag} ×
                       </button>
                     ))}
@@ -3329,7 +3402,7 @@ Parent / Guardian
       );
     }
 
-    function FamilyOverview({ family, cases, medicines, logs, onOpenMember, onOpenAddMember, onRecordIntake, onSkipMed, formatTemp, t, lang }) {
+    function FamilyOverview({ family, cases, medicines, logs, babyEvents, onOpenMember, onOpenAddMember, onRecordIntake, onSkipMed, formatTemp, t, lang }) {
       const todayStr = getLocalDateString();
 
       if (!family || family.length === 0) {
@@ -3452,6 +3525,31 @@ Parent / Guardian
                       </span>
                     </div>
                   </div>
+
+                  {isBabyMember(mem) && (() => {
+                    const today = getLocalDateString();
+                    const evs = (babyEvents || []).filter(e => e.memberId === mem.id && babyEventDay(e) === today);
+                    const feeds = evs.filter(e => e.type === 'feed').length;
+                    const nappies = evs.filter(e => e.type === 'nappy').length;
+                    const sleeps = evs.filter(e => e.type === 'sleep').length;
+                    const lastG = (babyEvents || []).filter(e => e.memberId === mem.id && e.type === 'growth').sort((a,b) => new Date(b.at) - new Date(a.at))[0];
+                    return (
+                      <div className="rounded-2xl p-3 border border-[#C5D4A8] bg-gradient-to-r from-[#E8EFD9] to-[#F3F6EB] space-y-1">
+                        <p className="text-[10px] font-bold uppercase tracking-wide text-[#6B7D4A]">{t.babyCare}</p>
+                        <p className="text-xs font-semibold text-[#3D4828]">
+                          {lang === 'zh'
+                            ? `今日 ${feeds} 餵食 · ${nappies} 換片` + (sleeps ? ` · ${sleeps} 睡眠` : '')
+                            : `Today ${feeds} feeds · ${nappies} nappies` + (sleeps ? ` · ${sleeps} sleep` : '')}
+                        </p>
+                        {lastG && (
+                          <p className="text-[11px] text-[#5C6B3A]">
+                            {lang === 'zh' ? '最近生長' : 'Latest growth'}:{' '}
+                            {[lastG.weightKg != null ? lastG.weightKg + ' kg' : null, lastG.heightCm != null ? lastG.heightCm + ' cm' : null].filter(Boolean).join(' · ') || '—'}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })()}
 
                   <div className={`rounded-2xl p-3 space-y-1.5 border ${dueMeds.length ? 'bg-sakura-100/80 border-sakura-300' : 'bg-sakura-50/60 border-sakura-100'}`}>
                     <p className="text-[10px] font-bold uppercase tracking-wide text-sakura-600">{lang === 'zh' ? '下一次服藥' : 'Next medicine'}</p>
