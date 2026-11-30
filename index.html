@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-font="standard">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -145,6 +145,11 @@
       .anim-fade-up-delay-7, .anim-fade-up-delay-8 { animation: none !important; }
       .tap-scale:active { transform: none; }
     }
+    html[data-font="standard"] { font-size: 16px; }
+    html[data-font="big"] { font-size: 18px; }
+    html[data-font="large"] { font-size: 20px; }
+    .text-micro { font-size: 0.625rem; line-height: 1.25; }
+    .text-caption { font-size: 0.6875rem; line-height: 1.3; }
   </style>
 </head>
 <body class="bg-[#FDF8F6] text-[#5A4A4A] antialiased selection:bg-[#EEA9A9] selection:text-white">
@@ -157,11 +162,11 @@
     const { useState, useEffect, useMemo, Component, useRef } = React;
 
     // --- VERSION CONTROLS & METADATA ---
-    const APP_VERSION = 'v4.4.2';
+    const APP_VERSION = 'v4.4.3';
     // Set when Google Form is ready, e.g. 'https://forms.gle/...'
     const BUG_REPORT_FORM_URL = '';
     const APP_RELEASE_DATE = '2026-11-30';
-    const APP_BUILD_ID = 'bld-20261130-v442';
+    const APP_BUILD_ID = 'bld-20261130-v443';
 
     function hasValidTemp(val) {
       return val !== null && val !== undefined && val !== '' && !isNaN(Number(val));
@@ -702,7 +707,7 @@
     }
 
     // ========== SERVICE WORKER (real PWA offline) ==========
-    const SW_VERSION = 'famcare-v4.4.2';
+    const SW_VERSION = 'famcare-v4.4.3';
     function registerFamCareServiceWorker() {
       if (!('serviceWorker' in navigator)) return;
       // Prefer real sw.js on the same origin (required for reliable PWA install)
@@ -1490,6 +1495,7 @@
       const [activeTab, setActiveTab] = useState('dashboard');
       const [tempUnit, setTempUnit] = useState('C');
       const [lang, setLang] = useState('en');
+      const [fontScale, setFontScale] = useState('standard'); // standard | big | large
       const [toastMessage, setToastMessage] = useState(null);
       const [previewImage, setPreviewImage] = useState(null);
       const [securityPin, setSecurityPin] = useState('');
@@ -1505,7 +1511,7 @@
           try {
             await migrateLocalStorageToIDB();
             const [
-              fam, cas, lg, med, babyEv, pin, memId, unit, language, autobackup, autocheck, ver
+              fam, cas, lg, med, babyEv, pin, memId, unit, language, autobackup, autocheck, fontScaleStored, ver
             ] = await Promise.all([
               idbGet('fam_health_family'),
               idbGet('fam_health_cases'),
@@ -1518,6 +1524,7 @@
               idbGet('fam_health_lang'),
               idbGet('fam_health_autobackup'),
               idbGet('fam_health_autocheck'),
+              idbGet('fam_health_font_scale'),
               idbGet('fam_health_version')
             ]);
             if (cancelled) return;
@@ -1530,6 +1537,10 @@
             if (typeof pin === 'string') setSecurityPin(pin);
             if (unit === 'C' || unit === 'F') setTempUnit(unit);
             if (language === 'en' || language === 'zh') setLang(language);
+            if (fontScaleStored === 'big' || fontScaleStored === 'large' || fontScaleStored === 'standard') {
+              setFontScale(fontScaleStored);
+              try { document.documentElement.setAttribute('data-font', fontScaleStored); } catch (_) {}
+            }
             if (autobackup === true || autobackup === 'true') setAutoBackupEnabled(true);
             if (autocheck === false || autocheck === 'false') setAutoCheckUpdates(false);
             const list = Array.isArray(fam) ? fam : [];
@@ -1638,7 +1649,8 @@ const openBabyTutorial = () => setShowBabyTutorial(true);
         idbSet('fam_health_selected_mem', selectedMemberId);
         idbSet('fam_health_temp_unit', tempUnit);
         idbSet('fam_health_lang', lang);
-      }, [dbReady, dataHydrated, family, cases, logs, medicines, babyEvents, securityPin, selectedMemberId, tempUnit, lang]);
+        idbSet('fam_health_font_scale', fontScale);
+      }, [dbReady, dataHydrated, family, cases, logs, medicines, babyEvents, securityPin, selectedMemberId, tempUnit, lang, fontScale]);
 
       useEffect(() => {
         if (!dbReady || !dataHydrated) return;
@@ -1649,6 +1661,13 @@ const openBabyTutorial = () => setShowBabyTutorial(true);
         if (!dbReady || !dataHydrated) return;
         idbSet('fam_health_autocheck', autoCheckUpdates);
       }, [dbReady, dataHydrated, autoCheckUpdates]);
+
+
+      // Keep document text scale in sync with preference
+      useEffect(() => {
+        const v = (fontScale === 'big' || fontScale === 'large') ? fontScale : 'standard';
+        try { document.documentElement.setAttribute('data-font', v); } catch (_) {}
+      }, [fontScale]);
 
       const showToast = (msg) => {
         setToastMessage(msg);
@@ -2674,6 +2693,13 @@ Parent / Guardian
                     onNotify={showToast}
                     onOpenAppTutorial={openAppTutorial}
                     onOpenBabyTutorial={openBabyTutorial}
+                    fontScale={fontScale}
+                    onFontScaleChange={(v) => {
+                      const next = (v === 'big' || v === 'large') ? v : 'standard';
+                      setFontScale(next);
+                      try { document.documentElement.setAttribute('data-font', next); } catch (_) {}
+                      idbSet('fam_health_font_scale', next);
+                    }}
                     t={t}
                     lang={lang}
                   />
@@ -5383,7 +5409,7 @@ Parent / Guardian
       onOpenAddMember, onOpenMemberProfile, onEditMember,
       appVersion, releaseDate, buildId, updateStatus, availableVersion,
       onCheckUpdates, onApplyUpdate, autoCheckUpdates, onToggleAutoCheck,
-      onNotify, onOpenAppTutorial, onOpenBabyTutorial, t, lang 
+      onNotify, onOpenAppTutorial, onOpenBabyTutorial, fontScale, onFontScaleChange, t, lang 
     }) {
       return (
         <div className="space-y-6">
@@ -5422,6 +5448,54 @@ Parent / Guardian
                 <p className="text-xs text-slate-400 italic py-1">{t.noMembersYet}</p>
               )}
             </div>
+          </div>
+
+          {/* 1b. DISPLAY — text size */}
+          <div className="bg-white rounded-2xl p-5 border border-sakura-100 shadow-sm space-y-4 overflow-hidden">
+            <div className="flex items-center justify-between gap-3 -mx-5 -mt-5 mb-2 px-5 py-3.5 rounded-t-2xl bg-gradient-to-r from-sky-50 via-white to-washi-50 border-b border-sky-100/80">
+              <div className="flex items-center space-x-3 min-w-0">
+                <div className="p-2.5 rounded-xl bg-white/80 text-sky-700 shadow-xs shrink-0">
+                  <Icon name="Settings" className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="font-bold text-sm text-slate-900 leading-snug break-words">{lang === 'zh' ? '文字大小' : 'Text size'}</h3>
+                  <p className="text-xs text-slate-500 leading-snug break-words">{lang === 'zh' ? '調整全應用程式的閱讀尺寸' : 'Adjust reading size across the app'}</p>
+                </div>
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {[
+                { id: 'standard', labelEn: 'Standard', labelZh: '標準', sample: 'Aa' },
+                { id: 'big', labelEn: 'Big', labelZh: '較大', sample: 'Aa' },
+                { id: 'large', labelEn: 'Large', labelZh: '最大', sample: 'Aa' }
+              ].map(opt => {
+                const active = (fontScale || 'standard') === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => onFontScaleChange && onFontScaleChange(opt.id)}
+                    className={`rounded-2xl border px-2 py-3 text-center transition min-h-[72px] flex flex-col items-center justify-center gap-1 ${
+                      active
+                        ? 'bg-sakura-50 border-sakura-300 ring-2 ring-sakura-200 shadow-sm'
+                        : 'bg-white border-sakura-100 hover:bg-sakura-50/50'
+                    }`}
+                  >
+                    <span className={`font-bold text-slate-800 leading-none ${
+                      opt.id === 'standard' ? 'text-base' : opt.id === 'big' ? 'text-lg' : 'text-xl'
+                    }`}>{opt.sample}</span>
+                    <span className={`text-xs font-semibold ${active ? 'text-sakura-700' : 'text-slate-600'}`}>
+                      {lang === 'zh' ? opt.labelZh : opt.labelEn}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              {lang === 'zh'
+                ? '預覽：此段說明會隨選項變大。卡片與按鈕比例大致保持不變。'
+                : 'Preview: this help text scales with your choice. Cards and buttons keep a balanced layout.'}
+            </p>
           </div>
 
           {/* 2. PIN MANAGEMENT */}
