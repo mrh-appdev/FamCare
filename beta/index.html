@@ -129,10 +129,6 @@
       from { opacity: 0; transform: translateY(8px); }
       to { opacity: 1; transform: translateY(0); }
     }
-    @keyframes fam-pulse-soft {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.55; }
-    }
     .anim-fade-up { animation: fam-fade-up 0.28s ease-out both; }
     .anim-fade-up-delay-1 { animation-delay: 0.03s; }
     .anim-fade-up-delay-2 { animation-delay: 0.06s; }
@@ -142,15 +138,11 @@
     .anim-fade-up-delay-6 { animation-delay: 0.18s; }
     .anim-fade-up-delay-7 { animation-delay: 0.21s; }
     .anim-fade-up-delay-8 { animation-delay: 0.24s; }
-    .modal-sheet { animation: fam-fade-up 0.22s ease-out both; }
     .tap-scale:active { transform: scale(0.98); }
-    .boot-skeleton { animation: fam-pulse-soft 1.2s ease-in-out infinite; }
     @media (prefers-reduced-motion: reduce) {
       .anim-fade-up, .anim-fade-up-delay-1, .anim-fade-up-delay-2, .anim-fade-up-delay-3,
       .anim-fade-up-delay-4, .anim-fade-up-delay-5, .anim-fade-up-delay-6,
-      .anim-fade-up-delay-7, .anim-fade-up-delay-8, .modal-sheet, .boot-skeleton {
-        animation: none !important;
-      }
+      .anim-fade-up-delay-7, .anim-fade-up-delay-8 { animation: none !important; }
       .tap-scale:active { transform: none; }
     }
   </style>
@@ -165,11 +157,11 @@
     const { useState, useEffect, useMemo, Component, useRef } = React;
 
     // --- VERSION CONTROLS & METADATA ---
-    const APP_VERSION = 'v4.3.0';
+    const APP_VERSION = 'v4.2.0';
     // Set when Google Form is ready, e.g. 'https://forms.gle/...'
     const BUG_REPORT_FORM_URL = '';
     const APP_RELEASE_DATE = '2026-11-30';
-    const APP_BUILD_ID = 'bld-20261130-v430';
+    const APP_BUILD_ID = 'bld-20261130-v410';
 
     function hasValidTemp(val) {
       return val !== null && val !== undefined && val !== '' && !isNaN(Number(val));
@@ -462,7 +454,7 @@
     function isChildcareMember(mem, allEvents) {
       if (!mem) return false;
       const age = getMemberAge(mem);
-      if (age != null) return age >= 0 && age <= 19;
+      if (age != null) return age >= 0 && age <= 18;
       if (Array.isArray(allEvents) && allEvents.some(e => e && e.memberId === mem.id)) {
         return true;
       }
@@ -667,7 +659,7 @@
     }
 
     // ========== SERVICE WORKER (real PWA offline) ==========
-    const SW_VERSION = 'famcare-v4.3.0';
+    const SW_VERSION = 'famcare-v4.2.0';
     function registerFamCareServiceWorker() {
       if (!('serviceWorker' in navigator)) return;
       // Prefer real sw.js on the same origin (required for reliable PWA install)
@@ -1441,7 +1433,6 @@
     // --- MAIN REACT APPLICATION COMPONENT ---
     function App() {
       const [dbReady, setDbReady] = useState(false);
-      const [dataHydrated, setDataHydrated] = useState(false);
       const [family, setFamily] = useState([]);
       const [cases, setCases] = useState([]);
       const [logs, setLogs] = useState([]);
@@ -1505,7 +1496,7 @@
           } catch (e) {
             console.warn('IDB boot error', e);
           } finally {
-            if (!cancelled) { setDbReady(true); setDataHydrated(true); }
+            if (!cancelled) setDbReady(true);
           }
         })();
         return () => { cancelled = true; };
@@ -1593,7 +1584,7 @@ const openBabyTutorial = () => setShowBabyTutorial(true);
 
       // IndexedDB persistence (skip until boot finished to avoid wiping)
       useEffect(() => {
-        if (!dbReady || !dataHydrated) return;
+        if (!dbReady) return;
         idbSet('fam_health_family', family);
         idbSet('fam_health_cases', cases);
         idbSet('fam_health_logs', logs);
@@ -1603,17 +1594,17 @@ const openBabyTutorial = () => setShowBabyTutorial(true);
         idbSet('fam_health_selected_mem', selectedMemberId);
         idbSet('fam_health_temp_unit', tempUnit);
         idbSet('fam_health_lang', lang);
-      }, [dbReady, dataHydrated, family, cases, logs, medicines, babyEvents, securityPin, selectedMemberId, tempUnit, lang]);
+      }, [dbReady, family, cases, logs, medicines, babyEvents, securityPin, selectedMemberId, tempUnit, lang]);
 
       useEffect(() => {
-        if (!dbReady || !dataHydrated) return;
+        if (!dbReady) return;
         idbSet('fam_health_autobackup', autoBackupEnabled);
-      }, [dbReady, dataHydrated, autoBackupEnabled]);
+      }, [dbReady, autoBackupEnabled]);
 
       useEffect(() => {
-        if (!dbReady || !dataHydrated) return;
+        if (!dbReady) return;
         idbSet('fam_health_autocheck', autoCheckUpdates);
-      }, [dbReady, dataHydrated, autoCheckUpdates]);
+      }, [dbReady, autoCheckUpdates]);
 
       const showToast = (msg) => {
         setToastMessage(msg);
@@ -2954,6 +2945,7 @@ Parent / Guardian
                 setSelectedCaseId(null);
                 setActiveTab('dashboard');
                 showToast(lang === 'zh' ? '已載入範例資料' : 'Sample data loaded');
+		setTimeout(() => setShowAppTutorial(true), 350);
               }}
               onStartFresh={() => {
                 fullResetApp(false);
@@ -3379,7 +3371,6 @@ Parent / Guardian
               </button>
             </div>
           )}
-
           <div className="rounded-2xl border border-[#C5D4A8] bg-gradient-to-br from-[#E8EFD9] via-[#F3F6EB] to-white p-4 shadow-sm">
             <div className="flex items-center justify-between gap-2 mb-3">
               <button type="button" onClick={onBack} className="text-xs font-semibold text-[#5C6B3A] bg-white border border-[#C5D4A8] px-3 py-1.5 rounded-xl flex items-center gap-1">
@@ -3388,7 +3379,7 @@ Parent / Guardian
               <div className="flex items-center gap-1.5">
                 <span className="text-[10px] font-bold uppercase tracking-wide text-[#6B7D4A]">{t.babyCare}</span>
                 <span className="text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-full bg-[#D4E0B8] text-[#5C6B3A] border border-[#C5D4A8]">
-                  {memberAge != null ? (isOlder ? (lang === 'zh' ? '4–19 歲模式' : 'Ages 4–19') : (lang === 'zh' ? '0–3 歲模式' : 'Ages 0–3')) : (lang === 'zh' ? '通用模式' : 'General')}
+                  {memberAge != null ? (isOlder ? (lang === 'zh' ? '4-18歲模式' : 'Ages 4-18') : (lang === 'zh' ? '0-3歲模式' : 'Ages 0-3')) : (lang === 'zh' ? '通用模式' : 'General')}
                 </span>
               </div>
             </div>
@@ -3565,8 +3556,6 @@ Parent / Guardian
                       ['b15', t.babyTplBreast15],
                       ['bboth', t.babyTplBreastBoth],
                       ['solid', t.babyTplSolid],
-                      ['water100', lang === 'zh' ? '飲水 100ml' : 'Water 100ml'],
-                      ['water120', lang === 'zh' ? '飲水 120ml' : 'Water 120ml'],
                       ['wet', t.babyTplNappyWet],
                       ['dirty', t.babyTplNappyDirty],
                       ['both', t.babyTplNappyBoth],
@@ -3617,10 +3606,9 @@ Parent / Guardian
                   <div className="text-center py-8 space-y-2 anim-fade-up">
                     <div className="text-3xl">{isOlder ? '🍽️' : '🍼'}</div>
                     <p className="text-xs text-slate-500 font-medium">{t.babyNoEvents}</p>
-                    <p className="text-[11px] text-slate-400">{lang === 'zh' ? '用下方按鈕新增第一筆紀錄。' : 'Use the buttons below to add your first log.'}</p>
                   </div>
                 ) : (
-                  <div className="space-y-2.5 relative before:absolute before:inset-y-3 before:left-5 before:w-0.5 before:bg-[#D4E0B8]">
+                  <div className="space-y-2.5 relative before:absolute before:left-5 before:top-3 before:bottom-3 before:w-0.5 before:bg-[#D4E0B8]">
                     {dayEvents.map((ev, idx) => {
                       const tm = (() => {
                         try {
@@ -3746,10 +3734,16 @@ Parent / Guardian
                     const dt = ev.at ? new Date(ev.at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '--';
                     const txn = getChildcareEventTransaction(ev, lang, memberAge);
                     const tags = (ev.statusTags || []).slice(0, 3);
+                    const nodeBg = ev.type === 'feed'
+                      ? (ev.feedKind === 'water' ? 'bg-cyan-50 border-cyan-200' : 'bg-[#EBF2DD] border-[#C5D4A8]')
+                      : ev.type === 'nappy' ? 'bg-sky-50 border-sky-200'
+                      : ev.type === 'sleep' ? 'bg-indigo-50 border-indigo-200'
+                      : ev.type === 'growth' ? 'bg-emerald-50 border-emerald-200'
+                      : 'bg-white border-[#C5D4A8]';
                     return (
                       <button key={ev.id} type="button" onClick={() => setDetail(ev)}
-                        className="w-full text-left p-3 rounded-2xl border border-[#E8EFD9] bg-[#FDFEFA] hover:bg-[#F3F6EB] transition flex items-start gap-3 shadow-xs">
-                        <span className="w-10 h-10 rounded-2xl flex items-center justify-center text-lg shrink-0 shadow-xs bg-white border border-[#C5D4A8]">
+                        className="w-full text-left p-3 rounded-2xl border border-[#E8EFD9] bg-[#FDFEFA] hover:bg-[#F3F6EB] transition flex items-start gap-3 shadow-xs anim-fade-up tap-scale">
+                        <span className={'w-10 h-10 rounded-2xl flex items-center justify-center text-base shrink-0 shadow-sm border ' + nodeBg}>
                           {txn.iconEmoji}
                         </span>
                         <div className="min-w-0 flex-1">
@@ -4020,7 +4014,6 @@ Parent / Guardian
                         ['formula', t.babyFormula],
                         ['solid', t.babySolid],
                         ['mixed', t.babyMixed],
-                        ['water', lang === 'zh' ? '飲水/水分' : 'Water'],
                         ['other', t.babyOther]
                       ].map(([k, lab]) => (
                         <button key={k} type="button" onClick={() => setFeedKind(k)}
@@ -4038,7 +4031,7 @@ Parent / Guardian
                 )}
 
                 {/* Water/Fluid intake volume for both infants and older children */}
-                {(!isOlder && (feedKind === 'formula' || feedKind === 'mixed' || feedKind === 'water' || feedKind === 'other')) || (isOlder && (feedKind === 'water' || feedKind === 'other')) ? (
+                {(!isOlder && (feedKind === 'formula' || feedKind === 'mixed' || feedKind === 'other')) || (isOlder && (feedKind === 'water' || feedKind === 'other')) ? (
                   <label className="block text-xs font-semibold text-slate-600">
                     {t.babyAmountMl || (lang === 'zh' ? '攝取量/飲水量 (ml)' : 'Amount (ml)')}
                     <input type="number" min="0" step="1" value={amountMl} onChange={e => setAmountMl(e.target.value)} className="mt-1 w-full border border-[#C5D4A8] rounded-xl px-3 py-2 text-sm" placeholder="250" />
@@ -4661,10 +4654,8 @@ Parent / Guardian
                 </h3>
 
                 {timelineItems.length === 0 ? (
-                  <div className="text-center py-12">
-                    <div className="w-14 h-14 rounded-full bg-sakura-50 text-sakura-300 flex items-center justify-center mx-auto mb-3">
-                      <Icon name="HeartPulse" className="w-7 h-7" />
-                    </div>
+                  <div className="text-center py-12 anim-fade-up">
+                    <div className="text-3xl mb-2">💚</div>
                     <p className="text-sm text-slate-500">{t.warmHealthyMsg}</p>
                     <button
                       onClick={onOpenCreateCase}
@@ -4674,13 +4665,18 @@ Parent / Guardian
                     </button>
                   </div>
                 ) : (
-                  <div className="space-y-0 relative before:absolute before:left-3.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-sakura-100">
-                    {timelineItems.slice(0, 8).map((item, idx) => (
-                      <div key={item.id} className="relative pl-9 pb-4 last:pb-0">
-                        <span className={`absolute left-1.5 top-1.5 w-4 h-4 rounded-full border-2 border-white shadow-sm ${item.high ? 'bg-sakura-400' : item.type === 'case' ? 'bg-amber-400' : 'bg-emerald-400'}`} />
+                  <div className="space-y-2.5 relative before:absolute before:left-5 before:top-3 before:bottom-3 before:w-0.5 before:bg-sakura-100">
+                    {timelineItems.slice(0, 8).map((item, idx) => {
+                      const emoji = item.type === 'case' ? '📋' : (item.high ? '🌡️' : '📝');
+                      const nodeBg = item.type === 'case' ? 'bg-amber-50 border-amber-200' : (item.high ? 'bg-sakura-50 border-sakura-200' : 'bg-emerald-50 border-emerald-200');
+                      const delayClass = idx < 8 ? ('anim-fade-up anim-fade-up-delay-' + Math.min(idx + 1, 8)) : 'anim-fade-up';
+                      return (
+                      <div key={item.id} className={'relative pl-12 ' + delayClass}>
+                        <span className={'absolute left-0 top-1.5 w-10 h-10 rounded-2xl border shadow-sm flex items-center justify-center text-base ' + nodeBg}>{emoji}</span>
                         <button
+                          type="button"
                           onClick={() => item.caseId && onSelectCase(item.caseId)}
-                          className="w-full text-left bg-sakura-50/40 hover:bg-sakura-50 border border-transparent hover:border-sakura-100 rounded-2xl p-3 transition"
+                          className="w-full text-left bg-sakura-50/40 hover:bg-sakura-50 border border-sakura-100 rounded-2xl p-3 transition tap-scale"
                         >
                           <div className="flex items-start justify-between gap-2">
                             <span className={`font-bold text-sm leading-snug break-words ${item.high ? 'text-sakura-600' : 'text-slate-800'}`}>
@@ -4688,7 +4684,7 @@ Parent / Guardian
                             </span>
                             <span className="text-[10px] text-slate-400 shrink-0">
                               {item.type === 'case' 
-                                ? item.time.slice(0, 10)
+                                ? String(item.time).slice(0, 10)
                                 : new Date(item.time).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
                             </span>
                           </div>
@@ -4700,7 +4696,8 @@ Parent / Guardian
                           )}
                         </button>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -5929,25 +5926,25 @@ Parent / Guardian
                 <p className="text-[11px] text-slate-400">{lang === 'zh' ? '記錄體溫、症狀或診症，病程會顯示在這裡。' : 'Log vitals, symptoms, or a visit — the journey will appear here.'}</p>
               </div>
             ) : (
-              <div className="space-y-3 relative before:absolute before:inset-y-3 before:left-5 before:w-0.5 before:bg-sakura-100">
+              <div className="space-y-2.5 relative before:absolute before:left-5 before:top-3 before:bottom-3 before:w-0.5 before:bg-sakura-100">
                 {journeyEvents.map((ev, idx) => {
                   const emoji = ev.kind === 'onset' ? '📋' : ev.kind === 'visit' ? '🩺' : ev.kind === 'log' ? '🌡️' : ev.kind === 'med' ? '💊' : ev.kind === 'skip' ? '⏭️' : ev.kind === 'intake' ? '✅' : ev.kind === 'recovered' ? '💚' : '📌';
-                  const nodeBg = ev.kind === 'onset' ? 'bg-slate-100 border-slate-200' : ev.kind === 'visit' ? 'bg-sakura-50 border-sakura-200' : ev.kind === 'log' ? 'bg-amber-50 border-amber-200' : ev.kind === 'med' ? 'bg-blue-50 border-blue-200' : ev.kind === 'skip' ? 'bg-slate-50 border-slate-200' : 'bg-emerald-50 border-emerald-200';
+                  const nodeBg = ev.kind === 'onset' ? 'bg-slate-100 border-slate-200' : ev.kind === 'visit' ? 'bg-sakura-50 border-sakura-200' : ev.kind === 'log' ? 'bg-amber-50 border-amber-200' : ev.kind === 'med' ? 'bg-blue-50 border-blue-200' : ev.kind === 'skip' ? 'bg-slate-50 border-slate-200' : ev.kind === 'intake' ? 'bg-emerald-50 border-emerald-200' : 'bg-emerald-50 border-emerald-200';
                   const isLog = ev.kind === 'log' && ev.log;
                   const delayClass = idx < 8 ? ('anim-fade-up anim-fade-up-delay-' + Math.min(idx + 1, 8)) : 'anim-fade-up';
                   return (
-                    <div key={ev.id} className={'relative pl-12 space-y-1 ' + delayClass}>
+                    <div key={ev.id} className={'relative pl-12 ' + delayClass}>
                       <span className={'absolute left-0 top-1.5 w-10 h-10 rounded-2xl border shadow-sm flex items-center justify-center text-base ' + nodeBg}>{emoji}</span>
-                      <div className={`border p-3 rounded-xl space-y-1 ${ev.kind === 'visit' ? 'bg-sakura-50/70 border-sakura-200' : ev.kind === 'recovered' ? 'bg-emerald-50 border-emerald-200' : 'bg-slate-50 border-sakura-100'}`}>
+                      <div className={`border p-3 rounded-2xl space-y-1 ${ev.kind === 'visit' ? 'bg-sakura-50/70 border-sakura-200' : ev.kind === 'recovered' ? 'bg-emerald-50 border-emerald-200' : 'bg-sakura-50/40 border-sakura-100'}`}>
                         <div className="flex justify-between items-start gap-2 text-xs">
                           <div className="min-w-0">
-                            <p className="font-semibold text-slate-800 leading-snug break-words">{ev.title}</p>
+                            <p className="font-semibold text-slate-800 leading-snug break-words text-sm">{ev.title}</p>
                             <p className="text-[10px] text-slate-400 mt-0.5">{ev.at && !isNaN(new Date(ev.at).getTime()) ? new Date(ev.at).toLocaleString([], { dateStyle: 'short', timeStyle: ev.kind === 'log' ? 'short' : undefined }) : ''}</p>
                           </div>
                           {isLog && (
                             <div className="flex items-center space-x-1 shrink-0">
-                              <button onClick={() => onEditLog(ev.log)} className="p-1 text-slate-400 hover:text-slate-700"><Icon name="Edit3" className="w-3.5 h-3.5" /></button>
-                              <button onClick={() => onDeleteLog(ev.log.id)} className="p-1 text-sakura-400 hover:text-sakura-600"><Icon name="Trash2" className="w-3.5 h-3.5" /></button>
+                              <button type="button" onClick={() => onEditLog(ev.log)} className="p-1 text-slate-400 hover:text-slate-700"><Icon name="Edit3" className="w-3.5 h-3.5" /></button>
+                              <button type="button" onClick={() => onDeleteLog(ev.log.id)} className="p-1 text-sakura-400 hover:text-sakura-600"><Icon name="Trash2" className="w-3.5 h-3.5" /></button>
                             </div>
                           )}
                         </div>
@@ -7480,11 +7477,11 @@ Parent / Guardian
       ];
       const WIZARD_EMOJIS = ["🦉", "🧑", "👨", "👩", "👦", "👧"];
 
-      const finishOnboard = (launchTutorial = false) => {
+      const finishOnboard = () => {
         idbSet('fam_health_onboarded', true);
         idbSet('fam_health_last_onboard_ver', APP_VERSION);
         onClose();
-        if (launchTutorial && typeof onStartAppTutorial === 'function') onStartAppTutorial();
+        if (typeof onStartAppTutorial === 'function') onStartAppTutorial();
       };
 
       const startNewSetupFlow = async () => {
@@ -7721,7 +7718,7 @@ Parent / Guardian
                     </button>
                     <button
                       type="button"
-                      onClick={() => { onStartTrial(); finishOnboard(true); }}
+                      onClick={() => { onStartTrial(); finishOnboard(); }}
                       className="w-full bg-gradient-to-r from-sakura-100 to-washi-100 hover:from-sakura-200 text-sakura-800 border border-sakura-200 font-semibold py-3 rounded-2xl text-sm transition flex items-center justify-center gap-2"
                     >
                       <span>🦉</span> {t.onboardTrial}
@@ -7729,7 +7726,7 @@ Parent / Guardian
                     {hasExistingData && (
                       <button
                         type="button"
-                        onClick={() => finishOnboard(false)}
+                        onClick={finishOnboard}
                         className="w-full text-xs font-semibold text-slate-600 hover:text-sakura-700 py-2.5 underline underline-offset-2"
                       >
                         {t.onboardContinue}
@@ -8002,7 +7999,7 @@ Parent / Guardian
 
                   <button
                     type="button"
-                    onClick={() => finishOnboard(true)}
+                    onClick={finishOnboard}
                     className="w-full py-3.5 bg-sakura-400 hover:bg-sakura-500 text-white font-semibold rounded-2xl text-sm shadow-sm transition"
                   >
                     {t.onboardDone}
@@ -8015,7 +8012,7 @@ Parent / Guardian
                 <div className="space-y-3">
                   <button
                     type="button"
-                    onClick={() => { onOpenImport(); finishOnboard(false); }}
+                    onClick={() => { onOpenImport(); finishOnboard(); }}
                     className="w-full bg-sakura-400 hover:bg-sakura-500 text-white font-semibold py-3 rounded-2xl text-sm shadow-sm flex items-center justify-center gap-2"
                   >
                     <Icon name="Upload" className="w-4 h-4" />
@@ -8032,7 +8029,7 @@ Parent / Guardian
                   )}
                   <button
                     type="button"
-                    onClick={() => { onStartFresh(); finishOnboard(false); }}
+                    onClick={() => { onStartFresh(); finishOnboard(); }}
                     className="w-full bg-white border border-rose-200 text-rose-600 font-semibold py-3 rounded-2xl text-sm"
                   >
                     {t.onboardStartFresh}
