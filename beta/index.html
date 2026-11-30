@@ -157,11 +157,11 @@
     const { useState, useEffect, useMemo, Component, useRef } = React;
 
     // --- VERSION CONTROLS & METADATA ---
-    const APP_VERSION = 'v4.4.0';
+    const APP_VERSION = 'v4.4.1';
     // Set when Google Form is ready, e.g. 'https://forms.gle/...'
     const BUG_REPORT_FORM_URL = '';
     const APP_RELEASE_DATE = '2026-11-30';
-    const APP_BUILD_ID = 'bld-20261130-v440';
+    const APP_BUILD_ID = 'bld-20261130-v441';
 
     function hasValidTemp(val) {
       return val !== null && val !== undefined && val !== '' && !isNaN(Number(val));
@@ -462,6 +462,49 @@
     }
     const isBabyMember = isChildcareMember;
 
+    /** Age-aware one-line childcare summary for dashboard / family cards. */
+    function getChildcareTodaySummary(member, allEvents, lang) {
+      const today = getLocalDateString();
+      const age = getMemberAge(member);
+      const isOlder = age != null && age >= 4;
+      const evs = (allEvents || []).filter(e => e && e.memberId === member.id && babyEventDay(e) === today);
+      if (!evs.length) {
+        return { text: lang === 'zh' ? '今日尚無紀錄' : 'No events today', isOlder, empty: true };
+      }
+      const mealOrFeed = evs.filter(e => e.type === 'feed' && e.feedKind !== 'water');
+      const waters = evs.filter(e => e.type === 'feed' && e.feedKind === 'water');
+      const nappies = evs.filter(e => e.type === 'nappy');
+      const sleeps = evs.filter(e => e.type === 'sleep');
+      const milkMl = mealOrFeed.reduce((s, e) => s + (Number(e.amountMl) || 0), 0);
+      const waterMl = waters.reduce((s, e) => s + (Number(e.amountMl) || 0), 0);
+      let sleepMin = 0;
+      sleeps.forEach(e => {
+        if (e.sleepStart && e.sleepEnd) {
+          const a = new Date(e.sleepStart).getTime();
+          const b = new Date(e.sleepEnd).getTime();
+          if (!isNaN(a) && !isNaN(b) && b > a) sleepMin += Math.round((b - a) / 60000);
+        }
+      });
+      const sleepLabel = sleepMin > 0
+        ? (Math.floor(sleepMin / 60) + 'h' + (sleepMin % 60 ? String(sleepMin % 60).padStart(2, '0') + 'm' : ''))
+        : (sleeps.length ? String(sleeps.length) : null);
+      const bits = [];
+      if (isOlder) {
+        if (mealOrFeed.length) bits.push(lang === 'zh' ? `${mealOrFeed.length} 飲食` : `${mealOrFeed.length} meals`);
+        if (waterMl > 0 || waters.length) bits.push(lang === 'zh' ? `水 ${waterMl || 0} ml` : `water ${waterMl || 0} ml`);
+        if (nappies.length) bits.push(lang === 'zh' ? `${nappies.length} 排泄` : `${nappies.length} excretion`);
+        if (sleepLabel) bits.push(lang === 'zh' ? `睡眠 ${sleepLabel}` : `sleep ${sleepLabel}`);
+      } else {
+        if (mealOrFeed.length) bits.push(lang === 'zh' ? `${mealOrFeed.length} 餵食` : `${mealOrFeed.length} feeds`);
+        if (milkMl > 0) bits.push(lang === 'zh' ? `奶 ${milkMl} ml` : `milk ${milkMl} ml`);
+        if (waterMl > 0 || waters.length) bits.push(lang === 'zh' ? `水 ${waterMl} ml` : `water ${waterMl} ml`);
+        if (nappies.length) bits.push(lang === 'zh' ? `${nappies.length} 換片` : `${nappies.length} nappies`);
+        if (sleepLabel) bits.push(lang === 'zh' ? `睡眠 ${sleepLabel}` : `sleep ${sleepLabel}`);
+      }
+      return { text: bits.join(' · ') || (lang === 'zh' ? '今日有紀錄' : 'Logged today'), isOlder, empty: false };
+    }
+
+
     function formatMemberAgeLabel(mem, lang) {
       const age = getMemberAge(mem);
       if (age == null) return '';
@@ -659,7 +702,7 @@
     }
 
     // ========== SERVICE WORKER (real PWA offline) ==========
-    const SW_VERSION = 'famcare-v4.4.0';
+    const SW_VERSION = 'famcare-v4.4.1';
     function registerFamCareServiceWorker() {
       if (!('serviceWorker' in navigator)) return;
       // Prefer real sw.js on the same origin (required for reliable PWA install)
@@ -3375,8 +3418,9 @@ Parent / Guardian
       const feedCount = dayEvents.filter(e => e.type === 'feed').length;
       const nappyCount = dayEvents.filter(e => e.type === 'nappy').length;
       const sleepCount = dayEvents.filter(e => e.type === 'sleep').length;
-      const totalMl = dayEvents.filter(e => e.type === 'feed' && e.amountMl).reduce((sum, e) => sum + Number(e.amountMl || 0), 0);
-      const totalKcal = dayEvents.filter(e => e.type === 'feed' && e.calories).reduce((sum, e) => sum + Number(e.calories || 0), 0);
+      const totalMilkMl = dayEvents.filter(e => e.type === 'feed' && e.feedKind !== 'water' && e.amountMl).reduce((sum, e) => sum + Number(e.amountMl || 0), 0);
+      const totalWaterMl = dayEvents.filter(e => e.type === 'feed' && e.feedKind === 'water' && e.amountMl).reduce((sum, e) => sum + Number(e.amountMl || 0), 0);
+      const totalMl = totalMilkMl + totalWaterMl;
       const wetCount = dayEvents.filter(e => e.type === 'nappy' && e.wet).length;
       const dirtyCount = dayEvents.filter(e => e.type === 'nappy' && e.dirty).length;
       const lastFeed = [...dayEvents].reverse().find(e => e.type === 'feed');
@@ -3687,11 +3731,17 @@ Parent / Guardian
                     <p className="text-lg font-bold text-[#3D4828]">{feedCount}</p>
                   </div>
                   <div className="rounded-xl bg-[#E8EFD9] border border-[#C5D4A8] p-2.5 text-center">
-                    <p className="text-[10px] text-[#6B7D4A] font-semibold">{isOlder ? (lang === 'zh' ? '卡路里 / 水分' : 'Calories / Fluid') : t.babyTotalMl}</p>
+                    <p className="text-[10px] text-[#6B7D4A] font-semibold">
+                      {isOlder
+                        ? (lang === 'zh' ? '飲水量' : 'Water')
+                        : (lang === 'zh' ? '奶量 / 飲水' : 'Milk / Water')}
+                    </p>
                     <p className="text-sm font-bold text-[#3D4828] truncate">
                       {isOlder
-                        ? [(totalKcal ? totalKcal + ' kcal' : null), (totalMl ? totalMl + ' ml' : null)].filter(Boolean).join(' · ') || '—'
-                        : (totalMl ? totalMl + ' ml' : '—')}
+                        ? (totalWaterMl ? totalWaterMl + ' ml' : '—')
+                        : [(totalMilkMl ? (lang === 'zh' ? '奶 ' : 'milk ') + totalMilkMl + ' ml' : null),
+                           (totalWaterMl ? (lang === 'zh' ? '水 ' : 'H₂O ') + totalWaterMl + ' ml' : null)]
+                            .filter(Boolean).join(' · ') || '—'}
                     </p>
                   </div>
                   <div className="rounded-xl bg-sky-50 border border-sky-100 p-2.5 text-center">
@@ -3699,9 +3749,12 @@ Parent / Guardian
                     <p className="text-lg font-bold text-sky-900">{wetCount} / {dirtyCount}</p>
                   </div>
                   <div className="rounded-xl bg-indigo-50 border border-indigo-100 p-2.5 text-center">
-                    <p className="text-[10px] text-indigo-700 font-semibold">{isOlder ? (lang === 'zh' ? '今日睡眠' : 'Day Sleep') : t.babyLastFeed}</p>
+                    <p className="text-[10px] text-indigo-700 font-semibold">{lang === 'zh' ? '今日睡眠' : 'Day Sleep'}</p>
                     <p className="text-sm font-bold text-indigo-900 font-mono">
-                      {isOlder ? sleepDurationLabel : lastFeedLabel}
+                      {sleepDurationLabel}
+                      {!isOlder && lastFeedLabel && lastFeedLabel !== '—' ? (
+                        <span className="block text-[10px] font-semibold text-indigo-600/80 mt-0.5">{lang === 'zh' ? '上次餵食 ' : 'Last feed '}{lastFeedLabel}</span>
+                      ) : null}
                     </p>
                   </div>
                 </div>
@@ -3713,10 +3766,10 @@ Parent / Guardian
                 <div className="flex flex-wrap gap-1.5">
                   {isOlder ? (
                     [
-                      ['breakfast', lang === 'zh' ? '早餐 (400kcal)' : 'Breakfast (400kcal)'],
-                      ['lunch', lang === 'zh' ? '午餐 (650kcal)' : 'Lunch (650kcal)'],
-                      ['dinner', lang === 'zh' ? '晚餐 (700kcal)' : 'Dinner (700kcal)'],
-                      ['snack', lang === 'zh' ? '小食 (200kcal)' : 'Snack (200kcal)'],
+                      ['breakfast', lang === 'zh' ? '早餐' : 'Breakfast'],
+                      ['lunch', lang === 'zh' ? '午餐' : 'Lunch'],
+                      ['dinner', lang === 'zh' ? '晚餐' : 'Dinner'],
+                      ['snack', lang === 'zh' ? '小食' : 'Snack'],
                       ['water250', lang === 'zh' ? '飲水 250ml' : 'Water 250ml'],
                       ['water500', lang === 'zh' ? '飲水 500ml' : 'Water 500ml'],
                       ['wet', lang === 'zh' ? '小便' : 'Urine'],
@@ -4340,20 +4393,17 @@ Parent / Guardian
                   </div>
 
                   {isChildcareMember(mem, babyEvents) && (() => {
-                    const today = getLocalDateString();
-                    const evs = (babyEvents || []).filter(e => e.memberId === mem.id && babyEventDay(e) === today);
-                    const feeds = evs.filter(e => e.type === 'feed').length;
-                    const nappies = evs.filter(e => e.type === 'nappy').length;
-                    const sleeps = evs.filter(e => e.type === 'sleep').length;
+                    const sum = getChildcareTodaySummary(mem, babyEvents, lang);
                     const lastG = (babyEvents || []).filter(e => e.memberId === mem.id && e.type === 'growth').sort((a,b) => new Date(b.at) - new Date(a.at))[0];
                     return (
                       <div className="rounded-2xl p-3 border border-[#C5D4A8] bg-gradient-to-r from-[#E8EFD9] to-[#F3F6EB] space-y-1">
-                        <p className="text-[10px] font-bold uppercase tracking-wide text-[#6B7D4A]">{t.babyCare}</p>
-                        <p className="text-xs font-semibold text-[#3D4828]">
-                          {lang === 'zh'
-                            ? `今日 ${feeds} 餵食 · ${nappies} 換片` + (sleeps ? ` · ${sleeps} 睡眠` : '')
-                            : `Today ${feeds} feeds · ${nappies} nappies` + (sleeps ? ` · ${sleeps} sleep` : '')}
+                        <p className="text-[10px] font-bold uppercase tracking-wide text-[#6B7D4A] flex items-center gap-1.5">
+                          <span>{sum.isOlder ? '🍽️' : '🍼'}</span>{t.babyCare}
+                          <span className="font-semibold normal-case tracking-normal text-[#8B9E6B]">
+                            {sum.isOlder ? (lang === 'zh' ? '4–19 歲' : '4–19') : (lang === 'zh' ? '0–3 歲' : '0–3')}
+                          </span>
                         </p>
+                        <p className="text-xs font-semibold text-[#3D4828]">{sum.text}</p>
                         {lastG && (
                           <p className="text-[11px] text-[#5C6B3A]">
                             {lang === 'zh' ? '最近生長' : 'Latest growth'}:{' '}
@@ -4603,33 +4653,27 @@ Parent / Guardian
                 </div>
 
                 {isChildcareMember(member, babyEvents) && (() => {
-                  const today = getLocalDateString();
-                  const evs = (babyEvents || []).filter(e => e.memberId === member.id && babyEventDay(e) === today);
-                  const feeds = evs.filter(e => e.type === 'feed').length;
-                  const nappies = evs.filter(e => e.type === 'nappy').length;
-                  const sleeps = evs.filter(e => e.type === 'sleep').length;
-                  const growths = evs.filter(e => e.type === 'growth').length;
+                  const sum = getChildcareTodaySummary(member, babyEvents, lang);
                   return (
                     <button
                       type="button"
                       onClick={() => onOpenBabyCare && onOpenBabyCare()}
-                      className="w-full text-left rounded-2xl border border-[#C5D4A8] bg-gradient-to-r from-[#E8EFD9] via-[#F3F6EB] to-white p-3.5 hover:border-[#8B9E6B] hover:shadow-sm transition"
+                      className="w-full text-left rounded-2xl border border-[#C5D4A8] bg-gradient-to-r from-[#E8EFD9] via-[#F3F6EB] to-white p-3.5 hover:border-[#8B9E6B] hover:shadow-sm transition tap-scale"
                     >
                       <div className="flex items-center justify-between gap-2 mb-1.5">
                         <p className="text-[10px] font-bold uppercase tracking-wide text-[#6B7D4A] flex items-center gap-1.5">
-                          <Icon name="Baby" className="w-3.5 h-3.5" />{t.babyCare}
+                          <span>{sum.isOlder ? '🍽️' : '🍼'}</span>{t.babyCare}
+                          <span className="font-semibold normal-case tracking-normal text-[#8B9E6B]">
+                            {sum.isOlder ? (lang === 'zh' ? '4–19 歲' : '4–19') : (lang === 'zh' ? '0–3 歲' : '0–3')}
+                          </span>
                         </p>
                         <span className="text-[10px] font-semibold text-[#5C6B3A] bg-white border border-[#C5D4A8] px-2 py-0.5 rounded-full">
                           {lang === 'zh' ? '詳情' : 'Details'}
                         </span>
                       </div>
-                      <p className="text-xs font-semibold text-[#3D4828]">
-                        {lang === 'zh'
-                          ? `今日 ${feeds} 餵食 · ${nappies} 換片` + (sleeps ? ` · ${sleeps} 睡眠` : '') + (growths ? ` · ${growths} 生長` : '')
-                          : `Today ${feeds} feeds · ${nappies} nappies` + (sleeps ? ` · ${sleeps} sleep` : '') + (growths ? ` · ${growths} growth` : '')}
-                      </p>
-                      {evs.length === 0 && (
-                        <p className="text-[11px] text-[#6B7D4A] mt-0.5">{lang === 'zh' ? '尚未有今日紀錄 — 點擊新增' : 'No events yet — tap to log'}</p>
+                      <p className="text-xs font-semibold text-[#3D4828]">{sum.text}</p>
+                      {sum.empty && (
+                        <p className="text-[11px] text-[#6B7D4A] mt-0.5">{lang === 'zh' ? '點擊新增今日紀錄' : 'Tap to add today’s logs'}</p>
                       )}
                     </button>
                   );
