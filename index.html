@@ -137,11 +137,11 @@
     const { useState, useEffect, useMemo, Component, useRef } = React;
 
     // --- VERSION CONTROLS & METADATA ---
-    const APP_VERSION = 'v4.0.1';
+    const APP_VERSION = 'v4.0.2';
     // Set when Google Form is ready, e.g. 'https://forms.gle/...'
     const BUG_REPORT_FORM_URL = '';
     const APP_RELEASE_DATE = '2026-11-30';
-    const APP_BUILD_ID = 'bld-20261130-v401';
+    const APP_BUILD_ID = 'bld-20261130-v402';
 
     function hasValidTemp(val) {
       return val !== null && val !== undefined && val !== '' && !isNaN(Number(val));
@@ -618,7 +618,7 @@
     }
 
     // ========== SERVICE WORKER (real PWA offline) ==========
-    const SW_VERSION = 'famcare-v4.0.1';
+    const SW_VERSION = 'famcare-v4.0.2';
     function registerFamCareServiceWorker() {
       if (!('serviceWorker' in navigator)) return;
       // Prefer real sw.js on the same origin (required for reliable PWA install)
@@ -3468,55 +3468,45 @@ Parent / Guardian
             </button>
           </div>
 
-          {(() => {
-            const dueList = [];
-            family.forEach(mem => {
-              const caseIds = cases.filter(c => c.memberId === mem.id).map(c => c.id);
-              medicines.filter(m => caseIds.includes(m.caseId) && isMedDueToday(m, todayStr)).forEach(m => {
-                dueList.push({ mem, med: m });
-              });
-            });
-            if (!dueList.length) return null;
-            return (
-              <div className="rounded-2xl border border-sakura-300 bg-gradient-to-r from-sakura-50 to-white p-4 shadow-sm space-y-2">
-                <p className="text-[10px] font-bold uppercase tracking-wide text-sakura-600">{t.todayMedsStrip || (lang === 'zh' ? '今日藥物' : "Today's medicines")} ({dueList.length})</p>
-                <div className="flex flex-wrap gap-2">
-                  {dueList.slice(0, 8).map(({ mem, med }, i) => (
-                    <button key={med.id + '-' + i} type="button" onClick={() => onOpenMember(mem.id)}
-                      className="inline-flex items-center gap-2 bg-white border border-sakura-200 rounded-full px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-sakura-50">
-                      <span className={`w-6 h-6 rounded-full ${mem.avatarBg || 'bg-sakura-300'} flex items-center justify-center text-sm`}>{mem.avatarEmoji || '🧑'}</span>
-                      <span className="truncate max-w-[100px]">{mem.name}</span>
-                      <span className="text-sakura-600 font-semibold truncate max-w-[90px]">{med.name}</span>
-                      {med.doseTimes && med.doseTimes[0] && <span className="font-mono text-[10px] text-slate-400">{med.doseTimes[0]}</span>}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            );
-          })()}
-
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {[...family].map(mem => {
               const mCases = cases.filter(c => c.memberId === mem.id);
               const active = mCases.filter(c => c.status === 'Active');
               const caseIds = mCases.map(c => c.id);
               const meds = medicines.filter(m => caseIds.includes(m.caseId) && !isMedInactive(m, todayStr));
-              const dueMeds = meds.filter(m => isMedDueToday(m, todayStr));
-              // Earliest upcoming scheduled time today (or any remaining dose time string)
-              let nextMedTime = null;
-              dueMeds.forEach(m => {
-                (m.doseTimes || []).forEach(tm => {
-                  if (!nextMedTime || tm < nextMedTime) nextMedTime = tm;
+              // Pending dose slots for today only (excludes taken / skipped)
+              const pendingSlots = [];
+              meds.forEach(m => {
+                getTodayDoseSlots(m, todayStr).filter(s => s.status === 'pending').forEach(slot => {
+                  pendingSlots.push({
+                    med: m,
+                    doseKey: slot.doseKey,
+                    time: slot.time || '',
+                    isLate: !!slot.isLate,
+                    isPRN: !!slot.isPRN,
+                    name: m.name,
+                    dosage: m.dosage
+                  });
                 });
               });
-              const nextMed = dueMeds.sort((a, b) => {
-                const ta = (a.doseTimes && a.doseTimes[0]) || '99:99';
-                const tb = (b.doseTimes && b.doseTimes[0]) || '99:99';
-                return ta.localeCompare(tb);
-              })[0];
+              const now = nowLocalMins();
+              pendingSlots.sort((a, b) => {
+                const am = a.time ? (parseDoseMins(a.time) ?? 9999) : 9999;
+                const bm = b.time ? (parseDoseMins(b.time) ?? 9999) : 9999;
+                return am - bm;
+              });
+              // Prefer next upcoming time today; else earliest remaining (incl. late)
+              const upcoming = pendingSlots.filter(s => {
+                if (!s.time) return true;
+                const mins = parseDoseMins(s.time);
+                return mins == null || mins >= now;
+              });
+              const nextMed = (upcoming[0] || pendingSlots[0]) || null;
+              const nextMedTime = nextMed ? (nextMed.time || null) : null;
+              const dueMeds = pendingSlots; // used for badge / highlight count
               return {
                 mem, mCases, active, caseIds, meds, dueMeds, nextMed, nextMedTime,
-                hasDueMed: dueMeds.length > 0,
+                hasDueMed: pendingSlots.length > 0,
                 activeCount: active.length,
                 sortName: (mem.name || '').toLowerCase()
               };
@@ -3591,8 +3581,18 @@ Parent / Guardian
                     <p className="text-[10px] font-bold uppercase tracking-wide text-sakura-600">{lang === 'zh' ? '下一次服藥' : 'Next medicine'}</p>
                     {nextMed ? (
                       <p className="text-xs text-slate-700 font-medium">
-                        {nextMed.name} <span className="text-slate-400">· {nextMed.dosage}</span>
-                        {nextMed.doseTimes && nextMed.doseTimes[0] ? <span className="text-sakura-600 font-mono ml-1">{nextMed.doseTimes[0]}</span> : null}
+                        {nextMed.name}{nextMed.dosage ? <span className="text-slate-400"> · {nextMed.dosage}</span> : null}
+                        {nextMed.time ? <span className="text-sakura-600 font-mono ml-1">{nextMed.time}</span> : null}
+                        {nextMed.isLate ? (
+                          <span className="ml-1 text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-full bg-amber-500 text-white">
+                            {lang === 'zh' ? '遲到' : 'Late'}
+                          </span>
+                        ) : null}
+                        {dueMeds.length > 1 ? (
+                          <span className="block text-[10px] text-slate-400 mt-0.5">
+                            {lang === 'zh' ? `今日尚餘 ${dueMeds.length} 劑` : `${dueMeds.length} doses left today`}
+                          </span>
+                        ) : null}
                       </p>
                     ) : (
                       <p className="text-xs text-slate-400 italic">{lang === 'zh' ? '今日無需服藥' : 'No medicine due today'}</p>
