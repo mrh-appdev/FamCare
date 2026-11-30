@@ -464,6 +464,7 @@
           lunch: lang === 'zh' ? '午餐' : 'Lunch',
           dinner: lang === 'zh' ? '晚餐' : 'Dinner',
           snack: lang === 'zh' ? '點心/小食' : 'Snack',
+          water: lang === 'zh' ? '飲水/水分' : 'Water/Hydration',
           mixed: lang === 'zh' ? '混合' : 'Mixed',
           other: lang === 'zh' ? '其他' : 'Other'
         };
@@ -2914,12 +2915,169 @@ Parent / Guardian
 
     // --- FAMILY OVERVIEW (Dashboard home) ---
 
-    // ========== BABY CARE (matcha / soft teal theme) ==========
+    // ===    /** Transaction-level breakdown for childcare events (clear icon, category, quantitative metric, and detail) */
+    function getChildcareEventTransaction(ev, lang, age) {
+      if (!ev) return { iconEmoji: '📝', badgeBg: 'bg-slate-100 text-slate-700 border-slate-200', category: '', metric: '', desc: '' };
+      const isOlder = age != null && age >= 4;
+      const isZh = lang === 'zh';
 
+      if (ev.type === 'feed') {
+        if (ev.feedKind === 'water') {
+          return {
+            iconEmoji: '💧',
+            badgeBg: 'bg-cyan-50 text-cyan-800 border-cyan-200',
+            category: isZh ? '飲水' : 'Hydration',
+            metric: ev.amountMl ? `${ev.amountMl} ml` : (isZh ? '水分攝取' : 'Water'),
+            desc: ev.foodNote || ''
+          };
+        }
+        if (ev.feedKind === 'formula') {
+          return {
+            iconEmoji: '🍼',
+            badgeBg: 'bg-[#EBF2DD] text-[#485B28] border-[#C5D4A8]',
+            category: isZh ? '配方奶' : 'Formula',
+            metric: ev.amountMl ? `${ev.amountMl} ml` : '',
+            desc: ev.foodNote || ''
+          };
+        }
+        if (ev.feedKind === 'breast') {
+          const sideMap = { L: isZh ? '左邊' : 'Left', R: isZh ? '右邊' : 'Right', both: isZh ? '雙邊' : 'Both' };
+          const sideText = sideMap[ev.side] ? ` (${sideMap[ev.side]})` : '';
+          return {
+            iconEmoji: '🤱',
+            badgeBg: 'bg-rose-50 text-rose-800 border-rose-200',
+            category: isZh ? '母乳' : 'Breast milk',
+            metric: ev.durationMin ? `${ev.durationMin} ${isZh ? '分鐘' : 'min'}${sideText}` : (sideText.trim() || ''),
+            desc: ev.foodNote || ''
+          };
+        }
+        if (ev.feedKind === 'breakfast') {
+          return {
+            iconEmoji: '🍳',
+            badgeBg: 'bg-amber-50 text-amber-800 border-amber-200',
+            category: isZh ? '早餐' : 'Breakfast',
+            metric: ev.calories ? `${ev.calories} kcal` : (ev.amountMl ? `${ev.amountMl} ml` : ''),
+            desc: ev.foodNote || ''
+          };
+        }
+        if (ev.feedKind === 'lunch') {
+          return {
+            iconEmoji: '🍱',
+            badgeBg: 'bg-orange-50 text-orange-800 border-orange-200',
+            category: isZh ? '午餐' : 'Lunch',
+            metric: ev.calories ? `${ev.calories} kcal` : (ev.amountMl ? `${ev.amountMl} ml` : ''),
+            desc: ev.foodNote || ''
+          };
+        }
+        if (ev.feedKind === 'dinner') {
+          return {
+            iconEmoji: '🍲',
+            badgeBg: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+            category: isZh ? '晚餐' : 'Dinner',
+            metric: ev.calories ? `${ev.calories} kcal` : (ev.amountMl ? `${ev.amountMl} ml` : ''),
+            desc: ev.foodNote || ''
+          };
+        }
+        if (ev.feedKind === 'snack') {
+          return {
+            iconEmoji: '🍎',
+            badgeBg: 'bg-purple-50 text-purple-800 border-purple-200',
+            category: isZh ? '小食' : 'Snack',
+            metric: ev.calories ? `${ev.calories} kcal` : (ev.amountMl ? `${ev.amountMl} ml` : ''),
+            desc: ev.foodNote || ''
+          };
+        }
+        // solid / mixed / other
+        return {
+          iconEmoji: '🍽️',
+          badgeBg: 'bg-lime-50 text-lime-800 border-lime-200',
+          category: isOlder ? (isZh ? '正餐' : 'Meal') : (isZh ? '固體食物' : 'Solid food'),
+          metric: ev.calories ? `${ev.calories} kcal` : (ev.amountMl ? `${ev.amountMl} ml` : ''),
+          desc: ev.foodNote || ''
+        };
+      }
+
+      if (ev.type === 'nappy') {
+        let iconEmoji = '🧷';
+        let category = isOlder ? (isZh ? '排泄記錄' : 'Excretion') : (isZh ? '換片' : 'Nappy Change');
+        let badgeBg = 'bg-sky-50 text-sky-800 border-sky-200';
+        let metric = '';
+        if (ev.wet && ev.dirty) {
+          iconEmoji = '🚽';
+          category = isOlder ? (isZh ? '排泄 (大小便)' : 'Urine + Stool') : (isZh ? '大小便換片' : 'Wet + Dirty');
+          badgeBg = 'bg-violet-50 text-violet-800 border-violet-200';
+          metric = isZh ? '小便 + 大便' : 'Urine & Stool';
+        } else if (ev.dirty) {
+          iconEmoji = '💩';
+          category = isOlder ? (isZh ? '排便 (大便)' : 'Bowel / Stool') : (isZh ? '大便換片' : 'Dirty Nappy');
+          badgeBg = 'bg-amber-50 text-amber-900 border-amber-200';
+          metric = isZh ? '大便' : 'Stool';
+        } else if (ev.wet) {
+          iconEmoji = '💧';
+          category = isOlder ? (isZh ? '排尿 (小便)' : 'Urination') : (isZh ? '小便換片' : 'Wet Nappy');
+          badgeBg = 'bg-sky-50 text-sky-800 border-sky-200';
+          metric = isZh ? '小便' : 'Urine';
+        }
+        return {
+          iconEmoji,
+          badgeBg,
+          category,
+          metric,
+          desc: ev.notes || ''
+        };
+      }
+
+      if (ev.type === 'sleep') {
+        let dur = '';
+        if (ev.sleepStart && ev.sleepEnd) {
+          const a = new Date(ev.sleepStart).getTime();
+          const b = new Date(ev.sleepEnd).getTime();
+          if (!isNaN(a) && !isNaN(b) && b > a) {
+            const mins = Math.round((b - a) / 60000);
+            dur = mins >= 60 ? (Math.floor(mins / 60) + 'h ' + (mins % 60) + 'm') : (mins + (isZh ? '分鐘' : 'm'));
+          }
+        }
+        const timeSpan = (() => {
+          try {
+            if (ev.sleepStart && ev.sleepEnd) {
+              const s = new Date(ev.sleepStart), e = new Date(ev.sleepEnd);
+              const fmt = d => String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+              return `${fmt(s)} ~ ${fmt(e)}`;
+            }
+          } catch (_) {}
+          return '';
+        })();
+        return {
+          iconEmoji: '🌙',
+          badgeBg: 'bg-indigo-50 text-indigo-800 border-indigo-200',
+          category: isZh ? '睡眠' : 'Sleep',
+          metric: dur || (isZh ? '睡眠時段' : 'Sleep session'),
+          desc: timeSpan || ev.notes || ''
+        };
+      }
+
+      if (ev.type === 'growth') {
+        const bits = [];
+        if (ev.weightKg != null && ev.weightKg !== '') bits.push(`${ev.weightKg} kg`);
+        if (ev.heightCm != null && ev.heightCm !== '') bits.push(`${ev.heightCm} cm`);
+        if (ev.headCm != null && ev.headCm !== '') bits.push(`${isZh ? '頭圍 ' : 'HC '}${ev.headCm} cm`);
+        return {
+          iconEmoji: '📏',
+          badgeBg: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+          category: isZh ? '成長測量' : 'Growth Check',
+          metric: bits.join(' · ') || (isZh ? '體格數值' : 'Measurement'),
+          desc: ev.notes || ''
+        };
+      }
+
+      return { iconEmoji: '📝', badgeBg: 'bg-slate-100 text-slate-700 border-slate-200', category: isZh ? '紀錄' : 'Log', metric: '', desc: ev.notes || '' };
+    }
 
     function BabyCareView({ member, events, family, onSelectMember, onBack, onSave, onDelete, t, lang }) {
       const [dayStr, setDayStr] = useState(getLocalDateString());
       const [viewMode, setViewMode] = useState('day'); // 'day' | 'history'
+      const [historyFilter, setHistoryFilter] = useState('all'); // 'all' | 'feed' | 'nappy' | 'sleep' | 'growth'
+      const [historySearch, setHistorySearch] = useState('');
       const babyMembers = useMemo(() => (family || []).filter(m => isChildcareMember(m, events)), [family, events]);
       const [showCal, setShowCal] = useState(false);
       const [formOpen, setFormOpen] = useState(null);
@@ -2942,6 +3100,22 @@ Parent / Guardian
         return [...memberEvents].sort((a, b) => new Date(b.at) - new Date(a.at));
       }, [memberEvents]);
 
+      // Category & keyword filtered history
+      const filteredHistoryEvents = useMemo(() => {
+        return allSortedEvents.filter(ev => {
+          if (historyFilter !== 'all' && ev.type !== historyFilter) return false;
+          if (historySearch.trim()) {
+            const q = historySearch.toLowerCase();
+            const title = formatBabyEventTitle(ev, lang, memberAge).toLowerCase();
+            const notes = (ev.notes || '').toLowerCase();
+            const tags = (ev.statusTags || []).join(' ').toLowerCase();
+            if (!title.includes(q) && !notes.includes(q) && !tags.includes(q)) return false;
+          }
+          return true;
+        });
+      }, [allSortedEvents, historyFilter, historySearch, lang, memberAge]);
+
+      // Day-level metrics
       const feedCount = dayEvents.filter(e => e.type === 'feed').length;
       const nappyCount = dayEvents.filter(e => e.type === 'nappy').length;
       const sleepCount = dayEvents.filter(e => e.type === 'sleep').length;
@@ -2956,6 +3130,21 @@ Parent / Guardian
           return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
         } catch(_) { return '—'; }
       })() : '—';
+
+      // Total sleep duration for the day
+      const totalSleepMinutes = useMemo(() => {
+        return dayEvents.filter(e => e.type === 'sleep' && e.sleepStart && e.sleepEnd).reduce((sum, e) => {
+          const a = new Date(e.sleepStart).getTime();
+          const b = new Date(e.sleepEnd).getTime();
+          if (!isNaN(a) && !isNaN(b) && b > a) {
+            return sum + Math.round((b - a) / 60000);
+          }
+          return sum;
+        }, 0);
+      }, [dayEvents]);
+      const sleepDurationLabel = totalSleepMinutes > 0
+        ? (Math.floor(totalSleepMinutes / 60) + 'h ' + (totalSleepMinutes % 60) + 'm')
+        : '—';
 
       const growthRecords = useMemo(() => {
         return memberEvents
@@ -3042,10 +3231,12 @@ Parent / Guardian
         else if (tpl === 'b15') onSave({ memberId: member.id, type: 'feed', at, feedKind: 'breast', durationMin: 15 });
         else if (tpl === 'bboth') onSave({ memberId: member.id, type: 'feed', at, feedKind: 'breast', durationMin: 20, side: 'both' });
         else if (tpl === 'solid') onSave({ memberId: member.id, type: 'feed', at, feedKind: 'solid', foodNote: lang === 'zh' ? '正餐' : 'Regular meal' });
-        else if (tpl === 'breakfast') onSave({ memberId: member.id, type: 'feed', at, feedKind: 'breakfast', foodNote: lang === 'zh' ? '早餐' : 'Breakfast' });
-        else if (tpl === 'lunch') onSave({ memberId: member.id, type: 'feed', at, feedKind: 'lunch', foodNote: lang === 'zh' ? '午餐' : 'Lunch' });
-        else if (tpl === 'dinner') onSave({ memberId: member.id, type: 'feed', at, feedKind: 'dinner', foodNote: lang === 'zh' ? '晚餐' : 'Dinner' });
-        else if (tpl === 'snack') onSave({ memberId: member.id, type: 'feed', at, feedKind: 'snack', foodNote: lang === 'zh' ? '點心/小食' : 'Snack' });
+        else if (tpl === 'breakfast') onSave({ memberId: member.id, type: 'feed', at, feedKind: 'breakfast', calories: 400, foodNote: lang === 'zh' ? '早餐' : 'Breakfast' });
+        else if (tpl === 'lunch') onSave({ memberId: member.id, type: 'feed', at, feedKind: 'lunch', calories: 650, foodNote: lang === 'zh' ? '午餐' : 'Lunch' });
+        else if (tpl === 'dinner') onSave({ memberId: member.id, type: 'feed', at, feedKind: 'dinner', calories: 700, foodNote: lang === 'zh' ? '晚餐' : 'Dinner' });
+        else if (tpl === 'snack') onSave({ memberId: member.id, type: 'feed', at, feedKind: 'snack', calories: 200, foodNote: lang === 'zh' ? '點心/小食' : 'Snack' });
+        else if (tpl === 'water250') onSave({ memberId: member.id, type: 'feed', at, feedKind: 'water', amountMl: 250, foodNote: lang === 'zh' ? '飲水 250ml' : 'Water 250ml' });
+        else if (tpl === 'water500') onSave({ memberId: member.id, type: 'feed', at, feedKind: 'water', amountMl: 500, foodNote: lang === 'zh' ? '飲水 500ml' : 'Water 500ml' });
         else if (tpl === 'wet') onSave({ memberId: member.id, type: 'nappy', at, wet: true, dirty: false });
         else if (tpl === 'dirty') onSave({ memberId: member.id, type: 'nappy', at, wet: false, dirty: true });
         else if (tpl === 'both') onSave({ memberId: member.id, type: 'nappy', at, wet: true, dirty: true });
@@ -3059,7 +3250,7 @@ Parent / Guardian
 
       const previewText = (feedCount || nappyCount || sleepCount)
         ? (lang === 'zh'
-            ? `${feedCount} ${isOlder ? '飲食' : '餵食'} · ${nappyCount} ${isOlder ? '排泄' : '換片'}` + (sleepCount ? ` · ${sleepCount} 睡眠` : '')
+            ? `${feedCount} ${isOlder ? '飲食' : '餵哺'} · ${nappyCount} ${isOlder ? '排泄' : '換片'}` + (sleepCount ? ` · ${sleepCount} 睡眠` : '')
             : `${feedCount} ${isOlder ? 'meals' : 'feeds'} · ${nappyCount} ${isOlder ? 'excretion' : 'nappies'}` + (sleepCount ? ` · ${sleepCount} sleep` : ''))
         : (lang === 'zh' ? '今日尚無紀錄' : 'No events today');
 
@@ -3205,34 +3396,42 @@ Parent / Guardian
                 <p className="text-[10px] font-bold uppercase tracking-wide text-[#6B7D4A] mb-2">{t.babySummaryStrip}</p>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   <div className="rounded-xl bg-[#E8EFD9] border border-[#C5D4A8] p-2.5 text-center">
-                    <p className="text-[10px] text-[#6B7D4A] font-semibold">{isOlder ? (lang === 'zh' ? '正餐/小食' : 'Meals/Snacks') : t.babyFeeds}</p>
+                    <p className="text-[10px] text-[#6B7D4A] font-semibold">{isOlder ? (lang === 'zh' ? '正餐/點心' : 'Meals/Snacks') : t.babyFeeds}</p>
                     <p className="text-lg font-bold text-[#3D4828]">{feedCount}</p>
                   </div>
                   <div className="rounded-xl bg-[#E8EFD9] border border-[#C5D4A8] p-2.5 text-center">
-                    <p className="text-[10px] text-[#6B7D4A] font-semibold">{isOlder ? (lang === 'zh' ? '總卡路里' : 'Total kcal') : t.babyTotalMl}</p>
-                    <p className="text-lg font-bold text-[#3D4828]">{isOlder ? (totalKcal ? totalKcal + ' kcal' : '—') : (totalMl ? totalMl + ' ml' : '—')}</p>
+                    <p className="text-[10px] text-[#6B7D4A] font-semibold">{isOlder ? (lang === 'zh' ? '卡路里 / 水分' : 'Calories / Fluid') : t.babyTotalMl}</p>
+                    <p className="text-sm font-bold text-[#3D4828] truncate">
+                      {isOlder
+                        ? [(totalKcal ? totalKcal + ' kcal' : null), (totalMl ? totalMl + ' ml' : null)].filter(Boolean).join(' · ') || '—'
+                        : (totalMl ? totalMl + ' ml' : '—')}
+                    </p>
                   </div>
                   <div className="rounded-xl bg-sky-50 border border-sky-100 p-2.5 text-center">
                     <p className="text-[10px] text-sky-600 font-semibold">{isOlder ? (lang === 'zh' ? '小便 / 大便' : 'Urine / Stool') : (t.babyWetCount + ' / ' + t.babyDirtyCount)}</p>
                     <p className="text-lg font-bold text-sky-900">{wetCount} / {dirtyCount}</p>
                   </div>
-                  <div className="rounded-xl bg-[#F3F6EB] border border-[#C5D4A8] p-2.5 text-center">
-                    <p className="text-[10px] text-[#6B7D4A] font-semibold">{t.babyLastFeed}</p>
-                    <p className="text-lg font-bold text-[#3D4828] font-mono">{lastFeedLabel}</p>
+                  <div className="rounded-xl bg-indigo-50 border border-indigo-100 p-2.5 text-center">
+                    <p className="text-[10px] text-indigo-700 font-semibold">{isOlder ? (lang === 'zh' ? '今日睡眠' : 'Day Sleep') : t.babyLastFeed}</p>
+                    <p className="text-sm font-bold text-indigo-900 font-mono">
+                      {isOlder ? sleepDurationLabel : lastFeedLabel}
+                    </p>
                   </div>
                 </div>
               </div>
 
-              {/* Quick templates */}
+              {/* Quick templates (Age-Tiered) */}
               <div className="space-y-1.5">
                 <p className="text-[10px] font-bold uppercase tracking-wide text-[#6B7D4A] px-0.5">{t.babyQuickTemplates}</p>
                 <div className="flex flex-wrap gap-1.5">
                   {isOlder ? (
                     [
-                      ['breakfast', lang === 'zh' ? '早餐' : 'Breakfast'],
-                      ['lunch', lang === 'zh' ? '午餐' : 'Lunch'],
-                      ['dinner', lang === 'zh' ? '晚餐' : 'Dinner'],
-                      ['snack', lang === 'zh' ? '點心/小食' : 'Snack'],
+                      ['breakfast', lang === 'zh' ? '早餐 (400kcal)' : 'Breakfast (400kcal)'],
+                      ['lunch', lang === 'zh' ? '午餐 (650kcal)' : 'Lunch (650kcal)'],
+                      ['dinner', lang === 'zh' ? '晚餐 (700kcal)' : 'Dinner (700kcal)'],
+                      ['snack', lang === 'zh' ? '小食 (200kcal)' : 'Snack (200kcal)'],
+                      ['water250', lang === 'zh' ? '飲水 250ml' : 'Water 250ml'],
+                      ['water500', lang === 'zh' ? '飲水 500ml' : 'Water 500ml'],
                       ['wet', lang === 'zh' ? '小便' : 'Urine'],
                       ['dirty', lang === 'zh' ? '大便' : 'Stool'],
                       ['both', lang === 'zh' ? '大小便' : 'Urine + Stool'],
@@ -3264,6 +3463,7 @@ Parent / Guardian
                 </div>
               </div>
 
+              {/* Legends */}
               <div className="flex flex-wrap gap-2 text-[10px] font-semibold text-slate-600">
                 <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-[#8B9E6B]" />{t.babyLegendFeed}</span>
                 <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-sky-400" />{t.babyLegendWet}</span>
@@ -3308,76 +3508,154 @@ Parent / Guardian
                           return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
                         } catch(_) { return '--:--'; }
                       })();
+                      const txn = getChildcareEventTransaction(ev, lang, memberAge);
                       const tags = (ev.statusTags || []).slice(0, 3);
                       return (
                         <button key={ev.id} type="button" onClick={() => setDetail(ev)}
-                          className="relative w-full flex items-start gap-3 py-2.5 text-left hover:bg-[#E8EFD9]/60 rounded-xl transition">
-                          <span className={`relative z-10 w-8 h-8 rounded-full flex items-center justify-center text-white shrink-0 shadow-sm ${eventDotClass(ev)}`}>
-                            <Icon name={ev.type === 'feed' ? 'Droplets' : ev.type === 'sleep' ? 'Clock' : ev.type === 'growth' ? 'Activity' : 'Baby'} className="w-3.5 h-3.5" />
+                          className="relative w-full flex items-start gap-3 p-3 text-left bg-[#FDFEFA] hover:bg-[#F3F6EB] border border-[#E8EFD9] rounded-2xl transition shadow-xs">
+                          <span className="w-10 h-10 rounded-2xl flex items-center justify-center text-lg shrink-0 shadow-xs bg-white border border-[#C5D4A8]">
+                            {txn.iconEmoji}
                           </span>
-                          <div className="min-w-0 flex-1 pt-0.5">
-                            <div className="flex items-center gap-2 flex-wrap">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-1 flex-wrap">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${txn.badgeBg}`}>
+                                  {txn.category}
+                                </span>
+                                {txn.metric && (
+                                  <span className="text-xs font-bold text-slate-800">
+                                    {txn.metric}
+                                  </span>
+                                )}
+                              </div>
                               <span className="text-[11px] font-mono font-bold text-[#5C6B3A]">{tm}</span>
-                              <span className="text-xs font-semibold text-slate-800">{formatBabyEventTitle(ev, lang, memberAge)}</span>
                             </div>
+                            {(txn.desc || ev.notes || ev.foodNote) && (
+                              <p className="text-xs text-slate-600 mt-1 line-clamp-2">
+                                {[txn.desc, ev.notes].filter(Boolean).join(' · ')}
+                              </p>
+                            )}
                             {tags.length > 0 && (
-                              <div className="flex flex-wrap gap-1 mt-1">
+                              <div className="flex flex-wrap gap-1 mt-1.5">
                                 {tags.map(tg => (
-                                  <span key={tg} className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-100">{tg}</span>
+                                  <span key={tg} className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                                    {tg}
+                                  </span>
                                 ))}
                               </div>
                             )}
-                            {ev.notes && <p className="text-[11px] text-slate-500 mt-0.5 truncate">{ev.notes}</p>}
                           </div>
-                          <Icon name="ChevronRight" className="w-4 h-4 text-slate-300 mt-1.5 shrink-0" />
+                          <Icon name="ChevronRight" className="w-4 h-4 text-slate-300 mt-2 shrink-0" />
                         </button>
                       );
-                    })}
-                  </div>
+                    })}</div>
                 )}
               </div>
             </>
           ) : (
-            /* All History List View */
+            /* All History List View with Search & Filters */
             <div className="bg-white rounded-2xl border border-[#C5D4A8] p-4 shadow-sm space-y-3">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
                 <h3 className="text-sm font-bold text-slate-800 flex items-center gap-2">
                   <Icon name="Clock" className="w-4 h-4 text-[#8B9E6B]" />
-                  {t.childcareHistory || (lang === 'zh' ? '全部歷史紀錄' : 'All Historical Logs')} ({allSortedEvents.length})
+                  {t.childcareHistory || (lang === 'zh' ? '全部歷史紀錄' : 'All Historical Logs')}
                 </h3>
+                <span className="text-xs font-semibold text-[#5C6B3A]">
+                  {filteredHistoryEvents.length} / {allSortedEvents.length} {lang === 'zh' ? '筆紀錄' : 'logs'}
+                </span>
               </div>
 
-              {allSortedEvents.length === 0 ? (
-                <p className="text-xs text-slate-400 italic py-6 text-center">{lang === 'zh' ? '尚未有任何紀錄' : 'No records yet'}</p>
+              {/* Search input */}
+              <div className="relative">
+                <input
+                  type="text"
+                  value={historySearch}
+                  onChange={e => setHistorySearch(e.target.value)}
+                  placeholder={lang === 'zh' ? '搜尋關鍵字、食物、排泄症狀備註...' : 'Search logs, meals, excretion tags...'}
+                  className="w-full bg-[#FBFDF8] border border-[#C5D4A8] rounded-xl px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-[#8B9E6B]"
+                />
+                {historySearch && (
+                  <button type="button" onClick={() => setHistorySearch('')} className="absolute right-2.5 top-2 text-slate-400">
+                    <Icon name="X" className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              {/* Category Filter Chips */}
+              <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
+                {[
+                  ['all', lang === 'zh' ? '全部' : 'All'],
+                  ['feed', isOlder ? (lang === 'zh' ? '飲食/水分' : 'Meals/Drinks') : (lang === 'zh' ? '餵哺' : 'Feeds')],
+                  ['nappy', isOlder ? (lang === 'zh' ? '排泄' : 'Excretion') : (lang === 'zh' ? '換片' : 'Nappies')],
+                  ['sleep', lang === 'zh' ? '睡眠' : 'Sleep'],
+                  ['growth', lang === 'zh' ? '生長' : 'Growth']
+                ].map(([fKey, fLab]) => (
+                  <button
+                    key={fKey}
+                    type="button"
+                    onClick={() => setHistoryFilter(fKey)}
+                    className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition ${
+                      historyFilter === fKey
+                        ? 'bg-[#7A8F58] text-white shadow-sm'
+                        : 'bg-[#F3F6EB] text-[#5C6B3A] hover:bg-[#E8EFD9]'
+                    }`}
+                  >
+                    {fLab}
+                  </button>
+                ))}
+              </div>
+
+              {/* History Items */}
+              {filteredHistoryEvents.length === 0 ? (
+                <p className="text-xs text-slate-400 italic py-6 text-center">
+                  {historySearch || historyFilter !== 'all'
+                    ? (lang === 'zh' ? '沒有符合篩選條件的紀錄' : 'No matching records found')
+                    : (lang === 'zh' ? '尚未有任何紀錄' : 'No records yet')}
+                </p>
               ) : (
                 <div className="space-y-2 max-h-[70vh] overflow-y-auto pr-1">
-                  {allSortedEvents.map(ev => {
+                  {filteredHistoryEvents.map(ev => {
                     const dt = ev.at ? new Date(ev.at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '--';
+                    const txn = getChildcareEventTransaction(ev, lang, memberAge);
                     const tags = (ev.statusTags || []).slice(0, 3);
                     return (
                       <button key={ev.id} type="button" onClick={() => setDetail(ev)}
-                        className="w-full text-left p-3 rounded-xl border border-[#E8EFD9] hover:bg-[#F3F6EB] transition flex items-start gap-3">
-                        <span className={`w-7 h-7 rounded-full flex items-center justify-center text-white shrink-0 shadow-sm mt-0.5 ${eventDotClass(ev)}`}>
-                          <Icon name={ev.type === 'feed' ? 'Droplets' : ev.type === 'sleep' ? 'Clock' : ev.type === 'growth' ? 'Activity' : 'Baby'} className="w-3.5 h-3.5" />
+                        className="w-full text-left p-3 rounded-2xl border border-[#E8EFD9] bg-[#FDFEFA] hover:bg-[#F3F6EB] transition flex items-start gap-3 shadow-xs">
+                        <span className="w-10 h-10 rounded-2xl flex items-center justify-center text-lg shrink-0 shadow-xs bg-white border border-[#C5D4A8]">
+                          {txn.iconEmoji}
                         </span>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-1 flex-wrap">
-                            <span className="text-xs font-bold text-slate-800">{formatBabyEventTitle(ev, lang, memberAge)}</span>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${txn.badgeBg}`}>
+                                {txn.category}
+                              </span>
+                              {txn.metric && (
+                                <span className="text-xs font-bold text-slate-800">
+                                  {txn.metric}
+                                </span>
+                              )}
+                            </div>
                             <span className="text-[10px] text-[#5C6B3A] font-mono">{dt}</span>
                           </div>
+                          {(txn.desc || ev.notes) && (
+                            <p className="text-xs text-slate-600 mt-1 line-clamp-2">
+                              {[txn.desc, ev.notes].filter(Boolean).join(' · ')}
+                            </p>
+                          )}
                           {tags.length > 0 && (
-                            <div className="flex flex-wrap gap-1 mt-1">
+                            <div className="flex flex-wrap gap-1 mt-1.5">
                               {tags.map(tg => (
-                                <span key={tg} className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-100">{tg}</span>
+                                <span key={tg} className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                                  {tg}
+                                </span>
                               ))}
                             </div>
                           )}
-                          {ev.notes && <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-2">{ev.notes}</p>}
                         </div>
                       </button>
                     );
-                  })}
-                </div>
+                  })}</div>
               )}
             </div>
           )}
@@ -3434,6 +3712,7 @@ Parent / Guardian
             </div>
           )}
 
+          {/* Event Detail Popover */}
           {detail && (
             <div className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center bg-black/40 p-3" onClick={() => setDetail(null)}>
               <div className="bg-white rounded-2xl w-full max-w-md p-5 space-y-3 shadow-xl border border-[#C5D4A8]" onClick={e => e.stopPropagation()}>
@@ -3601,6 +3880,7 @@ Parent / Guardian
                         ['lunch', lang === 'zh' ? '午餐' : 'Lunch'],
                         ['dinner', lang === 'zh' ? '晚餐' : 'Dinner'],
                         ['snack', lang === 'zh' ? '點心/小食' : 'Snack'],
+                        ['water', lang === 'zh' ? '飲水/水分' : 'Water/Drink'],
                         ['other', lang === 'zh' ? '其他' : 'Other']
                       ].map(([k, lab]) => (
                         <button key={k} type="button" onClick={() => setFeedKind(k)}
@@ -3621,19 +3901,20 @@ Parent / Guardian
                   </div>
                 </div>
 
-                {isOlder && (
+                {isOlder && feedKind !== 'water' && (
                   <label className="block text-xs font-semibold text-slate-600">
                     {t.caloriesLabel || (lang === 'zh' ? '卡路里 (kcal)' : 'Calories (kcal)')}
                     <input type="number" min="0" step="1" value={calories} onChange={e => setCalories(e.target.value)} className="mt-1 w-full border border-[#C5D4A8] rounded-xl px-3 py-2 text-sm" placeholder="e.g. 450" />
                   </label>
                 )}
 
-                {!isOlder && (feedKind === 'formula' || feedKind === 'mixed' || feedKind === 'other') && (
+                {/* Water/Fluid intake volume for both infants and older children */}
+                {(!isOlder && (feedKind === 'formula' || feedKind === 'mixed' || feedKind === 'other')) || (isOlder && (feedKind === 'water' || feedKind === 'other')) ? (
                   <label className="block text-xs font-semibold text-slate-600">
-                    {t.babyAmountMl}
-                    <input type="number" min="0" step="1" value={amountMl} onChange={e => setAmountMl(e.target.value)} className="mt-1 w-full border border-[#C5D4A8] rounded-xl px-3 py-2 text-sm" placeholder="120" />
+                    {t.babyAmountMl || (lang === 'zh' ? '攝取量/飲水量 (ml)' : 'Amount (ml)')}
+                    <input type="number" min="0" step="1" value={amountMl} onChange={e => setAmountMl(e.target.value)} className="mt-1 w-full border border-[#C5D4A8] rounded-xl px-3 py-2 text-sm" placeholder="250" />
                   </label>
-                )}
+                ) : null}
 
                 {!isOlder && (feedKind === 'breast' || feedKind === 'mixed') && (
                   <>
@@ -3655,7 +3936,7 @@ Parent / Guardian
 
                 <label className="block text-xs font-semibold text-slate-600">
                   {t.babyFoodNote}
-                  <input type="text" value={foodNote} onChange={e => setFoodNote(e.target.value)} className="mt-1 w-full border border-[#C5D4A8] rounded-xl px-3 py-2 text-sm" placeholder={lang === 'zh' ? '食物內容、水分或備註' : 'Food details, water, or notes'} />
+                  <input type="text" value={foodNote} onChange={e => setFoodNote(e.target.value)} className="mt-1 w-full border border-[#C5D4A8] rounded-xl px-3 py-2 text-sm" placeholder={lang === 'zh' ? '食物內容、水分或備註' : 'Food details, drink type, or notes'} />
                 </label>
               </>
             )}
@@ -3734,12 +4015,7 @@ Parent / Guardian
               {lang === 'zh' ? '備註' : 'Notes'}
               <input type="text" value={notes} onChange={e => setNotes(e.target.value)} className="mt-1 w-full border border-[#C5D4A8] rounded-xl px-3 py-2 text-sm" />
             </label>
-            <button type="submit" className="w-full min-h-[44px] bg-[#7A8F58] hover:bg-[#5C6B3A] text-white font-semibold text-sm rounded-xl">{t.babySaveEvent}</button>
-          </form>
-        </div>
-      );
-    }
-function FamilyOverview({ family, cases, medicines, logs, babyEvents, onOpenMember, onOpenAddMember, onRecordIntake, onSkipMed, formatTemp, t, lang }) {
+            <button type="submit" className="w-full min-h-[44px] bg-[#7A8F58] hover:bg-[#5C6B3A] text-white font-semibold text-sm rounded-xl">{t.babySaveEvfunction FamilyOverview({ family, cases, medicines, logs, babyEvents, onOpenMember, onOpenAddMember, onRecordIntake, onSkipMed, formatTemp, t, lang }) {
       const todayStr = getLocalDateString();
 
       if (!family || family.length === 0) {
