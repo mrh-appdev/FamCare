@@ -137,11 +137,11 @@
     const { useState, useEffect, useMemo, Component, useRef } = React;
 
     // --- VERSION CONTROLS & METADATA ---
-    const APP_VERSION = 'v4.0.2';
+    const APP_VERSION = 'v4.0.3';
     // Set when Google Form is ready, e.g. 'https://forms.gle/...'
     const BUG_REPORT_FORM_URL = '';
     const APP_RELEASE_DATE = '2026-11-30';
-    const APP_BUILD_ID = 'bld-20261130-v402';
+    const APP_BUILD_ID = 'bld-20261130-v403';
 
     function hasValidTemp(val) {
       return val !== null && val !== undefined && val !== '' && !isNaN(Number(val));
@@ -618,7 +618,7 @@
     }
 
     // ========== SERVICE WORKER (real PWA offline) ==========
-    const SW_VERSION = 'famcare-v4.0.2';
+    const SW_VERSION = 'famcare-v4.0.3';
     function registerFamCareServiceWorker() {
       if (!('serviceWorker' in navigator)) return;
       // Prefer real sw.js on the same origin (required for reliable PWA install)
@@ -948,7 +948,47 @@
         reportBug: "Report a bug",
         reportBugDesc: "Tell us if something is not working. A feedback form will open in your browser.",
         reportBugSoon: "Feedback form link coming soon. Please check back after the next update.",
+
         reportBugOpen: "Open feedback form",
+        tutorialTitle: "Quick start guide",
+        tutorialSkip: "Skip guide",
+        tutorialNext: "Next",
+        tutorialBack: "Back",
+        tutorialDone: "Got it",
+        tutorialProgress: "Step {n} of {total}",
+        tutorialReplay: "Replay app guide",
+        tutorialReplayBaby: "Replay baby care guide",
+        tutorialReplayHint: "You can open these guides again any time.",
+        tut1Title: "Welcome",
+        tut1Body: "This short guide covers the basics: home dashboard, family members, illness cases, and medicines. You can skip it and reopen it later from Settings → User manual.",
+        tut2Title: "Family dashboard",
+        tut2Body: "The home tab shows every family member. Tap a card to open that person’s care page. Cards highlight active illness and the next medicine dose still due today.",
+        tut3Title: "Member care page",
+        tut3Body: "Inside a member page you see Today’s Care (medicines still due), active cases, and recent activity. Use the buttons to log a new illness or open their profile.",
+        tut4Title: "Members",
+        tut4Body: "Add people in Settings or from the family overview. Include date of birth so age stays accurate. Open a profile to edit details or remove a member (PIN may be required).",
+        tut5Title: "Illness cases",
+        tut5Body: "The Cases tab lists illness records. Filter by member or status. Open a case to see visits, vitals, symptoms, and prescribed medicines on one timeline.",
+        tut6Title: "Add & edit records",
+        tut6Body: "From a case you can add temperature or symptom logs, clinic visits, and medicines. Swipe or use edit/delete where available. Sensitive deletes may ask for your PIN.",
+        tut7Title: "Medicines",
+        tut7Body: "The Medicines tab shows prescriptions. Each dose has its own time for today. Mark Taken or Skip; undo if you tapped by mistake. Outstanding doses show as due or late.",
+        tut8Title: "Settings & backup",
+        tut8Body: "In Settings: manage members, set a 6-digit PIN, check for updates, and export or import JSON backups. Keep regular backups — data stays only on this device.",
+        tut9Title: "You’re ready",
+        tut9Body: "That’s the core flow. Explore at your own pace. Reopen this guide any time from Settings → User manual.",
+        babyTutTitle: "Baby care guide",
+        babyTut1Title: "Baby care",
+        babyTut1Body: "This page is for children under 6. Log feeds, nappy changes, sleep, and growth. Everything is stored offline on this device.",
+        babyTut2Title: "Pick a day",
+        babyTut2Body: "Use the date row or open the calendar to move between days. Today’s summary shows feeds, milk total, nappies, and last feed time.",
+        babyTut3Title: "Add records",
+        babyTut3Body: "Use the four buttons (or quick templates) to log feed, nappy, sleep, or growth. Nappy status tags and notes are optional.",
+        babyTut4Title: "Timeline",
+        babyTut4Body: "Events appear on the day timeline. Tap one to see details, then edit or delete. Growth history shows a table and a simple weight trend when enough points exist.",
+        babyTut5Title: "All set",
+        babyTut5Body: "You can reopen this short guide from Settings → User manual whenever you need it.",
+
         installedVersion: "Installed Version",
         releaseDate: "Release Date",
         buildId: "Build ID",
@@ -1197,7 +1237,47 @@
         reportBug: "回報問題",
         reportBugDesc: "如發現錯誤或異常，歡迎透過表單告訴我們（將在瀏覽器開啟）。",
         reportBugSoon: "意見回報表單連結即將提供，請留意後續更新。",
+
         reportBugOpen: "開啟回報表單",
+        tutorialTitle: "快速入門導覽",
+        tutorialSkip: "略過導覽",
+        tutorialNext: "下一步",
+        tutorialBack: "上一步",
+        tutorialDone: "完成",
+        tutorialProgress: "第 {n} / {total} 步",
+        tutorialReplay: "重播應用程式導覽",
+        tutorialReplayBaby: "重播嬰兒照顧導覽",
+        tutorialReplayHint: "之後可在設定 → 使用說明再次開啟。",
+        tut1Title: "歡迎",
+        tut1Body: "本導覽介紹主頁、家庭成員、病情個案與藥物基本操作。可略過，之後在「設定 → 使用說明」重新開啟。",
+        tut2Title: "家庭總覽",
+        tut2Body: "主頁顯示每位成員。點卡片進入個人照顧頁。卡片會提示活躍病情，以及今日尚未服用的下一劑藥物。",
+        tut3Title: "個人照顧頁",
+        tut3Body: "內有「今日照顧」（尚餘藥物）、活躍個案與近期動態。可新增病情或查看個人檔案。",
+        tut4Title: "成員管理",
+        tut4Body: "在設定或家庭總覽新增成員。建議填寫出生日期以自動計算年齡。可在檔案中編輯或刪除（敏感操作可能需 PIN）。",
+        tut5Title: "病情個案",
+        tut5Body: "「患病記錄」分頁列出個案，可依成員或狀態篩選。開啟個案可查看診症、體溫／症狀與處方藥時間軸。",
+        tut6Title: "新增與編輯紀錄",
+        tut6Body: "在個案中可加入體溫或症狀、診症與藥物。支援編輯／刪除；刪除等操作可能需輸入 PIN。",
+        tut7Title: "藥物",
+        tut7Body: "「用藥提醒」顯示處方。每一劑有獨立時間；可標記已服、略過或撤銷。未處理的劑次會顯示待服或遲到。",
+        tut8Title: "設定與備份",
+        tut8Body: "設定頁可管理成員、6 位 PIN、檢查更新，以及匯出／匯入 JSON 備份。資料只存在本機，請定期備份。",
+        tut9Title: "可以開始了",
+        tut9Body: "以上是核心流程。之後可隨時在「設定 → 使用說明」重看本導覽。",
+        babyTutTitle: "嬰兒照顧導覽",
+        babyTut1Title: "嬰兒照顧",
+        babyTut1Body: "本頁供約 6 歲以下使用，可記錄餵食、換片、睡眠與生長。資料離線保存在本機。",
+        babyTut2Title: "選擇日期",
+        babyTut2Body: "用日期列或月曆切換日子。今日概覽顯示餵食次數、總奶量、換片與上次餵食時間。",
+        babyTut3Title: "新增紀錄",
+        babyTut3Body: "用四個按鈕或快速模板記錄餵食、換片、睡眠或生長。換片可選情況標籤與備註。",
+        babyTut4Title: "時間軸",
+        babyTut4Body: "當日事件顯示在時間軸。點選可查看詳情、編輯或刪除。生長資料會以表格顯示，體重點足夠時有簡單趨勢。",
+        babyTut5Title: "完成",
+        babyTut5Body: "之後可在「設定 → 使用說明」再次開啟此短導覽。",
+
         installedVersion: "目前安裝版本",
         releaseDate: "發佈日期",
         buildId: "版本編號",
@@ -1395,15 +1475,33 @@
       // Onboarding / first-run / version update
       const [showOnboarding, setShowOnboarding] = useState(false);
       const [onboardStep, setOnboardStep] = useState('welcome');
+      const [showAppTutorial, setShowAppTutorial] = useState(false);
+      const [showBabyTutorial, setShowBabyTutorial] = useState(false);
       // Decide onboarding after DB ready
       useEffect(() => {
         if (!dbReady) return;
         (async () => {
           const onboarded = await idbGet('fam_health_onboarded');
           const lastVer = await idbGet('fam_health_last_onboard_ver');
-          if (!onboarded || lastVer !== APP_VERSION) setShowOnboarding(true);
+          if (!onboarded || lastVer !== APP_VERSION) {
+            setShowOnboarding(true);
+          } else {
+            const tutDone = await idbGet('fam_health_tutorial_done');
+            if (!tutDone) setShowAppTutorial(true);
+          }
         })();
       }, [dbReady]);
+
+      const completeAppTutorial = async () => {
+        setShowAppTutorial(false);
+        try { await idbSet('fam_health_tutorial_done', true); } catch (_) {}
+      };
+      const completeBabyTutorial = async () => {
+        setShowBabyTutorial(false);
+        try { await idbSet('fam_health_baby_tutorial_done', true); } catch (_) {}
+      };
+      const openAppTutorial = () => setShowAppTutorial(true);
+      const openBabyTutorial = () => setShowBabyTutorial(true);
 
       const t = TRANSLATIONS[lang] || TRANSLATIONS.en;
 
@@ -1608,6 +1706,12 @@
         setBabyCareMemberId(memberId);
         setShowBabyCare(true);
         setSelectedCaseId(null);
+        (async () => {
+          try {
+            const done = await idbGet('fam_health_baby_tutorial_done');
+            if (!done) setShowBabyTutorial(true);
+          } catch (_) {}
+        })();
       };
 
       const handleSaveBabyEvent = (ev) => {
@@ -2412,6 +2516,8 @@ Parent / Guardian
                       idbSet('fam_health_autocheck', !!val);
                     }}
                     onNotify={showToast}
+                    onOpenAppTutorial={openAppTutorial}
+                    onOpenBabyTutorial={openBabyTutorial}
                     t={t}
                     lang={lang}
                   />
@@ -2676,6 +2782,14 @@ Parent / Guardian
             />
           )}
 
+
+          {showAppTutorial && !showOnboarding && (
+            <TutorialOverlay kind="app" t={t} lang={lang} onClose={completeAppTutorial} />
+          )}
+          {showBabyTutorial && (
+            <TutorialOverlay kind="baby" t={t} lang={lang} onClose={completeBabyTutorial} />
+          )}
+
           {showOnboarding && (
             <OnboardingModal
               step={onboardStep}
@@ -2686,6 +2800,10 @@ Parent / Guardian
               hasExistingData={family.length > 0 || cases.length > 0 || Boolean(securityPin)}
               securityPin={securityPin}
               onClose={() => setShowOnboarding(false)}
+              onStartAppTutorial={() => {
+                // After setup, show app guide once unless already completed
+                setTimeout(() => setShowAppTutorial(true), 300);
+              }}
               onWipeAndStartNew={async () => {
                 setFamily([]);
                 setCases([]);
@@ -4470,6 +4588,82 @@ Parent / Guardian
       );
     }
 
+
+    function TutorialOverlay({ kind, t, lang, onClose }) {
+      const appSteps = [
+        { title: t.tut1Title, body: t.tut1Body, icon: 'Sparkles' },
+        { title: t.tut2Title, body: t.tut2Body, icon: 'Activity' },
+        { title: t.tut3Title, body: t.tut3Body, icon: 'User' },
+        { title: t.tut4Title, body: t.tut4Body, icon: 'Plus' },
+        { title: t.tut5Title, body: t.tut5Body, icon: 'FileText' },
+        { title: t.tut6Title, body: t.tut6Body, icon: 'Edit3' },
+        { title: t.tut7Title, body: t.tut7Body, icon: 'Pill' },
+        { title: t.tut8Title, body: t.tut8Body, icon: 'Settings' },
+        { title: t.tut9Title, body: t.tut9Body, icon: 'CheckCircle2' }
+      ];
+      const babySteps = [
+        { title: t.babyTut1Title, body: t.babyTut1Body, icon: 'Baby' },
+        { title: t.babyTut2Title, body: t.babyTut2Body, icon: 'Clock' },
+        { title: t.babyTut3Title, body: t.babyTut3Body, icon: 'Plus' },
+        { title: t.babyTut4Title, body: t.babyTut4Body, icon: 'Activity' },
+        { title: t.babyTut5Title, body: t.babyTut5Body, icon: 'CheckCircle2' }
+      ];
+      const steps = kind === 'baby' ? babySteps : appSteps;
+      const [idx, setIdx] = useState(0);
+      const total = steps.length;
+      const step = steps[idx] || steps[0];
+      const isLast = idx >= total - 1;
+      const isBaby = kind === 'baby';
+      const accent = isBaby ? 'bg-[#7A8F58] hover:bg-[#5C6B3A]' : 'bg-sakura-400 hover:bg-sakura-500';
+      const soft = isBaby ? 'from-[#E8EFD9] via-[#F3F6EB] to-white border-[#C5D4A8]' : 'from-sakura-50 via-[#FFF5F3] to-white border-sakura-100';
+      const progressLabel = (t.tutorialProgress || 'Step {n} of {total}').replace('{n}', String(idx + 1)).replace('{total}', String(total));
+
+      return (
+        <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-black/45 p-3 modal-backdrop" onClick={onClose}>
+          <div
+            className={`bg-white rounded-t-3xl sm:rounded-2xl max-w-md w-full shadow-2xl border overflow-hidden ${isBaby ? 'border-[#C5D4A8]' : 'border-sakura-100'}`}
+            onClick={e => e.stopPropagation()}
+          >
+            <div className={`px-5 py-4 bg-gradient-to-r ${soft} border-b`}>
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <p className={`text-[10px] font-bold uppercase tracking-wide ${isBaby ? 'text-[#6B7D4A]' : 'text-sakura-600'}`}>
+                  {isBaby ? t.babyTutTitle : t.tutorialTitle}
+                </p>
+                <button type="button" onClick={onClose} className="text-[11px] font-semibold text-slate-500 hover:text-slate-700 px-2 py-1 rounded-lg">
+                  {t.tutorialSkip}
+                </button>
+              </div>
+              <div className="flex gap-1 mb-3">
+                {steps.map((_, i) => (
+                  <div key={i} className={`h-1.5 flex-1 rounded-full transition ${i <= idx ? (isBaby ? 'bg-[#7A8F58]' : 'bg-sakura-400') : 'bg-slate-200'}`} />
+                ))}
+              </div>
+              <p className="text-[11px] text-slate-500 font-medium">{progressLabel}</p>
+            </div>
+            <div className="px-5 py-5 space-y-3">
+              <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${isBaby ? 'bg-[#E8EFD9] text-[#5C6B3A]' : 'bg-sakura-100 text-sakura-600'}`}>
+                <Icon name={step.icon} className="w-6 h-6" />
+              </div>
+              <h3 className="text-base font-bold text-slate-900">{step.title}</h3>
+              <p className="text-sm text-slate-600 leading-relaxed">{step.body}</p>
+            </div>
+            <div className="px-5 pb-5 flex items-center gap-2 modal-footer-safe">
+              {idx > 0 ? (
+                <button type="button" onClick={() => setIdx(i => Math.max(0, i - 1))}
+                  className="min-h-[44px] px-4 rounded-xl text-xs font-semibold border border-slate-200 text-slate-600 bg-white">
+                  {t.tutorialBack}
+                </button>
+              ) : <div className="flex-1" />}
+              <button type="button" onClick={() => { if (isLast) onClose(); else setIdx(i => i + 1); }}
+                className={`flex-1 min-h-[44px] rounded-xl text-xs font-semibold text-white ${accent}`}>
+                {isLast ? t.tutorialDone : t.tutorialNext}
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     // --- CONFIG & SETTINGS VIEW WITH VERSION CONTROL & CHECK UPDATES ---
     function ConfigView({ 
       family, cases, logs, medicines, securityPin, autoBackupEnabled, 
@@ -4477,7 +4671,7 @@ Parent / Guardian
       onOpenAddMember, onOpenMemberProfile, onEditMember,
       appVersion, releaseDate, buildId, updateStatus, availableVersion,
       onCheckUpdates, onApplyUpdate, autoCheckUpdates, onToggleAutoCheck,
-      onNotify, t, lang 
+      onNotify, onOpenAppTutorial, onOpenBabyTutorial, t, lang 
     }) {
       return (
         <div className="space-y-6">
@@ -4753,6 +4947,17 @@ Parent / Guardian
                 <li>{lang === "zh" ? "以日期瀏覽時間軸；有兩位以上幼童時可在頂部切換成員。" : "Browse by day on the timeline; switch children in the top bar when more than one is under 6."}</li>
                 <li>{lang === "zh" ? "生長紀錄會顯示表格；有足夠體重點時會顯示簡單趨勢。" : "Growth entries appear in a table; a simple weight trend shows when enough points exist."}</li>
               </ul>
+              <div className="pt-3 space-y-2 border-t border-sakura-100">
+                <p className="text-[11px] text-slate-500">{t.tutorialReplayHint}</p>
+                <button type="button" onClick={() => onOpenAppTutorial && onOpenAppTutorial()}
+                  className="w-full min-h-[44px] rounded-xl text-xs font-semibold bg-sakura-50 hover:bg-sakura-100 text-sakura-700 border border-sakura-200 flex items-center justify-center gap-2">
+                  <Icon name="Sparkles" className="w-4 h-4" />{t.tutorialReplay}
+                </button>
+                <button type="button" onClick={() => onOpenBabyTutorial && onOpenBabyTutorial()}
+                  className="w-full min-h-[44px] rounded-xl text-xs font-semibold bg-[#E8EFD9] hover:bg-[#D4E0B8] text-[#5C6B3A] border border-[#C5D4A8] flex items-center justify-center gap-2">
+                  <Icon name="Baby" className="w-4 h-4" />{t.tutorialReplayBaby}
+                </button>
+              </div>
             </div>
           </div>
 
@@ -6631,7 +6836,7 @@ Parent / Guardian
       step, setStep, lang, setLang, t, 
       onClose, onStartTrial, onStartFresh, onOpenImport, onClearPin,
       onWipeAndStartNew, onSaveWizardMember, onSaveWizardPin,
-      hasExistingData, securityPin
+      hasExistingData, securityPin, onStartAppTutorial
     }) {
       const [showUpdates, setShowUpdates] = useState(false);
       const [showLimits, setShowLimits] = useState(false);
@@ -6678,6 +6883,7 @@ Parent / Guardian
         idbSet('fam_health_onboarded', true);
         idbSet('fam_health_last_onboard_ver', APP_VERSION);
         onClose();
+        if (typeof onStartAppTutorial === 'function') onStartAppTutorial();
       };
 
       const startNewSetupFlow = async () => {
