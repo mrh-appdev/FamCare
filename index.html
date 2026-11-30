@@ -137,9 +137,9 @@
     const { useState, useEffect, useMemo, Component, useRef } = React;
 
     // --- VERSION CONTROLS & METADATA ---
-    const APP_VERSION = 'v3.9.4';
+    const APP_VERSION = 'v4.0.0';
     const APP_RELEASE_DATE = '2026-11-30';
-    const APP_BUILD_ID = 'bld-20261130-v394';
+    const APP_BUILD_ID = 'bld-20261130-v400';
 
     function hasValidTemp(val) {
       return val !== null && val !== undefined && val !== '' && !isNaN(Number(val));
@@ -424,7 +424,8 @@
     /** Members under 5 years (Baby care module gate). */
     function isBabyMember(mem) {
       const age = getMemberAge(mem);
-      return age != null && age < 5;
+      // Ages 0–5 inclusive (under 6 years)
+      return age != null && age >= 0 && age < 6;
     }
 
     function formatMemberAgeLabel(mem, lang) {
@@ -615,7 +616,7 @@
     }
 
     // ========== SERVICE WORKER (real PWA offline) ==========
-    const SW_VERSION = 'famcare-v3.9.4';
+    const SW_VERSION = 'famcare-v4.0.0';
     function registerFamCareServiceWorker() {
       if (!('serviceWorker' in navigator)) return;
       // Prefer real sw.js on the same origin (required for reliable PWA install)
@@ -2243,6 +2244,8 @@ Parent / Guardian
                   <BabyCareView
                     member={family.find(f => f.id === babyCareMemberId) || currentMember}
                     events={babyEvents}
+                    family={family}
+                    onSelectMember={(id) => { setBabyCareMemberId(id); setSelectedMemberId(id); setDashboardFocus(id); }}
                     onBack={() => { setShowBabyCare(false); setBabyCareMemberId(null); }}
                     onSave={handleSaveBabyEvent}
                     onDelete={handleDeleteBabyEvent}
@@ -2275,6 +2278,7 @@ Parent / Guardian
                     memberMeds={medicines.filter(m => cases.filter(c => c.memberId === dashboardFocus).map(c => c.id).includes(m.caseId))}
                     cases={cases}
                     logs={logs}
+                    babyEvents={babyEvents}
                     onBackToFamily={() => setDashboardFocus(null)}
                     onSelectCase={setSelectedCaseId}
                     onOpenCreateCase={() => {
@@ -2754,8 +2758,9 @@ Parent / Guardian
     // ========== BABY CARE (matcha / soft teal theme) ==========
 
 
-    function BabyCareView({ member, events, onBack, onSave, onDelete, t, lang }) {
+    function BabyCareView({ member, events, family, onSelectMember, onBack, onSave, onDelete, t, lang }) {
       const [dayStr, setDayStr] = useState(getLocalDateString());
+      const babyMembers = useMemo(() => (family || []).filter(m => isBabyMember(m)), [family]);
       const [showCal, setShowCal] = useState(false);
       const [formOpen, setFormOpen] = useState(null);
       const [editing, setEditing] = useState(null);
@@ -2920,6 +2925,26 @@ Parent / Guardian
             </div>
           </div>
 
+          {/* Member switcher when 2+ children under 6 */}
+          {babyMembers.length >= 2 && (
+            <div className="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
+              {babyMembers.map(m => {
+                const sel = m.id === member.id;
+                return (
+                  <button key={m.id} type="button" onClick={() => onSelectMember && onSelectMember(m.id)}
+                    className={`shrink-0 inline-flex items-center gap-2 px-3 py-2 rounded-full text-xs font-semibold border transition ${
+                      sel
+                        ? 'bg-[#7A8F58] text-white border-[#7A8F58] shadow-sm'
+                        : 'bg-white text-[#5C6B3A] border-[#C5D4A8] hover:bg-[#E8EFD9]'
+                    }`}>
+                    <span className={`w-6 h-6 rounded-full flex items-center justify-center text-sm ${m.avatarBg || 'bg-[#C5D4A8]'}`}>{m.avatarEmoji || '👶'}</span>
+                    <span className="max-w-[88px] truncate">{m.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           {/* Combined date row: prev | tap date opens calendar | next */}
           <div className="flex items-center gap-2 bg-white rounded-2xl border border-[#C5D4A8] p-2 shadow-sm">
             <button type="button" onClick={() => shiftDay(-1)} className="min-h-[44px] min-w-[44px] rounded-xl bg-[#E8EFD9] text-[#5C6B3A] flex items-center justify-center">
@@ -3082,16 +3107,16 @@ Parent / Guardian
           </div>
 
           <div className="grid grid-cols-2 gap-2">
-            <button type="button" onClick={() => openCreate('feed')} className="min-h-[44px] bg-[#7A8F58] hover:bg-[#5C6B3A] text-white font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm border border-[#6B7D4A]">
+            <button type="button" onClick={() => openCreate('feed')} className="min-h-[44px] bg-[#A8C686] hover:bg-[#8B9E6B] text-[#3D4828] font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm border border-[#8B9E6B]">
               <Icon name="Plus" className="w-4 h-4" />{t.babyAddFeed}
             </button>
-            <button type="button" onClick={() => openCreate('nappy')} className="min-h-[44px] bg-[#8B9E6B] hover:bg-[#5C6B3A] text-white font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm border border-[#7A8F58]">
+            <button type="button" onClick={() => openCreate('nappy')} className="min-h-[44px] bg-[#B8D4E8] hover:bg-[#9BBFD9] text-[#2F4A5C] font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm border border-[#8FB4CC]">
               <Icon name="Plus" className="w-4 h-4" />{t.babyAddNappy}
             </button>
-            <button type="button" onClick={() => openCreate('sleep')} className="min-h-[44px] bg-[#6B7D4A] hover:bg-[#5C6B3A] text-white font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm border border-[#5C6B3A]">
+            <button type="button" onClick={() => openCreate('sleep')} className="min-h-[44px] bg-[#C5B8E0] hover:bg-[#B0A0D4] text-[#3D3560] font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm border border-[#A898C8]">
               <Icon name="Plus" className="w-4 h-4" />{t.babyAddSleep}
             </button>
-            <button type="button" onClick={() => openCreate('growth')} className="min-h-[44px] bg-[#5C6B3A] hover:bg-[#3D4828] text-white font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm border border-[#4A5730]">
+            <button type="button" onClick={() => openCreate('growth')} className="min-h-[44px] bg-[#E8C9A0] hover:bg-[#D4B48A] text-[#5C4520] font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm border border-[#C9A87A]">
               <Icon name="Plus" className="w-4 h-4" />{t.babyAddGrowth}
             </button>
           </div>
@@ -3331,9 +3356,9 @@ Parent / Guardian
               <>
                 <div className="flex gap-2">
                   <button type="button" onClick={() => setWet(v => !v)}
-                    className={`flex-1 min-h-[44px] rounded-xl text-xs font-semibold border ${wet ? 'bg-[#7A8F58] text-white border-[#7A8F58]' : unsel}`}>{t.babyWet}</button>
+                    className={`flex-1 min-h-[44px] rounded-xl text-xs font-semibold border transition ${wet ? 'bg-[#B8D4E8] text-[#2F4A5C] border-[#8FB4CC] ring-2 ring-[#B8D4E8]/80' : unsel}`}>{t.babyWet}</button>
                   <button type="button" onClick={() => setDirty(v => !v)}
-                    className={`flex-1 min-h-[44px] rounded-xl text-xs font-semibold border ${dirty ? 'bg-[#5C6B3A] text-white border-[#5C6B3A]' : unsel}`}>{t.babyDirty}</button>
+                    className={`flex-1 min-h-[44px] rounded-xl text-xs font-semibold border transition ${dirty ? 'bg-[#E8C9A0] text-[#5C4520] border-[#C9A87A] ring-2 ring-[#E8C9A0]/80' : unsel}`}>{t.babyDirty}</button>
                 </div>
                 <div>
                   <p className="text-xs font-semibold text-slate-600 mb-1">{t.babyNappyStatus}</p>
@@ -3578,7 +3603,7 @@ Parent / Guardian
       );
     }
 
-    function DashboardView({ member, memberCases, activeCases, memberMeds, cases, logs, onBackToFamily, onSelectCase, onOpenCreateCase, onOpenAddMember, onOpenMemberProfile, onOpenBabyCare, onRecordIntake, onSkipMed, onDoseAction, formatTemp, t, lang }) {
+    function DashboardView({ member, memberCases, activeCases, memberMeds, cases, logs, babyEvents, onBackToFamily, onSelectCase, onOpenCreateCase, onOpenAddMember, onOpenMemberProfile, onOpenBabyCare, onRecordIntake, onSkipMed, onDoseAction, formatTemp, t, lang }) {
       if (!member) {
         return (
           <div className="bg-white rounded-3xl p-10 border border-sakura-100 text-center space-y-5 shadow-sm my-6">
@@ -3708,7 +3733,7 @@ Parent / Guardian
                   : t.activeIllnessCount.replace('{count}', activeCases.length)}
               </p>
 
-              {/* Baby care entry (under 5) — matcha theme */}
+              {/* Baby care entry (under 6) — matcha theme */}
               {isBabyMember(member) && onOpenBabyCare && (
                 <button
                   type="button"
@@ -3779,8 +3804,41 @@ Parent / Guardian
                   )}
                 </div>
 
+                {isBabyMember(member) && (() => {
+                  const today = getLocalDateString();
+                  const evs = (babyEvents || []).filter(e => e.memberId === member.id && babyEventDay(e) === today);
+                  const feeds = evs.filter(e => e.type === 'feed').length;
+                  const nappies = evs.filter(e => e.type === 'nappy').length;
+                  const sleeps = evs.filter(e => e.type === 'sleep').length;
+                  const growths = evs.filter(e => e.type === 'growth').length;
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => onOpenBabyCare && onOpenBabyCare()}
+                      className="w-full text-left rounded-2xl border border-[#C5D4A8] bg-gradient-to-r from-[#E8EFD9] via-[#F3F6EB] to-white p-3.5 hover:border-[#8B9E6B] hover:shadow-sm transition"
+                    >
+                      <div className="flex items-center justify-between gap-2 mb-1.5">
+                        <p className="text-[10px] font-bold uppercase tracking-wide text-[#6B7D4A] flex items-center gap-1.5">
+                          <Icon name="Baby" className="w-3.5 h-3.5" />{t.babyCare}
+                        </p>
+                        <span className="text-[10px] font-semibold text-[#5C6B3A] bg-white border border-[#C5D4A8] px-2 py-0.5 rounded-full">
+                          {lang === 'zh' ? '詳情' : 'Details'}
+                        </span>
+                      </div>
+                      <p className="text-xs font-semibold text-[#3D4828]">
+                        {lang === 'zh'
+                          ? `今日 ${feeds} 餵食 · ${nappies} 換片` + (sleeps ? ` · ${sleeps} 睡眠` : '') + (growths ? ` · ${growths} 生長` : '')
+                          : `Today ${feeds} feeds · ${nappies} nappies` + (sleeps ? ` · ${sleeps} sleep` : '') + (growths ? ` · ${growths} growth` : '')}
+                      </p>
+                      {evs.length === 0 && (
+                        <p className="text-[11px] text-[#6B7D4A] mt-0.5">{lang === 'zh' ? '尚未有今日紀錄 — 點擊新增' : 'No events yet — tap to log'}</p>
+                      )}
+                    </button>
+                  );
+                })()}
+
                 {dueMeds.length === 0 ? (
-                  <div className="text-center py-6">
+                  <div className="text-center py-4">
                     <div className="w-12 h-12 rounded-full bg-emerald-50 text-emerald-500 flex items-center justify-center mx-auto mb-2">
                       <Icon name="CheckCircle2" className="w-6 h-6" />
                     </div>
