@@ -137,11 +137,11 @@
     const { useState, useEffect, useMemo, Component, useRef } = React;
 
     // --- VERSION CONTROLS & METADATA ---
-    const APP_VERSION = 'v4.0.4';
+    const APP_VERSION = 'v4.1.0';
     // Set when Google Form is ready, e.g. 'https://forms.gle/...'
     const BUG_REPORT_FORM_URL = '';
     const APP_RELEASE_DATE = '2026-11-30';
-    const APP_BUILD_ID = 'bld-20261130-v404';
+    const APP_BUILD_ID = 'bld-20261130-v410';
 
     function hasValidTemp(val) {
       return val !== null && val !== undefined && val !== '' && !isNaN(Number(val));
@@ -639,7 +639,7 @@
     }
 
     // ========== SERVICE WORKER (real PWA offline) ==========
-    const SW_VERSION = 'famcare-v4.0.4';
+    const SW_VERSION = 'famcare-v4.1.0';
     function registerFamCareServiceWorker() {
       if (!('serviceWorker' in navigator)) return;
       // Prefer real sw.js on the same origin (required for reliable PWA install)
