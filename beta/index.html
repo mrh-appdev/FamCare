@@ -4015,7 +4015,13 @@ Parent / Guardian
               {lang === 'zh' ? '備註' : 'Notes'}
               <input type="text" value={notes} onChange={e => setNotes(e.target.value)} className="mt-1 w-full border border-[#C5D4A8] rounded-xl px-3 py-2 text-sm" />
             </label>
-            <button type="submit" className="w-full min-h-[44px] bg-[#7A8F58] hover:bg-[#5C6B3A] text-white font-semibold text-sm rounded-xl">{t.babySaveEvfunction FamilyOverview({ family, cases, medicines, logs, babyEvents, onOpenMember, onOpenAddMember, onRecordIntake, onSkipMed, formatTemp, t, lang }) {
+            <button type="submit" className="w-full min-h-[44px] bg-[#7A8F58] hover:bg-[#5C6B3A] text-white font-semibold text-sm rounded-xl">{t.babySaveEvent}</button>
+          </form>
+        </div>
+      );
+    }
+
+    function FamilyOverview({ family, cases, medicines, logs, babyEvents, onOpenMember, onOpenAddMember, onRecordIntake, onSkipMed, formatTemp, t, lang }) {
       const todayStr = getLocalDateString();
 
       if (!family || family.length === 0) {
