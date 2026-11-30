@@ -137,7 +137,7 @@
     const { useState, useEffect, useMemo, Component, useRef } = React;
 
     // --- VERSION CONTROLS & METADATA ---
-    const APP_VERSION = 'v4.1.0';
+    const APP_VERSION = 'v4.2.0';
     // Set when Google Form is ready, e.g. 'https://forms.gle/...'
     const BUG_REPORT_FORM_URL = '';
     const APP_RELEASE_DATE = '2026-11-30';
@@ -639,7 +639,7 @@
     }
 
     // ========== SERVICE WORKER (real PWA offline) ==========
-    const SW_VERSION = 'famcare-v4.1.0';
+    const SW_VERSION = 'famcare-v4.2.0';
     function registerFamCareServiceWorker() {
       if (!('serviceWorker' in navigator)) return;
       // Prefer real sw.js on the same origin (required for reliable PWA install)
@@ -1531,6 +1531,45 @@
         setShowBabyTutorial(false);
         try { await idbSet('fam_health_baby_tutorial_done', true); } catch (_) {}
       };
+      const [showAppTutorial, setShowAppTutorial] = useState(false);
+      const [showBabyTutorial, setShowBabyTutorial] = useState(false);
+
+      const [showDashboardTip, setShowDashboardTip] = useState(() => {
+        try { return localStorage.getItem('famcare_dashboard_tip') !== 'dismissed'; } catch { return true; }
+      });
+      const dismissDashboardTip = () => {
+        setShowDashboardTip(false);
+        try { localStorage.setItem('famcare_dashboard_tip', 'dismissed'); } catch {}
+      };
+
+      const [showChildcareTip, setShowChildcareTip] = useState(() => {
+        try { return localStorage.getItem('famcare_childcare_tip') !== 'dismissed'; } catch { return true; }
+      });
+      const dismissChildcareTip = () => {
+        setShowChildcareTip(false);
+        try { localStorage.setItem('famcare_childcare_tip', 'dismissed'); } catch {}
+      };
+
+      // Decide onboarding after DB ready (no auto-popup for existing users)
+      useEffect(() => {
+        if (!dbReady) return;
+        (async () => {
+          const onboarded = await idbGet('fam_health_onboarded');
+          const lastVer = await idbGet('fam_health_last_onboard_ver');
+          if (!onboarded || lastVer !== APP_VERSION) {
+            setShowOnboarding(true);
+          }
+        })();
+      }, [dbReady]);
+
+      const completeAppTutorial = async () => {
+        setShowAppTutorial(false);
+        try { await idbSet('fam_health_tutorial_done', true); } catch (_) {}
+      };
+      const completeBabyTutorial = async () => {
+        setShowBabyTutorial(false);
+        try { await idbSet('fam_health_baby_tutorial_done', true); } catch (_) {}
+      };
       const openAppTutorial = () => setShowAppTutorial(true);
       const openBabyTutorial = () => setShowBabyTutorial(true);
 
@@ -2319,6 +2358,37 @@ Parent / Guardian
 
             {/* MAIN CONTAINER */}
             <main className="w-full max-w-6xl lg:max-w-7xl mx-auto px-4 sm:px-6 py-6 flex-1">
+            {!showBabyCare && activeTab === 'dashboard' && showDashboardTip && (
+              <div className="rounded-2xl border border-sakura-200 bg-gradient-to-r from-sakura-50 via-white to-sakura-50/70 p-3.5 flex items-start gap-3 shadow-sm mb-4">
+                <div className="w-10 h-10 rounded-xl bg-sakura-100 text-sakura-600 flex items-center justify-center shrink-0 text-lg">💡</div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-xs font-semibold text-slate-800">
+                    {lang === 'zh' ? '使用提示與導覽' : 'User Guide & Tips'}
+                  </p>
+                  <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
+                    {lang === 'zh'
+                      ? '想了解新功能或操作技巧？可隨時前往「系統設定」中的使用說明查看完整導覽教學。'
+                      : 'Looking for a walkthrough of features and updates? Check out the user manual and guides in Settings.'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => { setSelectedCaseId(null); setDashboardFocus(null); setActiveTab('config'); }}
+                    className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-bold text-sakura-700 hover:text-sakura-800 underline underline-offset-2"
+                  >
+                    <Icon name="Settings" className="w-3.5 h-3.5" />
+                    <span>{lang === 'zh' ? '前往設定查看導覽' : 'Go to Settings for guides'}</span>
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={dismissDashboardTip}
+                  className="text-slate-400 hover:text-slate-600 min-h-[44px] min-w-[44px] flex items-center justify-center -mr-1 -mt-1"
+                  aria-label="Dismiss"
+                >
+                  <Icon name="X" className="w-4 h-4" />
+                </button>
+              </div>
+            )}
             {selectedCaseId && currentCase ? (
               <CaseDetailView 
                 caseItem={currentCase} 
@@ -2386,17 +2456,20 @@ Parent / Guardian
             ) : (
               <>
                 {showBabyCare && babyCareMemberId && (
-                  <BabyCareView
-                    member={family.find(f => f.id === babyCareMemberId) || currentMember}
-                    events={babyEvents}
-                    family={family}
-                    onSelectMember={(id) => { setBabyCareMemberId(id); setSelectedMemberId(id); setDashboardFocus(id); }}
-                    onBack={() => { setShowBabyCare(false); setBabyCareMemberId(null); }}
-                    onSave={handleSaveBabyEvent}
-                    onDelete={handleDeleteBabyEvent}
-                    t={t}
-                    lang={lang}
-                  />
+                <BabyCareView
+                  member={family.find(f => f.id === babyCareMemberId) || currentMember}
+                  events={babyEvents}
+                  family={family}
+                  showChildcareTip={showChildcareTip}
+                  onDismissChildcareTip={dismissChildcareTip}
+                  onGoToSettings={() => { setShowBabyCare(false); setBabyCareMemberId(null); setSelectedCaseId(null); setActiveTab('config'); }}
+                  onSelectMember={(id) => { setBabyCareMemberId(id); setSelectedMemberId(id); setDashboardFocus(id); }}
+                  onBack={() => { setShowBabyCare(false); setBabyCareMemberId(null); }}
+                  onSave={handleSaveBabyEvent}
+                  onDelete={handleDeleteBabyEvent}
+                  t={t}
+                  lang={lang}
+                />
                 )}
                 {!showBabyCare && activeTab === 'dashboard' && !dashboardFocus && (
                   <FamilyOverview 
@@ -2883,6 +2956,7 @@ Parent / Guardian
                 setSelectedCaseId(null);
                 setActiveTab('dashboard');
                 showToast(lang === 'zh' ? '已載入範例資料' : 'Sample data loaded');
+		setTimeout(() => setShowAppTutorial(true), 350);
               }}
               onStartFresh={() => {
                 fullResetApp(false);
@@ -3261,6 +3335,38 @@ Parent / Guardian
           return dayStr;
         } catch(_) { return dayStr; }
       })();
+
+{showChildcareTip && (
+  <div className="rounded-2xl border border-[#C5D4A8] bg-gradient-to-r from-[#E8EFD9] via-white to-[#F3F6EB] p-3.5 flex items-start gap-3 shadow-sm">
+    <div className="w-10 h-10 rounded-xl bg-[#D4E0B8] text-[#5C6B3A] flex items-center justify-center shrink-0 text-lg">💡</div>
+    <div className="flex-1 min-w-0">
+      <p className="text-xs font-semibold text-[#3D4828]">
+        {lang === 'zh' ? '兒童照顧提示' : 'Childcare Guide & Tips'}
+      </p>
+      <p className="text-[11px] text-[#6B7D4A] mt-0.5 leading-relaxed">
+        {lang === 'zh'
+          ? '記錄餵食、排泄、睡眠與生長。如需查看詳細操作指引，可前往「設定 → 使用說明」重新開啟導覽。'
+          : 'Track meals, excretion, sleep, and growth. You can revisit the step-by-step walkthrough in Settings anytime.'}
+      </p>
+      <button
+        type="button"
+        onClick={() => { if (onGoToSettings) onGoToSettings(); else onBack(); }}
+        className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-bold text-[#5C6B3A] hover:text-[#3D4828] underline underline-offset-2"
+      >
+        <Icon name="Settings" className="w-3.5 h-3.5" />
+        <span>{lang === 'zh' ? '前往設定查看兒童導覽' : 'Go to Settings for guides'}</span>
+      </button>
+    </div>
+    <button
+      type="button"
+      onClick={onDismissChildcareTip}
+      className="text-slate-400 hover:text-slate-600 min-h-[44px] min-w-[44px] flex items-center justify-center -mr-1 -mt-1"
+      aria-label="Dismiss"
+    >
+      <Icon name="X" className="w-4 h-4" />
+    </button>
+  </div>
+)}
 
       return (
         <div className="space-y-4">
