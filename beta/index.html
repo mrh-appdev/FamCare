@@ -157,11 +157,11 @@
     const { useState, useEffect, useMemo, Component, useRef } = React;
 
     // --- VERSION CONTROLS & METADATA ---
-    const APP_VERSION = 'v4.2.0';
+    const APP_VERSION = 'v4.3.0';
     // Set when Google Form is ready, e.g. 'https://forms.gle/...'
     const BUG_REPORT_FORM_URL = '';
     const APP_RELEASE_DATE = '2026-11-30';
-    const APP_BUILD_ID = 'bld-20261130-v410';
+    const APP_BUILD_ID = 'bld-20261130-v432-timeline';
 
     function hasValidTemp(val) {
       return val !== null && val !== undefined && val !== '' && !isNaN(Number(val));
@@ -454,7 +454,7 @@
     function isChildcareMember(mem, allEvents) {
       if (!mem) return false;
       const age = getMemberAge(mem);
-      if (age != null) return age >= 0 && age <= 18;
+      if (age != null) return age >= 0 && age <= 19;
       if (Array.isArray(allEvents) && allEvents.some(e => e && e.memberId === mem.id)) {
         return true;
       }
@@ -2979,6 +2979,164 @@ Parent / Guardian
     // --- FAMILY OVERVIEW (Dashboard home) ---
 
     // ===    /** Transaction-level breakdown for childcare events (clear icon, category, quantitative metric, and detail) */
+
+    // --- UNIFIED TIMELINE (shared rail + emoji nodes + cards) ---
+    // Item shape: { id, at, emoji, nodeClass, title, subtitle?, detail?, tags?, cardClass?, onClick?, actions?[] }
+    function TimelineList({ items, theme = 'sakura', empty, className = '' }) {
+      const rail = theme === 'matcha' ? 'before:bg-[#D4E0B8]' : 'before:bg-sakura-100';
+      const list = Array.isArray(items) ? items : [];
+      if (!list.length) {
+        return empty || (
+          <div className="text-center py-8 text-xs text-slate-400 italic">—</div>
+        );
+      }
+      return (
+        <div className={'space-y-2.5 relative before:absolute before:left-5 before:top-3 before:bottom-3 before:w-0.5 ' + rail + ' ' + className}>
+          {list.map((item, idx) => {
+            const delayClass = idx < 8 ? ('anim-fade-up anim-fade-up-delay-' + Math.min(idx + 1, 8)) : 'anim-fade-up';
+            const nodeClass = item.nodeClass || (theme === 'matcha' ? 'bg-[#EBF2DD] border-[#C5D4A8]' : 'bg-sakura-50 border-sakura-200');
+            const cardClass = item.cardClass || (theme === 'matcha'
+              ? 'bg-[#FDFEFA] border-[#E8EFD9] hover:bg-[#F3F6EB]'
+              : 'bg-sakura-50/40 border-sakura-100 hover:bg-sakura-50');
+            const Wrapper = item.onClick ? 'button' : 'div';
+            const wrapProps = item.onClick
+              ? { type: 'button', onClick: item.onClick, className: 'w-full text-left border rounded-2xl p-3 transition tap-scale ' + cardClass }
+              : { className: 'border rounded-2xl p-3 space-y-1 ' + cardClass };
+            return (
+              <div key={item.id || idx} className={'relative pl-12 ' + delayClass}>
+                <span className={'absolute left-0 top-1.5 w-10 h-10 rounded-2xl border shadow-sm flex items-center justify-center text-base ' + nodeClass}>
+                  {item.emoji || '📌'}
+                </span>
+                <Wrapper {...wrapProps}>
+                  <div className="flex justify-between items-start gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold text-slate-800 leading-snug break-words text-sm">{item.title}</p>
+                      {item.subtitle ? (
+                        <p className="text-[10px] text-slate-400 mt-0.5">{item.subtitle}</p>
+                      ) : null}
+                    </div>
+                    {item.actions && item.actions.length ? (
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        {item.actions.map((act, ai) => (
+                          <button
+                            key={ai}
+                            type="button"
+                            onClick={(e) => { e.stopPropagation(); act.onClick && act.onClick(); }}
+                            className={'p-1 ' + (act.danger ? 'text-sakura-400 hover:text-sakura-600' : 'text-slate-400 hover:text-slate-700')}
+                            aria-label={act.label || 'action'}
+                          >
+                            <Icon name={act.icon || 'Edit3'} className="w-3.5 h-3.5" />
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+                  {item.detail ? (
+                    <p className="text-xs text-slate-600 leading-relaxed mt-1 break-words">{item.detail}</p>
+                  ) : null}
+                  {item.tags && item.tags.length ? (
+                    <div className="flex flex-wrap gap-1 pt-1.5">
+                      {item.tags.map((tg, ti) => (
+                        <span key={ti} className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">{tg}</span>
+                      ))}
+                    </div>
+                  ) : null}
+                </Wrapper>
+              </div>
+            );
+          })}
+        </div>
+      );
+    }
+
+    function mapCareJourneyToTimelineItems(journeyEvents, { onEditLog, onDeleteLog, lang }) {
+      return (journeyEvents || []).map((ev) => {
+        const emoji = ev.kind === 'onset' ? '📋' : ev.kind === 'visit' ? '🩺' : ev.kind === 'log' ? '🌡️' : ev.kind === 'med' ? '💊' : ev.kind === 'skip' ? '⏭️' : ev.kind === 'intake' ? '✅' : ev.kind === 'recovered' ? '💚' : '📌';
+        const nodeClass = ev.kind === 'onset' ? 'bg-slate-100 border-slate-200' : ev.kind === 'visit' ? 'bg-sakura-50 border-sakura-200' : ev.kind === 'log' ? 'bg-amber-50 border-amber-200' : ev.kind === 'med' ? 'bg-blue-50 border-blue-200' : ev.kind === 'skip' ? 'bg-slate-50 border-slate-200' : ev.kind === 'intake' ? 'bg-emerald-50 border-emerald-200' : 'bg-emerald-50 border-emerald-200';
+        const cardClass = ev.kind === 'visit' ? 'bg-sakura-50/70 border-sakura-200' : ev.kind === 'recovered' ? 'bg-emerald-50 border-emerald-200' : 'bg-sakura-50/40 border-sakura-100';
+        const isLog = ev.kind === 'log' && ev.log;
+        const subtitle = ev.at && !isNaN(new Date(ev.at).getTime())
+          ? new Date(ev.at).toLocaleString([], { dateStyle: 'short', timeStyle: ev.kind === 'log' ? 'short' : undefined })
+          : '';
+        const tags = isLog && ev.log.symptoms ? ev.log.symptoms : undefined;
+        const actions = isLog ? [
+          { icon: 'Edit3', label: 'Edit', onClick: () => onEditLog && onEditLog(ev.log) },
+          { icon: 'Trash2', label: 'Delete', danger: true, onClick: () => onDeleteLog && onDeleteLog(ev.log.id) }
+        ] : undefined;
+        return {
+          id: ev.id,
+          at: ev.at,
+          emoji,
+          nodeClass,
+          cardClass,
+          title: ev.title,
+          subtitle,
+          detail: ev.detail,
+          tags,
+          actions
+        };
+      });
+    }
+
+    function mapHealthStoryToTimelineItems(timelineItems, { onSelectCase }) {
+      return (timelineItems || []).map((item) => {
+        const emoji = item.type === 'case' ? '📋' : (item.high ? '🌡️' : '📝');
+        const nodeClass = item.type === 'case' ? 'bg-amber-50 border-amber-200' : (item.high ? 'bg-sakura-50 border-sakura-200' : 'bg-emerald-50 border-emerald-200');
+        const subtitle = item.type === 'case'
+          ? String(item.time || '').slice(0, 10)
+          : (item.time ? new Date(item.time).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
+        const detailParts = [item.subtitle, item.caseTitle && item.type === 'log' ? item.caseTitle : null].filter(Boolean);
+        return {
+          id: item.id,
+          at: item.time,
+          emoji,
+          nodeClass,
+          title: item.title,
+          subtitle,
+          detail: detailParts.join(' · ') || undefined,
+          onClick: item.caseId ? () => onSelectCase && onSelectCase(item.caseId) : undefined
+        };
+      });
+    }
+
+    function mapChildcareEventsToTimelineItems(events, { lang, age, onOpen, timeMode = 'time' }) {
+      return (events || []).map((ev) => {
+        const txn = getChildcareEventTransaction(ev, lang, age);
+        const nodeClass = ev.type === 'feed'
+          ? (ev.feedKind === 'water' ? 'bg-cyan-50 border-cyan-200' : 'bg-[#EBF2DD] border-[#C5D4A8]')
+          : ev.type === 'nappy' ? 'bg-sky-50 border-sky-200'
+          : ev.type === 'sleep' ? 'bg-indigo-50 border-indigo-200'
+          : ev.type === 'growth' ? 'bg-emerald-50 border-emerald-200'
+          : 'bg-white border-[#C5D4A8]';
+        let tm = '--:--';
+        try {
+          const d = new Date(ev.at);
+          if (!isNaN(d.getTime())) {
+            if (timeMode === 'datetime') {
+              tm = d.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+            } else {
+              tm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+            }
+          }
+        } catch (_) {}
+        const titleBits = [txn.category, txn.metric].filter(Boolean).join(' · ');
+        const detail = [txn.desc, ev.notes].filter(Boolean).join(' · ') || undefined;
+        const tags = (ev.statusTags || []).slice(0, 4);
+        return {
+          id: ev.id,
+          at: ev.at,
+          emoji: txn.iconEmoji || '📌',
+          nodeClass,
+          title: titleBits || (lang === 'zh' ? '紀錄' : 'Log'),
+          subtitle: tm,
+          detail,
+          tags: tags.length ? tags : undefined,
+          onClick: onOpen ? () => onOpen(ev) : undefined
+        };
+      });
+    }
+
+
     function getChildcareEventTransaction(ev, lang, age) {
       if (!ev) return { iconEmoji: '📝', badgeBg: 'bg-slate-100 text-slate-700 border-slate-200', category: '', metric: '', desc: '' };
       const isOlder = age != null && age >= 4;
@@ -3602,70 +3760,16 @@ Parent / Guardian
                   <Icon name="Activity" className="w-4 h-4 text-[#8B9E6B]" />
                   {lang === 'zh' ? '當日時間軸' : 'Day timeline'} ({dayEvents.length})
                 </h3>
-                {dayEvents.length === 0 ? (
-                  <div className="text-center py-8 space-y-2 anim-fade-up">
-                    <div className="text-3xl">{isOlder ? '🍽️' : '🍼'}</div>
-                    <p className="text-xs text-slate-500 font-medium">{t.babyNoEvents}</p>
-                  </div>
-                ) : (
-                  <div className="space-y-2.5 relative before:absolute before:left-5 before:top-3 before:bottom-3 before:w-0.5 before:bg-[#D4E0B8]">
-                    {dayEvents.map((ev, idx) => {
-                      const tm = (() => {
-                        try {
-                          const d = new Date(ev.at);
-                          if (isNaN(d.getTime())) return '--:--';
-                          return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
-                        } catch(_) { return '--:--'; }
-                      })();
-                      const txn = getChildcareEventTransaction(ev, lang, memberAge);
-                      const tags = (ev.statusTags || []).slice(0, 3);
-                      const nodeBg = ev.type === 'feed'
-                        ? (ev.feedKind === 'water' ? 'bg-cyan-50 border-cyan-200' : 'bg-[#EBF2DD] border-[#C5D4A8]')
-                        : ev.type === 'nappy' ? 'bg-sky-50 border-sky-200'
-                        : ev.type === 'sleep' ? 'bg-indigo-50 border-indigo-200'
-                        : ev.type === 'growth' ? 'bg-emerald-50 border-emerald-200'
-                        : 'bg-white border-[#C5D4A8]';
-                      const delayClass = idx < 8 ? ('anim-fade-up anim-fade-up-delay-' + Math.min(idx + 1, 8)) : 'anim-fade-up';
-                      return (
-                        <button key={ev.id} type="button" onClick={() => setDetail(ev)}
-                          className={'relative w-full pl-12 pr-3 py-3 text-left bg-[#FDFEFA] hover:bg-[#F3F6EB] border border-[#E8EFD9] rounded-2xl transition shadow-xs tap-scale ' + delayClass}>
-                          <span className={'absolute left-0 top-2.5 w-10 h-10 rounded-2xl flex items-center justify-center text-base shrink-0 shadow-sm border ' + nodeBg}>
-                            {txn.iconEmoji}
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center justify-between gap-1 flex-wrap">
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${txn.badgeBg}`}>
-                                  {txn.category}
-                                </span>
-                                {txn.metric && (
-                                  <span className="text-xs font-bold text-slate-800">
-                                    {txn.metric}
-                                  </span>
-                                )}
-                              </div>
-                              <span className="text-[11px] font-mono font-bold text-[#5C6B3A]">{tm}</span>
-                            </div>
-                            {(txn.desc || ev.notes || ev.foodNote) && (
-                              <p className="text-xs text-slate-600 mt-1 line-clamp-2">
-                                {[txn.desc, ev.notes].filter(Boolean).join(' · ')}
-                              </p>
-                            )}
-                            {tags.length > 0 && (
-                              <div className="flex flex-wrap gap-1 mt-1.5">
-                                {tags.map(tg => (
-                                  <span key={tg} className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
-                                    {tg}
-                                  </span>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                          <Icon name="ChevronRight" className="w-4 h-4 text-slate-300 mt-2 shrink-0" />
-                        </button>
-                      );
-                    })}</div>
-                )}
+                <TimelineList
+                  theme="matcha"
+                  items={mapChildcareEventsToTimelineItems(dayEvents, { lang, age: memberAge, onOpen: setDetail })}
+                  empty={
+                    <div className="text-center py-8 space-y-2 anim-fade-up">
+                      <div className="text-3xl">{isOlder ? '🍽️' : '🍼'}</div>
+                      <p className="text-xs text-slate-500 font-medium">{t.babyNoEvents}</p>
+                    </div>
+                  }
+                />
               </div>
             </>
           ) : (
@@ -3722,63 +3826,19 @@ Parent / Guardian
               </div>
 
               {/* History Items */}
-              {filteredHistoryEvents.length === 0 ? (
-                <p className="text-xs text-slate-400 italic py-6 text-center">
-                  {historySearch || historyFilter !== 'all'
-                    ? (lang === 'zh' ? '沒有符合篩選條件的紀錄' : 'No matching records found')
-                    : (lang === 'zh' ? '尚未有任何紀錄' : 'No records yet')}
-                </p>
-              ) : (
-                <div className="space-y-2 max-h-[70vh] overflow-y-auto pr-1">
-                  {filteredHistoryEvents.map(ev => {
-                    const dt = ev.at ? new Date(ev.at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '--';
-                    const txn = getChildcareEventTransaction(ev, lang, memberAge);
-                    const tags = (ev.statusTags || []).slice(0, 3);
-                    const nodeBg = ev.type === 'feed'
-                      ? (ev.feedKind === 'water' ? 'bg-cyan-50 border-cyan-200' : 'bg-[#EBF2DD] border-[#C5D4A8]')
-                      : ev.type === 'nappy' ? 'bg-sky-50 border-sky-200'
-                      : ev.type === 'sleep' ? 'bg-indigo-50 border-indigo-200'
-                      : ev.type === 'growth' ? 'bg-emerald-50 border-emerald-200'
-                      : 'bg-white border-[#C5D4A8]';
-                    return (
-                      <button key={ev.id} type="button" onClick={() => setDetail(ev)}
-                        className="w-full text-left p-3 rounded-2xl border border-[#E8EFD9] bg-[#FDFEFA] hover:bg-[#F3F6EB] transition flex items-start gap-3 shadow-xs anim-fade-up tap-scale">
-                        <span className={'w-10 h-10 rounded-2xl flex items-center justify-center text-base shrink-0 shadow-sm border ' + nodeBg}>
-                          {txn.iconEmoji}
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center justify-between gap-1 flex-wrap">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${txn.badgeBg}`}>
-                                {txn.category}
-                              </span>
-                              {txn.metric && (
-                                <span className="text-xs font-bold text-slate-800">
-                                  {txn.metric}
-                                </span>
-                              )}
-                            </div>
-                            <span className="text-[10px] text-[#5C6B3A] font-mono">{dt}</span>
-                          </div>
-                          {(txn.desc || ev.notes) && (
-                            <p className="text-xs text-slate-600 mt-1 line-clamp-2">
-                              {[txn.desc, ev.notes].filter(Boolean).join(' · ')}
-                            </p>
-                          )}
-                          {tags.length > 0 && (
-                            <div className="flex flex-wrap gap-1 mt-1.5">
-                              {tags.map(tg => (
-                                <span key={tg} className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
-                                  {tg}
-                                </span>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      </button>
-                    );
-                  })}</div>
-              )}
+              <div className="max-h-[70vh] overflow-y-auto pr-1">
+                <TimelineList
+                  theme="matcha"
+                  items={mapChildcareEventsToTimelineItems(filteredHistoryEvents, { lang, age: memberAge, onOpen: setDetail, timeMode: 'datetime' })}
+                  empty={
+                    <p className="text-xs text-slate-400 italic py-6 text-center">
+                      {historySearch || historyFilter !== 'all'
+                        ? (lang === 'zh' ? '沒有符合篩選條件的紀錄' : 'No matching records found')
+                        : (lang === 'zh' ? '尚未有任何紀錄' : 'No records yet')}
+                    </p>
+                  }
+                />
+              </div>
             </div>
           )}
 
@@ -4653,53 +4713,23 @@ Parent / Guardian
                   {t.healthStory}
                 </h3>
 
-                {timelineItems.length === 0 ? (
-                  <div className="text-center py-12 anim-fade-up">
-                    <div className="text-3xl mb-2">💚</div>
-                    <p className="text-sm text-slate-500">{t.warmHealthyMsg}</p>
-                    <button
-                      onClick={onOpenCreateCase}
-                      className="mt-4 text-xs font-semibold text-sakura-600 hover:text-sakura-700 underline underline-offset-2"
-                    >
-                      {t.startCare}
-                    </button>
-                  </div>
-                ) : (
-                  <div className="space-y-2.5 relative before:absolute before:left-5 before:top-3 before:bottom-3 before:w-0.5 before:bg-sakura-100">
-                    {timelineItems.slice(0, 8).map((item, idx) => {
-                      const emoji = item.type === 'case' ? '📋' : (item.high ? '🌡️' : '📝');
-                      const nodeBg = item.type === 'case' ? 'bg-amber-50 border-amber-200' : (item.high ? 'bg-sakura-50 border-sakura-200' : 'bg-emerald-50 border-emerald-200');
-                      const delayClass = idx < 8 ? ('anim-fade-up anim-fade-up-delay-' + Math.min(idx + 1, 8)) : 'anim-fade-up';
-                      return (
-                      <div key={item.id} className={'relative pl-12 ' + delayClass}>
-                        <span className={'absolute left-0 top-1.5 w-10 h-10 rounded-2xl border shadow-sm flex items-center justify-center text-base ' + nodeBg}>{emoji}</span>
-                        <button
-                          type="button"
-                          onClick={() => item.caseId && onSelectCase(item.caseId)}
-                          className="w-full text-left bg-sakura-50/40 hover:bg-sakura-50 border border-sakura-100 rounded-2xl p-3 transition tap-scale"
-                        >
-                          <div className="flex items-start justify-between gap-2">
-                            <span className={`font-bold text-sm leading-snug break-words ${item.high ? 'text-sakura-600' : 'text-slate-800'}`}>
-                              {item.title}
-                            </span>
-                            <span className="text-[10px] text-slate-400 shrink-0">
-                              {item.type === 'case' 
-                                ? String(item.time).slice(0, 10)
-                                : new Date(item.time).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
-                            </span>
-                          </div>
-                          {item.subtitle && (
-                            <p className="text-[11px] text-slate-500 mt-0.5 break-words">{item.subtitle}</p>
-                          )}
-                          {item.caseTitle && item.type === 'log' && (
-                            <p className="text-[10px] text-sakura-600 mt-0.5">{item.caseTitle}</p>
-                          )}
-                        </button>
-                      </div>
-                      );
-                    })}
-                  </div>
-                )}
+                <TimelineList
+                  theme="sakura"
+                  items={mapHealthStoryToTimelineItems(timelineItems.slice(0, 8), { onSelectCase })}
+                  empty={
+                    <div className="text-center py-12 anim-fade-up">
+                      <div className="text-3xl mb-2">💚</div>
+                      <p className="text-sm text-slate-500">{t.warmHealthyMsg}</p>
+                      <button
+                        type="button"
+                        onClick={onOpenCreateCase}
+                        className="mt-4 text-xs font-semibold text-sakura-600 hover:text-sakura-700 underline underline-offset-2"
+                      >
+                        {t.startCare}
+                      </button>
+                    </div>
+                  }
+                />
               </div>
             </div>
           </div>
@@ -5919,49 +5949,17 @@ Parent / Guardian
               </div>
             </div>
 
-            {journeyEvents.length === 0 ? (
-              <div className="text-center py-8 space-y-2 anim-fade-up">
-                <div className="text-3xl">🩺</div>
-                <p className="text-xs text-slate-500 font-medium">{lang === 'zh' ? '尚無歷程紀錄' : 'No journey events yet'}</p>
-                <p className="text-[11px] text-slate-400">{lang === 'zh' ? '記錄體溫、症狀或診症，病程會顯示在這裡。' : 'Log vitals, symptoms, or a visit — the journey will appear here.'}</p>
-              </div>
-            ) : (
-              <div className="space-y-2.5 relative before:absolute before:left-5 before:top-3 before:bottom-3 before:w-0.5 before:bg-sakura-100">
-                {journeyEvents.map((ev, idx) => {
-                  const emoji = ev.kind === 'onset' ? '📋' : ev.kind === 'visit' ? '🩺' : ev.kind === 'log' ? '🌡️' : ev.kind === 'med' ? '💊' : ev.kind === 'skip' ? '⏭️' : ev.kind === 'intake' ? '✅' : ev.kind === 'recovered' ? '💚' : '📌';
-                  const nodeBg = ev.kind === 'onset' ? 'bg-slate-100 border-slate-200' : ev.kind === 'visit' ? 'bg-sakura-50 border-sakura-200' : ev.kind === 'log' ? 'bg-amber-50 border-amber-200' : ev.kind === 'med' ? 'bg-blue-50 border-blue-200' : ev.kind === 'skip' ? 'bg-slate-50 border-slate-200' : ev.kind === 'intake' ? 'bg-emerald-50 border-emerald-200' : 'bg-emerald-50 border-emerald-200';
-                  const isLog = ev.kind === 'log' && ev.log;
-                  const delayClass = idx < 8 ? ('anim-fade-up anim-fade-up-delay-' + Math.min(idx + 1, 8)) : 'anim-fade-up';
-                  return (
-                    <div key={ev.id} className={'relative pl-12 ' + delayClass}>
-                      <span className={'absolute left-0 top-1.5 w-10 h-10 rounded-2xl border shadow-sm flex items-center justify-center text-base ' + nodeBg}>{emoji}</span>
-                      <div className={`border p-3 rounded-2xl space-y-1 ${ev.kind === 'visit' ? 'bg-sakura-50/70 border-sakura-200' : ev.kind === 'recovered' ? 'bg-emerald-50 border-emerald-200' : 'bg-sakura-50/40 border-sakura-100'}`}>
-                        <div className="flex justify-between items-start gap-2 text-xs">
-                          <div className="min-w-0">
-                            <p className="font-semibold text-slate-800 leading-snug break-words text-sm">{ev.title}</p>
-                            <p className="text-[10px] text-slate-400 mt-0.5">{ev.at && !isNaN(new Date(ev.at).getTime()) ? new Date(ev.at).toLocaleString([], { dateStyle: 'short', timeStyle: ev.kind === 'log' ? 'short' : undefined }) : ''}</p>
-                          </div>
-                          {isLog && (
-                            <div className="flex items-center space-x-1 shrink-0">
-                              <button type="button" onClick={() => onEditLog(ev.log)} className="p-1 text-slate-400 hover:text-slate-700"><Icon name="Edit3" className="w-3.5 h-3.5" /></button>
-                              <button type="button" onClick={() => onDeleteLog(ev.log.id)} className="p-1 text-sakura-400 hover:text-sakura-600"><Icon name="Trash2" className="w-3.5 h-3.5" /></button>
-                            </div>
-                          )}
-                        </div>
-                        {ev.detail && <p className="text-xs text-slate-600 leading-relaxed">{ev.detail}</p>}
-                        {isLog && ev.log.symptoms && ev.log.symptoms.length > 0 && (
-                          <div className="flex flex-wrap gap-1 pt-1">
-                            {ev.log.symptoms.map((s, i) => (
-                              <span key={i} className="bg-sakura-50 border border-sakura-200 text-sakura-800 text-[10px] px-2.5 py-0.5 rounded-full font-medium">{s}</span>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+            <TimelineList
+              theme="sakura"
+              items={mapCareJourneyToTimelineItems(journeyEvents, { onEditLog, onDeleteLog, lang })}
+              empty={
+                <div className="text-center py-8 space-y-2 anim-fade-up">
+                  <div className="text-3xl">🩺</div>
+                  <p className="text-xs text-slate-500 font-medium">{lang === 'zh' ? '尚無歷程紀錄' : 'No journey events yet'}</p>
+                  <p className="text-[11px] text-slate-400">{lang === 'zh' ? '記錄體溫、症狀或診症，病程會顯示在這裡。' : 'Log vitals, symptoms, or a visit — the journey will appear here.'}</p>
+                </div>
+              }
+            />
           </div>
         </div>
       );
