@@ -157,11 +157,11 @@
     const { useState, useEffect, useMemo, Component, useRef } = React;
 
     // --- VERSION CONTROLS & METADATA ---
-    const APP_VERSION = 'v4.3.0';
+    const APP_VERSION = 'v4.4.1';
     // Set when Google Form is ready, e.g. 'https://forms.gle/...'
     const BUG_REPORT_FORM_URL = '';
     const APP_RELEASE_DATE = '2026-11-30';
-    const APP_BUILD_ID = 'bld-20261130-v431';
+    const APP_BUILD_ID = 'bld-20261130-v441';
 
     function hasValidTemp(val) {
       return val !== null && val !== undefined && val !== '' && !isNaN(Number(val));
@@ -462,37 +462,46 @@
     }
     const isBabyMember = isChildcareMember;
 
-    /** Age-aware one-line childcare summary for today (family card / dashboard). */
+    /** Age-aware one-line childcare summary for dashboard / family cards. */
     function getChildcareTodaySummary(member, allEvents, lang) {
       const today = getLocalDateString();
       const age = getMemberAge(member);
       const isOlder = age != null && age >= 4;
       const evs = (allEvents || []).filter(e => e && e.memberId === member.id && babyEventDay(e) === today);
-      const feeds = evs.filter(e => e.type === 'feed' && e.feedKind !== 'water');
+      if (!evs.length) {
+        return { text: lang === 'zh' ? '今日尚無紀錄' : 'No events today', isOlder, empty: true };
+      }
+      const mealOrFeed = evs.filter(e => e.type === 'feed' && e.feedKind !== 'water');
       const waters = evs.filter(e => e.type === 'feed' && e.feedKind === 'water');
       const nappies = evs.filter(e => e.type === 'nappy');
       const sleeps = evs.filter(e => e.type === 'sleep');
-      const milkMl = feeds.reduce((s, e) => s + (Number(e.amountMl) || 0), 0);
+      const milkMl = mealOrFeed.reduce((s, e) => s + (Number(e.amountMl) || 0), 0);
       const waterMl = waters.reduce((s, e) => s + (Number(e.amountMl) || 0), 0);
-      if (!evs.length) {
-        return lang === 'zh' ? '今日尚無紀錄' : 'No events today';
-      }
-      if (isOlder) {
-        const bits = [];
-        if (feeds.length) bits.push(lang === 'zh' ? `${feeds.length} 飲食` : `${feeds.length} meals`);
-        if (waters.length || waterMl) bits.push(lang === 'zh' ? `水 ${waterMl || '—'} ml` : `water ${waterMl || '—'} ml`);
-        if (nappies.length) bits.push(lang === 'zh' ? `${nappies.length} 排泄` : `${nappies.length} excretion`);
-        if (sleeps.length) bits.push(lang === 'zh' ? `${sleeps.length} 睡眠` : `${sleeps.length} sleep`);
-        return bits.join(' · ') || (lang === 'zh' ? '今日有紀錄' : 'Logged today');
-      }
-      // 0–3: feeds / milk / water / nappies / sleep
+      let sleepMin = 0;
+      sleeps.forEach(e => {
+        if (e.sleepStart && e.sleepEnd) {
+          const a = new Date(e.sleepStart).getTime();
+          const b = new Date(e.sleepEnd).getTime();
+          if (!isNaN(a) && !isNaN(b) && b > a) sleepMin += Math.round((b - a) / 60000);
+        }
+      });
+      const sleepLabel = sleepMin > 0
+        ? (Math.floor(sleepMin / 60) + 'h' + (sleepMin % 60 ? String(sleepMin % 60).padStart(2, '0') + 'm' : ''))
+        : (sleeps.length ? String(sleeps.length) : null);
       const bits = [];
-      if (feeds.length) bits.push(lang === 'zh' ? `${feeds.length} 餵食` : `${feeds.length} feeds`);
-      if (milkMl > 0) bits.push(lang === 'zh' ? `奶 ${milkMl} ml` : `milk ${milkMl} ml`);
-      if (waterMl > 0 || waters.length) bits.push(lang === 'zh' ? `水 ${waterMl} ml` : `water ${waterMl} ml`);
-      if (nappies.length) bits.push(lang === 'zh' ? `${nappies.length} 換片` : `${nappies.length} nappies`);
-      if (sleeps.length) bits.push(lang === 'zh' ? `${sleeps.length} 睡眠` : `${sleeps.length} sleep`);
-      return bits.join(' · ');
+      if (isOlder) {
+        if (mealOrFeed.length) bits.push(lang === 'zh' ? `${mealOrFeed.length} 飲食` : `${mealOrFeed.length} meals`);
+        if (waterMl > 0 || waters.length) bits.push(lang === 'zh' ? `水 ${waterMl || 0} ml` : `water ${waterMl || 0} ml`);
+        if (nappies.length) bits.push(lang === 'zh' ? `${nappies.length} 排泄` : `${nappies.length} excretion`);
+        if (sleepLabel) bits.push(lang === 'zh' ? `睡眠 ${sleepLabel}` : `sleep ${sleepLabel}`);
+      } else {
+        if (mealOrFeed.length) bits.push(lang === 'zh' ? `${mealOrFeed.length} 餵食` : `${mealOrFeed.length} feeds`);
+        if (milkMl > 0) bits.push(lang === 'zh' ? `奶 ${milkMl} ml` : `milk ${milkMl} ml`);
+        if (waterMl > 0 || waters.length) bits.push(lang === 'zh' ? `水 ${waterMl} ml` : `water ${waterMl} ml`);
+        if (nappies.length) bits.push(lang === 'zh' ? `${nappies.length} 換片` : `${nappies.length} nappies`);
+        if (sleepLabel) bits.push(lang === 'zh' ? `睡眠 ${sleepLabel}` : `sleep ${sleepLabel}`);
+      }
+      return { text: bits.join(' · ') || (lang === 'zh' ? '今日有紀錄' : 'Logged today'), isOlder, empty: false };
     }
 
 
@@ -693,7 +702,7 @@
     }
 
     // ========== SERVICE WORKER (real PWA offline) ==========
-    const SW_VERSION = 'famcare-v4.2.0';
+    const SW_VERSION = 'famcare-v4.4.1';
     function registerFamCareServiceWorker() {
       if (!('serviceWorker' in navigator)) return;
       // Prefer real sw.js on the same origin (required for reliable PWA install)
@@ -1467,6 +1476,7 @@
     // --- MAIN REACT APPLICATION COMPONENT ---
     function App() {
       const [dbReady, setDbReady] = useState(false);
+      const [dataHydrated, setDataHydrated] = useState(false);
       const [family, setFamily] = useState([]);
       const [cases, setCases] = useState([]);
       const [logs, setLogs] = useState([]);
@@ -1530,7 +1540,7 @@
           } catch (e) {
             console.warn('IDB boot error', e);
           } finally {
-            if (!cancelled) setDbReady(true);
+            if (!cancelled) { setDbReady(true); setDataHydrated(true); }
           }
         })();
         return () => { cancelled = true; };
@@ -1618,7 +1628,7 @@ const openBabyTutorial = () => setShowBabyTutorial(true);
 
       // IndexedDB persistence (skip until boot finished to avoid wiping)
       useEffect(() => {
-        if (!dbReady) return;
+        if (!dbReady || !dataHydrated) return;
         idbSet('fam_health_family', family);
         idbSet('fam_health_cases', cases);
         idbSet('fam_health_logs', logs);
@@ -1628,17 +1638,17 @@ const openBabyTutorial = () => setShowBabyTutorial(true);
         idbSet('fam_health_selected_mem', selectedMemberId);
         idbSet('fam_health_temp_unit', tempUnit);
         idbSet('fam_health_lang', lang);
-      }, [dbReady, family, cases, logs, medicines, babyEvents, securityPin, selectedMemberId, tempUnit, lang]);
+      }, [dbReady, dataHydrated, family, cases, logs, medicines, babyEvents, securityPin, selectedMemberId, tempUnit, lang]);
 
       useEffect(() => {
-        if (!dbReady) return;
+        if (!dbReady || !dataHydrated) return;
         idbSet('fam_health_autobackup', autoBackupEnabled);
-      }, [dbReady, autoBackupEnabled]);
+      }, [dbReady, dataHydrated, autoBackupEnabled]);
 
       useEffect(() => {
-        if (!dbReady) return;
+        if (!dbReady || !dataHydrated) return;
         idbSet('fam_health_autocheck', autoCheckUpdates);
-      }, [dbReady, autoCheckUpdates]);
+      }, [dbReady, dataHydrated, autoCheckUpdates]);
 
       const showToast = (msg) => {
         setToastMessage(msg);
@@ -1657,7 +1667,16 @@ const openBabyTutorial = () => setShowBabyTutorial(true);
           }
         };
 
+        const pokeServiceWorker = async () => {
+          try {
+            if (!('serviceWorker' in navigator)) return;
+            const reg = await navigator.serviceWorker.getRegistration();
+            if (reg) await reg.update();
+          } catch (_) {}
+        };
+
         try {
+          await pokeServiceWorker();
           // 1) Try to revalidate the current document from network (bypasses HTTP cache)
           let networkOk = false;
           try {
@@ -1712,7 +1731,6 @@ const openBabyTutorial = () => setShowBabyTutorial(true);
         showToast(lang === 'zh' ? '正在清除快取並重新載入...' : 'Clearing cache and reloading...');
         const doReload = () => {
           try {
-            // Bust cache by adding a query param then reload
             const url = new URL(window.location.href);
             url.searchParams.set('_v', Date.now().toString());
             window.location.replace(url.toString());
@@ -1720,15 +1738,26 @@ const openBabyTutorial = () => setShowBabyTutorial(true);
             window.location.reload();
           }
         };
-        if ('caches' in window) {
-          caches.keys().then((names) => {
-            return Promise.all(names.map((name) => caches.delete(name)));
-          }).finally(() => {
-            setTimeout(doReload, 300);
-          });
-        } else {
+        (async () => {
+          try {
+            if ('serviceWorker' in navigator) {
+              const regs = await navigator.serviceWorker.getRegistrations();
+              await Promise.all(regs.map(async (reg) => {
+                try { await reg.update(); } catch (_) {}
+                if (reg.waiting) {
+                  try { reg.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {}
+                }
+              }));
+            }
+          } catch (_) {}
+          try {
+            if ('caches' in window) {
+              const names = await caches.keys();
+              await Promise.all(names.map((name) => caches.delete(name)));
+            }
+          } catch (_) {}
           setTimeout(doReload, 300);
-        }
+        })();
       };
 
       const triggerAutoFileBackup = (updatedCases, updatedLogs, updatedMeds) => {
@@ -2927,8 +2956,11 @@ Parent / Guardian
               hasExistingData={family.length > 0 || cases.length > 0 || Boolean(securityPin)}
               securityPin={securityPin}
               onClose={() => setShowOnboarding(false)}
-              onStartAppTutorial={() => {
-                // After setup, show app guide once unless already completed
+              onStartAppTutorial={async () => {
+                try {
+                  const done = await idbGet('fam_health_tutorial_done');
+                  if (done) return;
+                } catch (_) {}
                 setTimeout(() => setShowAppTutorial(true), 300);
               }}
               onWipeAndStartNew={async () => {
@@ -2979,7 +3011,6 @@ Parent / Guardian
                 setSelectedCaseId(null);
                 setActiveTab('dashboard');
                 showToast(lang === 'zh' ? '已載入範例資料' : 'Sample data loaded');
-		setTimeout(() => setShowAppTutorial(true), 350);
               }}
               onStartFresh={() => {
                 fullResetApp(false);
@@ -3013,6 +3044,164 @@ Parent / Guardian
     // --- FAMILY OVERVIEW (Dashboard home) ---
 
     // ===    /** Transaction-level breakdown for childcare events (clear icon, category, quantitative metric, and detail) */
+
+    // --- UNIFIED TIMELINE (shared rail + emoji nodes + cards) ---
+    // Item shape: { id, at, emoji, nodeClass, title, subtitle?, detail?, tags?, cardClass?, onClick?, actions?[] }
+    function TimelineList({ items, theme = 'sakura', empty, className = '' }) {
+      const rail = theme === 'matcha' ? 'before:bg-[#D4E0B8]' : 'before:bg-sakura-100';
+      const list = Array.isArray(items) ? items : [];
+      if (!list.length) {
+        return empty || (
+          <div className="text-center py-8 text-xs text-slate-400 italic">—</div>
+        );
+      }
+      return (
+        <div className={'space-y-2.5 relative before:absolute before:left-5 before:top-3 before:bottom-3 before:w-0.5 ' + rail + ' ' + className}>
+          {list.map((item, idx) => {
+            const delayClass = idx < 8 ? ('anim-fade-up anim-fade-up-delay-' + Math.min(idx + 1, 8)) : 'anim-fade-up';
+            const nodeClass = item.nodeClass || (theme === 'matcha' ? 'bg-[#EBF2DD] border-[#C5D4A8]' : 'bg-sakura-50 border-sakura-200');
+            const cardClass = item.cardClass || (theme === 'matcha'
+              ? 'bg-[#FDFEFA] border-[#E8EFD9] hover:bg-[#F3F6EB]'
+              : 'bg-sakura-50/40 border-sakura-100 hover:bg-sakura-50');
+            const Wrapper = item.onClick ? 'button' : 'div';
+            const wrapProps = item.onClick
+              ? { type: 'button', onClick: item.onClick, className: 'w-full text-left border rounded-2xl p-3 transition tap-scale ' + cardClass }
+              : { className: 'border rounded-2xl p-3 space-y-1 ' + cardClass };
+            return (
+              <div key={item.id || idx} className={'relative pl-12 ' + delayClass}>
+                <span className={'absolute left-0 top-1.5 w-10 h-10 rounded-2xl border shadow-sm flex items-center justify-center text-base ' + nodeClass}>
+                  {item.emoji || '📌'}
+                </span>
+                <Wrapper {...wrapProps}>
+                  <div className="flex justify-between items-start gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold text-slate-800 leading-snug break-words text-sm">{item.title}</p>
+                      {item.subtitle ? (
+                        <p className="text-[10px] text-slate-400 mt-0.5">{item.subtitle}</p>
+                      ) : null}
+                    </div>
+                    {item.actions && item.actions.length ? (
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        {item.actions.map((act, ai) => (
+                          <button
+                            key={ai}
+                            type="button"
+                            onClick={(e) => { e.stopPropagation(); act.onClick && act.onClick(); }}
+                            className={'p-1 ' + (act.danger ? 'text-sakura-400 hover:text-sakura-600' : 'text-slate-400 hover:text-slate-700')}
+                            aria-label={act.label || 'action'}
+                          >
+                            <Icon name={act.icon || 'Edit3'} className="w-3.5 h-3.5" />
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+                  {item.detail ? (
+                    <p className="text-xs text-slate-600 leading-relaxed mt-1 break-words">{item.detail}</p>
+                  ) : null}
+                  {item.tags && item.tags.length ? (
+                    <div className="flex flex-wrap gap-1 pt-1.5">
+                      {item.tags.map((tg, ti) => (
+                        <span key={ti} className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">{tg}</span>
+                      ))}
+                    </div>
+                  ) : null}
+                </Wrapper>
+              </div>
+            );
+          })}
+        </div>
+      );
+    }
+
+    function mapCareJourneyToTimelineItems(journeyEvents, { onEditLog, onDeleteLog, lang }) {
+      return (journeyEvents || []).map((ev) => {
+        const emoji = ev.kind === 'onset' ? '📋' : ev.kind === 'visit' ? '🩺' : ev.kind === 'log' ? '🌡️' : ev.kind === 'med' ? '💊' : ev.kind === 'skip' ? '⏭️' : ev.kind === 'intake' ? '✅' : ev.kind === 'recovered' ? '💚' : '📌';
+        const nodeClass = ev.kind === 'onset' ? 'bg-slate-100 border-slate-200' : ev.kind === 'visit' ? 'bg-sakura-50 border-sakura-200' : ev.kind === 'log' ? 'bg-amber-50 border-amber-200' : ev.kind === 'med' ? 'bg-blue-50 border-blue-200' : ev.kind === 'skip' ? 'bg-slate-50 border-slate-200' : ev.kind === 'intake' ? 'bg-emerald-50 border-emerald-200' : 'bg-emerald-50 border-emerald-200';
+        const cardClass = ev.kind === 'visit' ? 'bg-sakura-50/70 border-sakura-200' : ev.kind === 'recovered' ? 'bg-emerald-50 border-emerald-200' : 'bg-sakura-50/40 border-sakura-100';
+        const isLog = ev.kind === 'log' && ev.log;
+        const subtitle = ev.at && !isNaN(new Date(ev.at).getTime())
+          ? new Date(ev.at).toLocaleString([], { dateStyle: 'short', timeStyle: ev.kind === 'log' ? 'short' : undefined })
+          : '';
+        const tags = isLog && ev.log.symptoms ? ev.log.symptoms : undefined;
+        const actions = isLog ? [
+          { icon: 'Edit3', label: 'Edit', onClick: () => onEditLog && onEditLog(ev.log) },
+          { icon: 'Trash2', label: 'Delete', danger: true, onClick: () => onDeleteLog && onDeleteLog(ev.log.id) }
+        ] : undefined;
+        return {
+          id: ev.id,
+          at: ev.at,
+          emoji,
+          nodeClass,
+          cardClass,
+          title: ev.title,
+          subtitle,
+          detail: ev.detail,
+          tags,
+          actions
+        };
+      });
+    }
+
+    function mapHealthStoryToTimelineItems(timelineItems, { onSelectCase }) {
+      return (timelineItems || []).map((item) => {
+        const emoji = item.type === 'case' ? '📋' : (item.high ? '🌡️' : '📝');
+        const nodeClass = item.type === 'case' ? 'bg-amber-50 border-amber-200' : (item.high ? 'bg-sakura-50 border-sakura-200' : 'bg-emerald-50 border-emerald-200');
+        const subtitle = item.type === 'case'
+          ? String(item.time || '').slice(0, 10)
+          : (item.time ? new Date(item.time).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
+        const detailParts = [item.subtitle, item.caseTitle && item.type === 'log' ? item.caseTitle : null].filter(Boolean);
+        return {
+          id: item.id,
+          at: item.time,
+          emoji,
+          nodeClass,
+          title: item.title,
+          subtitle,
+          detail: detailParts.join(' · ') || undefined,
+          onClick: item.caseId ? () => onSelectCase && onSelectCase(item.caseId) : undefined
+        };
+      });
+    }
+
+    function mapChildcareEventsToTimelineItems(events, { lang, age, onOpen, timeMode = 'time' }) {
+      return (events || []).map((ev) => {
+        const txn = getChildcareEventTransaction(ev, lang, age);
+        const nodeClass = ev.type === 'feed'
+          ? (ev.feedKind === 'water' ? 'bg-cyan-50 border-cyan-200' : 'bg-[#EBF2DD] border-[#C5D4A8]')
+          : ev.type === 'nappy' ? 'bg-sky-50 border-sky-200'
+          : ev.type === 'sleep' ? 'bg-indigo-50 border-indigo-200'
+          : ev.type === 'growth' ? 'bg-emerald-50 border-emerald-200'
+          : 'bg-white border-[#C5D4A8]';
+        let tm = '--:--';
+        try {
+          const d = new Date(ev.at);
+          if (!isNaN(d.getTime())) {
+            if (timeMode === 'datetime') {
+              tm = d.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+            } else {
+              tm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+            }
+          }
+        } catch (_) {}
+        const titleBits = [txn.category, txn.metric].filter(Boolean).join(' · ');
+        const detail = [txn.desc, ev.notes].filter(Boolean).join(' · ') || undefined;
+        const tags = (ev.statusTags || []).slice(0, 4);
+        return {
+          id: ev.id,
+          at: ev.at,
+          emoji: txn.iconEmoji || '📌',
+          nodeClass,
+          title: titleBits || (lang === 'zh' ? '紀錄' : 'Log'),
+          subtitle: tm,
+          detail,
+          tags: tags.length ? tags : undefined,
+          onClick: onOpen ? () => onOpen(ev) : undefined
+        };
+      });
+    }
+
+
     function getChildcareEventTransaction(ev, lang, age) {
       if (!ev) return { iconEmoji: '📝', badgeBg: 'bg-slate-100 text-slate-700 border-slate-200', category: '', metric: '', desc: '' };
       const isOlder = age != null && age >= 4;
@@ -3342,10 +3531,10 @@ Parent / Guardian
         else if (tpl === 'b15') onSave({ memberId: member.id, type: 'feed', at, feedKind: 'breast', durationMin: 15 });
         else if (tpl === 'bboth') onSave({ memberId: member.id, type: 'feed', at, feedKind: 'breast', durationMin: 20, side: 'both' });
         else if (tpl === 'solid') onSave({ memberId: member.id, type: 'feed', at, feedKind: 'solid', foodNote: lang === 'zh' ? '正餐' : 'Regular meal' });
-        else if (tpl === 'breakfast') onSave({ memberId: member.id, type: 'feed', at, feedKind: 'breakfast', foodNote: lang === 'zh' ? '早餐' : 'Breakfast' });
-        else if (tpl === 'lunch') onSave({ memberId: member.id, type: 'feed', at, feedKind: 'lunch', foodNote: lang === 'zh' ? '午餐' : 'Lunch' });
-        else if (tpl === 'dinner') onSave({ memberId: member.id, type: 'feed', at, feedKind: 'dinner', foodNote: lang === 'zh' ? '晚餐' : 'Dinner' });
-        else if (tpl === 'snack') onSave({ memberId: member.id, type: 'feed', at, feedKind: 'snack', foodNote: lang === 'zh' ? '點心/小食' : 'Snack' });
+        else if (tpl === 'breakfast') onSave({ memberId: member.id, type: 'feed', at, feedKind: 'breakfast', calories: 400, foodNote: lang === 'zh' ? '早餐' : 'Breakfast' });
+        else if (tpl === 'lunch') onSave({ memberId: member.id, type: 'feed', at, feedKind: 'lunch', calories: 650, foodNote: lang === 'zh' ? '午餐' : 'Lunch' });
+        else if (tpl === 'dinner') onSave({ memberId: member.id, type: 'feed', at, feedKind: 'dinner', calories: 700, foodNote: lang === 'zh' ? '晚餐' : 'Dinner' });
+        else if (tpl === 'snack') onSave({ memberId: member.id, type: 'feed', at, feedKind: 'snack', calories: 200, foodNote: lang === 'zh' ? '點心/小食' : 'Snack' });
         else if (tpl === 'water250') onSave({ memberId: member.id, type: 'feed', at, feedKind: 'water', amountMl: 250, foodNote: lang === 'zh' ? '飲水 250ml' : 'Water 250ml' });
         else if (tpl === 'water500') onSave({ memberId: member.id, type: 'feed', at, feedKind: 'water', amountMl: 500, foodNote: lang === 'zh' ? '飲水 500ml' : 'Water 500ml' });
         else if (tpl === 'wet') onSave({ memberId: member.id, type: 'nappy', at, wet: true, dirty: false });
@@ -3560,9 +3749,12 @@ Parent / Guardian
                     <p className="text-lg font-bold text-sky-900">{wetCount} / {dirtyCount}</p>
                   </div>
                   <div className="rounded-xl bg-indigo-50 border border-indigo-100 p-2.5 text-center">
-                    <p className="text-[10px] text-indigo-700 font-semibold">{isOlder ? (lang === 'zh' ? '今日睡眠' : 'Day Sleep') : t.babyLastFeed}</p>
+                    <p className="text-[10px] text-indigo-700 font-semibold">{lang === 'zh' ? '今日睡眠' : 'Day Sleep'}</p>
                     <p className="text-sm font-bold text-indigo-900 font-mono">
-                      {isOlder ? sleepDurationLabel : lastFeedLabel}
+                      {sleepDurationLabel}
+                      {!isOlder && lastFeedLabel && lastFeedLabel !== '—' ? (
+                        <span className="block text-[10px] font-semibold text-indigo-600/80 mt-0.5">{lang === 'zh' ? '上次餵食 ' : 'Last feed '}{lastFeedLabel}</span>
+                      ) : null}
                     </p>
                   </div>
                 </div>
@@ -3643,61 +3835,16 @@ Parent / Guardian
                   <Icon name="Activity" className="w-4 h-4 text-[#8B9E6B]" />
                   {lang === 'zh' ? '當日時間軸' : 'Day timeline'} ({dayEvents.length})
                 </h3>
-                {dayEvents.length === 0 ? (
-                  <p className="text-xs text-slate-400 italic py-6 text-center">{t.babyNoEvents}</p>
-                ) : (
-                  <div className="relative">
-                    <div className="absolute left-[15px] top-2 bottom-2 w-0.5 bg-[#D4E0B8]" />
-                    {dayEvents.map(ev => {
-                      const tm = (() => {
-                        try {
-                          const d = new Date(ev.at);
-                          if (isNaN(d.getTime())) return '--:--';
-                          return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
-                        } catch(_) { return '--:--'; }
-                      })();
-                      const txn = getChildcareEventTransaction(ev, lang, memberAge);
-                      const tags = (ev.statusTags || []).slice(0, 3);
-                      return (
-                        <button key={ev.id} type="button" onClick={() => setDetail(ev)}
-                          className="relative w-full flex items-start gap-3 p-3 text-left bg-[#FDFEFA] hover:bg-[#F3F6EB] border border-[#E8EFD9] rounded-2xl transition shadow-xs">
-                          <span className="w-10 h-10 rounded-2xl flex items-center justify-center text-lg shrink-0 shadow-xs bg-white border border-[#C5D4A8]">
-                            {txn.iconEmoji}
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center justify-between gap-1 flex-wrap">
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${txn.badgeBg}`}>
-                                  {txn.category}
-                                </span>
-                                {txn.metric && (
-                                  <span className="text-xs font-bold text-slate-800">
-                                    {txn.metric}
-                                  </span>
-                                )}
-                              </div>
-                              <span className="text-[11px] font-mono font-bold text-[#5C6B3A]">{tm}</span>
-                            </div>
-                            {(txn.desc || ev.notes || ev.foodNote) && (
-                              <p className="text-xs text-slate-600 mt-1 line-clamp-2">
-                                {[txn.desc, ev.notes].filter(Boolean).join(' · ')}
-                              </p>
-                            )}
-                            {tags.length > 0 && (
-                              <div className="flex flex-wrap gap-1 mt-1.5">
-                                {tags.map(tg => (
-                                  <span key={tg} className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
-                                    {tg}
-                                  </span>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                          <Icon name="ChevronRight" className="w-4 h-4 text-slate-300 mt-2 shrink-0" />
-                        </button>
-                      );
-                    })}</div>
-                )}
+                <TimelineList
+                  theme="matcha"
+                  items={mapChildcareEventsToTimelineItems(dayEvents, { lang, age: memberAge, onOpen: setDetail })}
+                  empty={
+                    <div className="text-center py-8 space-y-2 anim-fade-up">
+                      <div className="text-3xl">{isOlder ? '🍽️' : '🍼'}</div>
+                      <p className="text-xs text-slate-500 font-medium">{t.babyNoEvents}</p>
+                    </div>
+                  }
+                />
               </div>
             </>
           ) : (
@@ -3754,57 +3901,19 @@ Parent / Guardian
               </div>
 
               {/* History Items */}
-              {filteredHistoryEvents.length === 0 ? (
-                <p className="text-xs text-slate-400 italic py-6 text-center">
-                  {historySearch || historyFilter !== 'all'
-                    ? (lang === 'zh' ? '沒有符合篩選條件的紀錄' : 'No matching records found')
-                    : (lang === 'zh' ? '尚未有任何紀錄' : 'No records yet')}
-                </p>
-              ) : (
-                <div className="space-y-2 max-h-[70vh] overflow-y-auto pr-1">
-                  {filteredHistoryEvents.map(ev => {
-                    const dt = ev.at ? new Date(ev.at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '--';
-                    const txn = getChildcareEventTransaction(ev, lang, memberAge);
-                    const tags = (ev.statusTags || []).slice(0, 3);
-                    return (
-                      <button key={ev.id} type="button" onClick={() => setDetail(ev)}
-                        className="w-full text-left p-3 rounded-2xl border border-[#E8EFD9] bg-[#FDFEFA] hover:bg-[#F3F6EB] transition flex items-start gap-3 shadow-xs">
-                        <span className="w-10 h-10 rounded-2xl flex items-center justify-center text-lg shrink-0 shadow-xs bg-white border border-[#C5D4A8]">
-                          {txn.iconEmoji}
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center justify-between gap-1 flex-wrap">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${txn.badgeBg}`}>
-                                {txn.category}
-                              </span>
-                              {txn.metric && (
-                                <span className="text-xs font-bold text-slate-800">
-                                  {txn.metric}
-                                </span>
-                              )}
-                            </div>
-                            <span className="text-[10px] text-[#5C6B3A] font-mono">{dt}</span>
-                          </div>
-                          {(txn.desc || ev.notes) && (
-                            <p className="text-xs text-slate-600 mt-1 line-clamp-2">
-                              {[txn.desc, ev.notes].filter(Boolean).join(' · ')}
-                            </p>
-                          )}
-                          {tags.length > 0 && (
-                            <div className="flex flex-wrap gap-1 mt-1.5">
-                              {tags.map(tg => (
-                                <span key={tg} className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
-                                  {tg}
-                                </span>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      </button>
-                    );
-                  })}</div>
-              )}
+              <div className="max-h-[70vh] overflow-y-auto pr-1">
+                <TimelineList
+                  theme="matcha"
+                  items={mapChildcareEventsToTimelineItems(filteredHistoryEvents, { lang, age: memberAge, onOpen: setDetail, timeMode: 'datetime' })}
+                  empty={
+                    <p className="text-xs text-slate-400 italic py-6 text-center">
+                      {historySearch || historyFilter !== 'all'
+                        ? (lang === 'zh' ? '沒有符合篩選條件的紀錄' : 'No matching records found')
+                        : (lang === 'zh' ? '尚未有任何紀錄' : 'No records yet')}
+                    </p>
+                  }
+                />
+              </div>
             </div>
           )}
 
@@ -4284,19 +4393,17 @@ Parent / Guardian
                   </div>
 
                   {isChildcareMember(mem, babyEvents) && (() => {
-                    const age = getMemberAge(mem);
-                    const isOlder = age != null && age >= 4;
+                    const sum = getChildcareTodaySummary(mem, babyEvents, lang);
                     const lastG = (babyEvents || []).filter(e => e.memberId === mem.id && e.type === 'growth').sort((a,b) => new Date(b.at) - new Date(a.at))[0];
-                    const summary = getChildcareTodaySummary(mem, babyEvents, lang);
                     return (
                       <div className="rounded-2xl p-3 border border-[#C5D4A8] bg-gradient-to-r from-[#E8EFD9] to-[#F3F6EB] space-y-1">
                         <p className="text-[10px] font-bold uppercase tracking-wide text-[#6B7D4A] flex items-center gap-1.5">
-                          <span>{isOlder ? '🍽️' : '🍼'}</span>{t.babyCare}
+                          <span>{sum.isOlder ? '🍽️' : '🍼'}</span>{t.babyCare}
                           <span className="font-semibold normal-case tracking-normal text-[#8B9E6B]">
-                            {isOlder ? (lang === 'zh' ? '4–19 歲' : 'Ages 4–19') : (lang === 'zh' ? '0–3 歲' : 'Ages 0–3')}
+                            {sum.isOlder ? (lang === 'zh' ? '4–19 歲' : '4–19') : (lang === 'zh' ? '0–3 歲' : '0–3')}
                           </span>
                         </p>
-                        <p className="text-xs font-semibold text-[#3D4828]">{summary}</p>
+                        <p className="text-xs font-semibold text-[#3D4828]">{sum.text}</p>
                         {lastG && (
                           <p className="text-[11px] text-[#5C6B3A]">
                             {lang === 'zh' ? '最近生長' : 'Latest growth'}:{' '}
@@ -4474,7 +4581,7 @@ Parent / Guardian
                   : t.activeIllnessCount.replace('{count}', activeCases.length)}
               </p>
 
-              {/* Baby care entry (under 6) — matcha theme */}
+              {/* Childcare entry (ages 0–19) — matcha theme */}
               {isChildcareMember(member, babyEvents) && onOpenBabyCare && (
                 <button
                   type="button"
@@ -4546,10 +4653,7 @@ Parent / Guardian
                 </div>
 
                 {isChildcareMember(member, babyEvents) && (() => {
-                  const age = getMemberAge(member);
-                  const isOlder = age != null && age >= 4;
-                  const summary = getChildcareTodaySummary(member, babyEvents, lang);
-                  const empty = summary === (lang === 'zh' ? '今日尚無紀錄' : 'No events today');
+                  const sum = getChildcareTodaySummary(member, babyEvents, lang);
                   return (
                     <button
                       type="button"
@@ -4558,17 +4662,17 @@ Parent / Guardian
                     >
                       <div className="flex items-center justify-between gap-2 mb-1.5">
                         <p className="text-[10px] font-bold uppercase tracking-wide text-[#6B7D4A] flex items-center gap-1.5">
-                          <span>{isOlder ? '🍽️' : '🍼'}</span>{t.babyCare}
+                          <span>{sum.isOlder ? '🍽️' : '🍼'}</span>{t.babyCare}
                           <span className="font-semibold normal-case tracking-normal text-[#8B9E6B]">
-                            {isOlder ? (lang === 'zh' ? '4–19 歲' : '4–19') : (lang === 'zh' ? '0–3 歲' : '0–3')}
+                            {sum.isOlder ? (lang === 'zh' ? '4–19 歲' : '4–19') : (lang === 'zh' ? '0–3 歲' : '0–3')}
                           </span>
                         </p>
                         <span className="text-[10px] font-semibold text-[#5C6B3A] bg-white border border-[#C5D4A8] px-2 py-0.5 rounded-full">
                           {lang === 'zh' ? '詳情' : 'Details'}
                         </span>
                       </div>
-                      <p className="text-xs font-semibold text-[#3D4828]">{summary}</p>
-                      {empty && (
+                      <p className="text-xs font-semibold text-[#3D4828]">{sum.text}</p>
+                      {sum.empty && (
                         <p className="text-[11px] text-[#6B7D4A] mt-0.5">{lang === 'zh' ? '點擊新增今日紀錄' : 'Tap to add today’s logs'}</p>
                       )}
                     </button>
@@ -4675,52 +4779,23 @@ Parent / Guardian
                   {t.healthStory}
                 </h3>
 
-                {timelineItems.length === 0 ? (
-                  <div className="text-center py-12 anim-fade-up">
-                    <div className="text-3xl mb-2">💚</div>
-                    <p className="text-sm text-slate-500">{t.warmHealthyMsg}</p>
-                    <button
-                      onClick={onOpenCreateCase}
-                      className="mt-4 text-xs font-semibold text-sakura-600 hover:text-sakura-700 underline underline-offset-2"
-                    >
-                      {t.startCare}
-                    </button>
-                  </div>
-                ) : (
-                  <div className="space-y-2.5 relative before:absolute before:left-5 before:top-3 before:bottom-3 before:w-0.5 before:bg-sakura-100">
-                    {timelineItems.slice(0, 8).map((item, idx) => {
-                      const emoji = item.type === 'case' ? '📋' : (item.high ? '🌡️' : '📝');
-                      const nodeBg = item.type === 'case' ? 'bg-amber-50 border-amber-200' : (item.high ? 'bg-sakura-50 border-sakura-200' : 'bg-emerald-50 border-emerald-200');
-                      const delayClass = idx < 8 ? ('anim-fade-up anim-fade-up-delay-' + Math.min(idx + 1, 8)) : 'anim-fade-up';
-                      return (
-                      <div key={item.id} className={'relative pl-12 ' + delayClass}>
-                        <span className={'absolute left-0 top-1.5 w-10 h-10 rounded-2xl border shadow-sm flex items-center justify-center text-base ' + nodeBg}>{emoji}</span>
-                        <button
-                          onClick={() => item.caseId && onSelectCase(item.caseId)}
-                          className="w-full text-left bg-sakura-50/40 hover:bg-sakura-50 border border-sakura-100 rounded-2xl p-3 transition tap-scale"
-                        >
-                          <div className="flex items-start justify-between gap-2">
-                            <span className={`font-bold text-sm leading-snug break-words ${item.high ? 'text-sakura-600' : 'text-slate-800'}`}>
-                              {item.title}
-                            </span>
-                            <span className="text-[10px] text-slate-400 shrink-0">
-                              {item.type === 'case' 
-                                ? String(item.time).slice(0, 10)
-                                : new Date(item.time).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
-                            </span>
-                          </div>
-                          {item.subtitle && (
-                            <p className="text-[11px] text-slate-500 mt-0.5 break-words">{item.subtitle}</p>
-                          )}
-                          {item.caseTitle && item.type === 'log' && (
-                            <p className="text-[10px] text-sakura-600 mt-0.5">{item.caseTitle}</p>
-                          )}
-                        </button>
-                      </div>
-                      );
-                    })}
-                  </div>
-                )}
+                <TimelineList
+                  theme="sakura"
+                  items={mapHealthStoryToTimelineItems(timelineItems.slice(0, 8), { onSelectCase })}
+                  empty={
+                    <div className="text-center py-12 anim-fade-up">
+                      <div className="text-3xl mb-2">💚</div>
+                      <p className="text-sm text-slate-500">{t.warmHealthyMsg}</p>
+                      <button
+                        type="button"
+                        onClick={onOpenCreateCase}
+                        className="mt-4 text-xs font-semibold text-sakura-600 hover:text-sakura-700 underline underline-offset-2"
+                      >
+                        {t.startCare}
+                      </button>
+                    </div>
+                  }
+                />
               </div>
             </div>
           </div>
@@ -5346,6 +5421,11 @@ Parent / Guardian
                 ? '啟用後，開啟應用程式及執行導出備份、導入還原、刪除成員或個案等敏感操作時均需輸入 PIN 碼驗證。'
                 : 'When active, opening the app and sensitive actions (export, restore, delete) require your 6-digit PIN.'}
             </p>
+            <p className="text-[11px] text-amber-800/90 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2 leading-relaxed">
+              {lang === 'zh'
+                ? '注意：PIN 僅為本機操作防護，不是加密。請定期匯出備份並妥善保管。'
+                : 'Note: The PIN is a local friction barrier only — not encryption. Export backups regularly and store them safely.'}
+            </p>
           </div>
 
           {/* 3. SYSTEM UPDATES */}
@@ -5940,43 +6020,17 @@ Parent / Guardian
               </div>
             </div>
 
-            {journeyEvents.length === 0 ? (
-              <p className="text-xs text-slate-400 italic text-center py-4">{lang === 'zh' ? '尚無歷程紀錄。' : 'No journey events yet.'}</p>
-            ) : (
-              <div className="space-y-3 relative before:absolute before:inset-y-2 before:left-3 before:w-0.5 before:bg-sakura-100">
-                {journeyEvents.map((ev) => {
-                  const color = ev.kind === 'onset' ? 'bg-slate-400' : ev.kind === 'visit' ? 'bg-sakura-400' : ev.kind === 'log' ? 'bg-amber-400' : ev.kind === 'med' ? 'bg-blue-400' : ev.kind === 'skip' ? 'bg-slate-400' : ev.kind === 'intake' ? 'bg-emerald-400' : 'bg-emerald-500';
-                  const isLog = ev.kind === 'log' && ev.log;
-                  return (
-                    <div key={ev.id} className="relative pl-7 space-y-1">
-                      <span className={`absolute left-1.5 top-2 w-3 h-3 rounded-full border-2 border-white shadow-sm ${color}`} />
-                      <div className={`border p-3 rounded-xl space-y-1 ${ev.kind === 'visit' ? 'bg-sakura-50/70 border-sakura-200' : ev.kind === 'recovered' ? 'bg-emerald-50 border-emerald-200' : 'bg-slate-50 border-sakura-100'}`}>
-                        <div className="flex justify-between items-start gap-2 text-xs">
-                          <div className="min-w-0">
-                            <p className="font-semibold text-slate-800 leading-snug break-words">{ev.title}</p>
-                            <p className="text-[10px] text-slate-400 mt-0.5">{ev.at && !isNaN(new Date(ev.at).getTime()) ? new Date(ev.at).toLocaleString([], { dateStyle: 'short', timeStyle: ev.kind === 'log' ? 'short' : undefined }) : ''}</p>
-                          </div>
-                          {isLog && (
-                            <div className="flex items-center space-x-1 shrink-0">
-                              <button onClick={() => onEditLog(ev.log)} className="p-1 text-slate-400 hover:text-slate-700"><Icon name="Edit3" className="w-3.5 h-3.5" /></button>
-                              <button onClick={() => onDeleteLog(ev.log.id)} className="p-1 text-sakura-400 hover:text-sakura-600"><Icon name="Trash2" className="w-3.5 h-3.5" /></button>
-                            </div>
-                          )}
-                        </div>
-                        {ev.detail && <p className="text-xs text-slate-600 leading-relaxed">{ev.detail}</p>}
-                        {isLog && ev.log.symptoms && ev.log.symptoms.length > 0 && (
-                          <div className="flex flex-wrap gap-1 pt-1">
-                            {ev.log.symptoms.map((s, i) => (
-                              <span key={i} className="bg-sakura-50 border border-sakura-200 text-sakura-800 text-[10px] px-2.5 py-0.5 rounded-full font-medium">{s}</span>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+            <TimelineList
+              theme="sakura"
+              items={mapCareJourneyToTimelineItems(journeyEvents, { onEditLog, onDeleteLog, lang })}
+              empty={
+                <div className="text-center py-8 space-y-2 anim-fade-up">
+                  <div className="text-3xl">🩺</div>
+                  <p className="text-xs text-slate-500 font-medium">{lang === 'zh' ? '尚無歷程紀錄' : 'No journey events yet'}</p>
+                  <p className="text-[11px] text-slate-400">{lang === 'zh' ? '記錄體溫、症狀或診症，病程會顯示在這裡。' : 'Log vitals, symptoms, or a visit — the journey will appear here.'}</p>
+                </div>
+              }
+            />
           </div>
         </div>
       );
@@ -7492,11 +7546,11 @@ Parent / Guardian
       ];
       const WIZARD_EMOJIS = ["🦉", "🧑", "👨", "👩", "👦", "👧"];
 
-      const finishOnboard = () => {
+      const finishOnboard = (launchTutorial = false) => {
         idbSet('fam_health_onboarded', true);
         idbSet('fam_health_last_onboard_ver', APP_VERSION);
         onClose();
-        if (typeof onStartAppTutorial === 'function') onStartAppTutorial();
+        if (launchTutorial && typeof onStartAppTutorial === 'function') onStartAppTutorial();
       };
 
       const startNewSetupFlow = async () => {
@@ -7733,7 +7787,7 @@ Parent / Guardian
                     </button>
                     <button
                       type="button"
-                      onClick={() => { onStartTrial(); finishOnboard(); }}
+                      onClick={() => { onStartTrial(); finishOnboard(true); }}
                       className="w-full bg-gradient-to-r from-sakura-100 to-washi-100 hover:from-sakura-200 text-sakura-800 border border-sakura-200 font-semibold py-3 rounded-2xl text-sm transition flex items-center justify-center gap-2"
                     >
                       <span>🦉</span> {t.onboardTrial}
@@ -7741,7 +7795,7 @@ Parent / Guardian
                     {hasExistingData && (
                       <button
                         type="button"
-                        onClick={finishOnboard}
+                        onClick={() => finishOnboard(false)}
                         className="w-full text-xs font-semibold text-slate-600 hover:text-sakura-700 py-2.5 underline underline-offset-2"
                       >
                         {t.onboardContinue}
@@ -8014,7 +8068,7 @@ Parent / Guardian
 
                   <button
                     type="button"
-                    onClick={finishOnboard}
+                    onClick={() => finishOnboard(true)}
                     className="w-full py-3.5 bg-sakura-400 hover:bg-sakura-500 text-white font-semibold rounded-2xl text-sm shadow-sm transition"
                   >
                     {t.onboardDone}
@@ -8027,7 +8081,7 @@ Parent / Guardian
                 <div className="space-y-3">
                   <button
                     type="button"
-                    onClick={() => { onOpenImport(); finishOnboard(); }}
+                    onClick={() => { onOpenImport(); finishOnboard(false); }}
                     className="w-full bg-sakura-400 hover:bg-sakura-500 text-white font-semibold py-3 rounded-2xl text-sm shadow-sm flex items-center justify-center gap-2"
                   >
                     <Icon name="Upload" className="w-4 h-4" />
@@ -8044,7 +8098,7 @@ Parent / Guardian
                   )}
                   <button
                     type="button"
-                    onClick={() => { onStartFresh(); finishOnboard(); }}
+                    onClick={() => { onStartFresh(); finishOnboard(false); }}
                     className="w-full bg-white border border-rose-200 text-rose-600 font-semibold py-3 rounded-2xl text-sm"
                   >
                     {t.onboardStartFresh}
