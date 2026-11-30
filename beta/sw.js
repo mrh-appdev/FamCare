@@ -1,5 +1,5 @@
-/* FamCare Service Worker v4.4.1 */
-const CACHE = 'famcare-v4.4.1';
+/* FamCare Service Worker v4.2.0 */
+const CACHE = 'famcare-v4.2.0';
 const LOCAL_CORE = [
   './',
   './index.html',
@@ -7,13 +7,25 @@ const LOCAL_CORE = [
   './favicon.png',
   './apple-touch-icon.png',
   './icon-192.png',
-  './icon-512.png',
-  './sw.js'
+  './icon-512.png'
+];
+const CDN_ASSETS = [
+  'https://cdn.tailwindcss.com',
+  'https://unpkg.com/react@18.3.1/umd/react.production.min.js',
+  'https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js',
+  'https://unpkg.com/@babel/standalone@7.26.4/babel.min.js'
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(LOCAL_CORE)).then(() => self.skipWaiting())
+    caches.open(CACHE).then(async (cache) => {
+      await Promise.all(
+        LOCAL_CORE.map((url) => cache.add(url).catch(() => {}))
+      );
+      await Promise.all(
+        CDN_ASSETS.map((url) => cache.add(url).catch(() => {}))
+      );
+    }).then(() => self.skipWaiting())
   );
 });
 
@@ -25,16 +37,10 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-self.addEventListener('message', (event) => {
-  if (event && event.data && event.data.type === 'SKIP_WAITING') {
-    self.skipWaiting();
-  }
-});
-
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
-
+  // Network-first for HTML so updates apply quickly; cache fallback offline
   const isHTML = req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html');
   if (isHTML) {
     event.respondWith(
@@ -42,7 +48,7 @@ self.addEventListener('fetch', (event) => {
         .then((res) => {
           if (res && res.ok) {
             const copy = res.clone();
-            caches.open(CACHE).then((cache) => cache.put(req, copy)).catch(() => {});
+            caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
           }
           return res;
         })
@@ -50,14 +56,13 @@ self.addEventListener('fetch', (event) => {
     );
     return;
   }
-
   event.respondWith(
     caches.match(req).then((cached) => {
       const network = fetch(req)
         .then((res) => {
-          if (res && res.ok && (req.url.startsWith(self.location.origin) || req.url.includes('cdn.'))) {
+          if (res && res.ok) {
             const copy = res.clone();
-            caches.open(CACHE).then((cache) => cache.put(req, copy)).catch(() => {});
+            caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
           }
           return res;
         })

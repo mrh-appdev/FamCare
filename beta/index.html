@@ -157,11 +157,11 @@
     const { useState, useEffect, useMemo, Component, useRef } = React;
 
     // --- VERSION CONTROLS & METADATA ---
-    const APP_VERSION = 'v4.4.1';
+    const APP_VERSION = 'v4.4.2';
     // Set when Google Form is ready, e.g. 'https://forms.gle/...'
     const BUG_REPORT_FORM_URL = '';
     const APP_RELEASE_DATE = '2026-11-30';
-    const APP_BUILD_ID = 'bld-20261130-v441';
+    const APP_BUILD_ID = 'bld-20261130-v442';
 
     function hasValidTemp(val) {
       return val !== null && val !== undefined && val !== '' && !isNaN(Number(val));
@@ -702,7 +702,7 @@
     }
 
     // ========== SERVICE WORKER (real PWA offline) ==========
-    const SW_VERSION = 'famcare-v4.4.1';
+    const SW_VERSION = 'famcare-v4.4.2';
     function registerFamCareServiceWorker() {
       if (!('serviceWorker' in navigator)) return;
       // Prefer real sw.js on the same origin (required for reliable PWA install)
@@ -3047,9 +3047,31 @@ Parent / Guardian
 
     // --- UNIFIED TIMELINE (shared rail + emoji nodes + cards) ---
     // Item shape: { id, at, emoji, nodeClass, title, subtitle?, detail?, tags?, cardClass?, onClick?, actions?[] }
-    function TimelineList({ items, theme = 'sakura', empty, className = '' }) {
+    /** Parse event time for stable timeline ordering (invalid → 0). */
+    function timelineTimeMs(value) {
+      if (value == null || value === '') return 0;
+      const t = new Date(value).getTime();
+      return isNaN(t) ? 0 : t;
+    }
+    /**
+     * Sort timeline items by date/time.
+     * order: 'asc' = oldest → newest (journey / day log); 'desc' = newest first (activity / history).
+     */
+    function sortTimelineItems(items, order = 'asc') {
+      const dir = order === 'desc' ? -1 : 1;
+      return [...(items || [])].sort((a, b) => {
+        const ta = timelineTimeMs(a && (a.at != null ? a.at : a.time));
+        const tb = timelineTimeMs(b && (b.at != null ? b.at : b.time));
+        if (ta !== tb) return (ta - tb) * dir;
+        // Stable secondary: id string
+        const ida = String((a && a.id) || '');
+        const idb = String((b && b.id) || '');
+        return ida < idb ? -dir : ida > idb ? dir : 0;
+      });
+    }
+    function TimelineList({ items, theme = 'sakura', empty, className = '', order = 'asc' }) {
       const rail = theme === 'matcha' ? 'before:bg-[#D4E0B8]' : 'before:bg-sakura-100';
-      const list = Array.isArray(items) ? items : [];
+      const list = sortTimelineItems(Array.isArray(items) ? items : [], order);
       if (!list.length) {
         return empty || (
           <div className="text-center py-8 text-xs text-slate-400 italic">—</div>
@@ -3837,6 +3859,7 @@ Parent / Guardian
                 </h3>
                 <TimelineList
                   theme="matcha"
+                  order="asc"
                   items={mapChildcareEventsToTimelineItems(dayEvents, { lang, age: memberAge, onOpen: setDetail })}
                   empty={
                     <div className="text-center py-8 space-y-2 anim-fade-up">
@@ -3904,6 +3927,7 @@ Parent / Guardian
               <div className="max-h-[70vh] overflow-y-auto pr-1">
                 <TimelineList
                   theme="matcha"
+                  order="desc"
                   items={mapChildcareEventsToTimelineItems(filteredHistoryEvents, { lang, age: memberAge, onOpen: setDetail, timeMode: 'datetime' })}
                   empty={
                     <p className="text-xs text-slate-400 italic py-6 text-center">
@@ -4781,6 +4805,7 @@ Parent / Guardian
 
                 <TimelineList
                   theme="sakura"
+                  order="desc"
                   items={mapHealthStoryToTimelineItems(timelineItems.slice(0, 8), { onSelectCase })}
                   empty={
                     <div className="text-center py-12 anim-fade-up">
@@ -6022,6 +6047,7 @@ Parent / Guardian
 
             <TimelineList
               theme="sakura"
+              order="asc"
               items={mapCareJourneyToTimelineItems(journeyEvents, { onEditLog, onDeleteLog, lang })}
               empty={
                 <div className="text-center py-8 space-y-2 anim-fade-up">
