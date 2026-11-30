@@ -137,11 +137,11 @@
     const { useState, useEffect, useMemo, Component, useRef } = React;
 
     // --- VERSION CONTROLS & METADATA ---
-    const APP_VERSION = 'v4.0.3';
+    const APP_VERSION = 'v4.0.4';
     // Set when Google Form is ready, e.g. 'https://forms.gle/...'
     const BUG_REPORT_FORM_URL = '';
     const APP_RELEASE_DATE = '2026-11-30';
-    const APP_BUILD_ID = 'bld-20261130-v403';
+    const APP_BUILD_ID = 'bld-20261130-v404';
 
     function hasValidTemp(val) {
       return val !== null && val !== undefined && val !== '' && !isNaN(Number(val));
@@ -398,23 +398,30 @@
       return { year: 0, month: 0 };
     }
 
-    /** Age in whole years from DOB (local calendar). Returns null if invalid. */
+    /** Age in whole years from DOB / birth month (YYYY-MM or YYYY-MM-DD). Returns null if invalid. */
     function calcAgeFromDob(dobStr, onDate) {
       if (!dobStr) return null;
-      const dob = String(dobStr).trim().slice(0, 10);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(dob)) return null;
-      const [y, m, d] = dob.split('-').map(Number);
+      const raw = String(dobStr).trim();
+      const parts = raw.split('-').map(Number);
+      if (parts.length < 2 || isNaN(parts[0]) || isNaN(parts[1])) return null;
+      const y = parts[0];
+      const m = parts[1];
+      const d = parts.length >= 3 && !isNaN(parts[2]) ? parts[2] : null;
       const ref = onDate ? new Date(onDate) : new Date();
-      if (isNaN(ref.getTime()) || !y) return null;
+      if (isNaN(ref.getTime()) || !y || y < 1900) return null;
       let age = ref.getFullYear() - y;
       const rm = ref.getMonth() + 1;
       const rd = ref.getDate();
-      if (rm < m || (rm === m && rd < d)) age -= 1;
+      if (d != null) {
+        if (rm < m || (rm === m && rd < d)) age -= 1;
+      } else {
+        if (rm < m) age -= 1;
+      }
       if (age < 0 || age > 130) return null;
       return age;
     }
 
-    /** Prefer DOB-derived age; fall back to stored age number. */
+    /** Prefer DOB/birth-month derived age; fall back to stored age number. */
     function getMemberAge(mem) {
       if (!mem) return null;
       const fromDob = calcAgeFromDob(mem.dob);
@@ -423,12 +430,17 @@
       return !isNaN(n) && n >= 0 ? n : null;
     }
 
-    /** Members under 5 years (Baby care module gate). */
-    function isBabyMember(mem) {
+    /** Members up to 18 years, or any member who already has recorded childcare events. */
+    function isChildcareMember(mem, allEvents) {
+      if (!mem) return false;
       const age = getMemberAge(mem);
-      // Ages 0–5 inclusive (under 6 years)
-      return age != null && age >= 0 && age < 6;
+      if (age != null) return age >= 0 && age <= 18;
+      if (Array.isArray(allEvents) && allEvents.some(e => e && e.memberId === mem.id)) {
+        return true;
+      }
+      return false;
     }
+    const isBabyMember = isChildcareMember;
 
     function formatMemberAgeLabel(mem, lang) {
       const age = getMemberAge(mem);
@@ -440,30 +452,38 @@
       return getLocalDateString(ev && ev.at);
     }
 
-    function formatBabyEventTitle(ev, lang) {
+    function formatBabyEventTitle(ev, lang, age) {
       if (!ev) return '';
+      const isOlder = age != null && age >= 4;
       if (ev.type === 'feed') {
         const kindMap = {
-          breast: lang === 'zh' ? '母乳' : 'Breast',
+          breast: lang === 'zh' ? '母乳' : 'Breast milk',
           formula: lang === 'zh' ? '配方奶' : 'Formula',
           solid: lang === 'zh' ? '固體食物' : 'Solid food',
-          mixed: lang === 'zh' ? '混合餵哺' : 'Mixed',
+          breakfast: lang === 'zh' ? '早餐' : 'Breakfast',
+          lunch: lang === 'zh' ? '午餐' : 'Lunch',
+          dinner: lang === 'zh' ? '晚餐' : 'Dinner',
+          snack: lang === 'zh' ? '點心/小食' : 'Snack',
+          mixed: lang === 'zh' ? '混合' : 'Mixed',
           other: lang === 'zh' ? '其他' : 'Other'
         };
         const kind = kindMap[ev.feedKind] || kindMap.other;
         const bits = [kind];
+        if (ev.calories) bits.push(ev.calories + (lang === 'zh' ? ' 卡路里' : ' kcal'));
         if (ev.amountMl) bits.push(ev.amountMl + ' ml');
         if (ev.durationMin) bits.push(ev.durationMin + (lang === 'zh' ? ' 分鐘' : ' min'));
         if (ev.foodNote) bits.push(ev.foodNote);
-        return (lang === 'zh' ? '餵食 · ' : 'Feed · ') + bits.join(' · ');
+        const prefix = isOlder ? (lang === 'zh' ? '飲食 · ' : 'Meal · ') : (lang === 'zh' ? '餵食 · ' : 'Feed · ');
+        return prefix + bits.join(' · ');
       }
       if (ev.type === 'nappy') {
         const parts = [];
-        if (ev.wet) parts.push(lang === 'zh' ? '小便' : 'Wet');
-        if (ev.dirty) parts.push(lang === 'zh' ? '大便' : 'Dirty');
-        if (!parts.length) parts.push(lang === 'zh' ? '換片' : 'Change');
+        if (ev.wet) parts.push(isOlder ? (lang === 'zh' ? '小便' : 'Urine') : (lang === 'zh' ? '小便' : 'Wet'));
+        if (ev.dirty) parts.push(isOlder ? (lang === 'zh' ? '大便' : 'Stool') : (lang === 'zh' ? '大便' : 'Dirty'));
+        if (!parts.length) parts.push(isOlder ? (lang === 'zh' ? '排泄記錄' : 'Log') : (lang === 'zh' ? '換片' : 'Change'));
         const tags = (ev.statusTags || []).slice(0, 2);
-        return (lang === 'zh' ? '尿片 · ' : 'Nappy · ') + parts.join(' + ') + (tags.length ? ' · ' + tags.join(', ') : '');
+        const prefix = isOlder ? (lang === 'zh' ? '排泄 · ' : 'Excretion · ') : (lang === 'zh' ? '尿片 · ' : 'Nappy · ');
+        return prefix + parts.join(' + ') + (tags.length ? ' · ' + tags.join(', ') : '');
       }
       if (ev.type === 'sleep') {
         let dur = '';
@@ -484,7 +504,7 @@
         if (ev.headCm != null && ev.headCm !== '') bits.push((lang === 'zh' ? '頭圍 ' : 'HC ') + ev.headCm + ' cm');
         return (lang === 'zh' ? '生長 · ' : 'Growth · ') + (bits.join(' · ') || '—');
       }
-      return lang === 'zh' ? '嬰兒照顧' : 'Baby care';
+      return lang === 'zh' ? '兒童照顧' : 'Childcare';
     }
 
     function toSafeEventTime(raw, defaultTime = '08:00:00') {
@@ -618,7 +638,7 @@
     }
 
     // ========== SERVICE WORKER (real PWA offline) ==========
-    const SW_VERSION = 'famcare-v4.0.3';
+    const SW_VERSION = 'famcare-v4.0.4';
     function registerFamCareServiceWorker() {
       if (!('serviceWorker' in navigator)) return;
       // Prefer real sw.js on the same origin (required for reliable PWA install)
@@ -757,22 +777,24 @@
         onboardForgotPin: "Forgot PIN / Reset protection",
         onboardStartFresh: "Start completely fresh",
         onboardClose: "Close & continue",
-        // Baby care (matcha theme)
-        babyCare: "Baby care",
-        babyCareSub: "Feeds & nappy log",
-        babyCareOpen: "Open baby care",
+        // Childcare (matcha theme, supports ages 0 to 18)
+        babyCare: "Childcare",
+        babyCareSub: "Diet, excretion & growth log",
+        babyCareOpen: "Open Childcare",
         babyTodaySummary: "Today",
-        babyFeeds: "Feeds",
-        babyNappies: "Nappies",
-        babyAddFeed: "Log feed",
-        babyAddNappy: "Log nappy",
-        babyFeed: "Feed",
-        babyNappy: "Nappy",
-        babyNoEvents: "No baby care events for this day.",
+        babyFeeds: "Diet / Feeds",
+        babyNappies: "Excretion / Nappies",
+        babyAddFeed: "Log meal",
+        babyAddFeedBaby: "Log feed",
+        babyAddNappy: "Log excretion",
+        babyAddNappyBaby: "Log nappy",
+        babyFeed: "Diet / Feed",
+        babyNappy: "Excretion / Nappy",
+        babyNoEvents: "No childcare events for this day.",
         babyPickDate: "Choose date",
         babyPrevDay: "Previous day",
         babyNextDay: "Next day",
-        babyFeedKind: "Feed type",
+        babyFeedKind: "Intake type",
         babyBreast: "Breast milk",
         babyFormula: "Formula",
         babySolid: "Solid food",
@@ -785,37 +807,37 @@
         babySideL: "Left",
         babySideR: "Right",
         babySideBoth: "Both",
-        babyWet: "Wet (urine)",
-        babyDirty: "Dirty (stool)",
-        babyStoolNote: "Stool notes",
+        babyWet: "Urine (wet)",
+        babyDirty: "Stool (dirty)",
+        babyStoolNote: "Excretion notes",
         babyEventTime: "Time",
         babySaveEvent: "Save",
         babyDeleteEvent: "Delete event",
         babyEditEvent: "Edit event",
         babyDetail: "Event detail",
-        babyLegendFeed: "Feed",
-        babyLegendWet: "Wet nappy",
-        babyLegendDirty: "Dirty nappy",
-        babyLegendBoth: "Wet + dirty",
+        babyLegendFeed: "Diet / Feed",
+        babyLegendWet: "Urine / Wet",
+        babyLegendDirty: "Stool / Dirty",
+        babyLegendBoth: "Urine + Stool",
         babyBack: "Back",
         babyPreviewLabel: "Preview",
         babyMonthView: "Month",
         babyDayView: "Day",
         babySummaryStrip: "Today at a glance",
-        babyTotalMl: "Total milk",
-        babyLastFeed: "Last feed",
-        babyWetCount: "Wet",
-        babyDirtyCount: "Dirty",
+        babyTotalMl: "Total milk / fluid",
+        babyLastFeed: "Last meal / feed",
+        babyWetCount: "Urine / Wet",
+        babyDirtyCount: "Stool / Dirty",
         babyQuickTemplates: "Quick add",
         babyTplFormula120: "Formula 120 ml",
         babyTplFormula150: "Formula 150 ml",
         babyTplBreast15: "Breast 15 min",
         babyTplBreastBoth: "Breast both sides",
-        babyTplSolid: "Solid food",
-        babyTplNappyWet: "Wet nappy",
-        babyTplNappyDirty: "Dirty nappy",
-        babyTplNappyBoth: "Wet + dirty",
-        babyNappyStatus: "Nappy / stool status",
+        babyTplSolid: "Regular meal",
+        babyTplNappyWet: "Urine log",
+        babyTplNappyDirty: "Stool log",
+        babyTplNappyBoth: "Urine + stool",
+        babyNappyStatus: "Excretion / stool status",
         babyNappyStatusHint: "Tap tags (multi-select). Add your own below.",
         babyCustomTag: "Custom tag",
         babyAddTag: "Add",
@@ -837,6 +859,9 @@
         babySleepDuration: "Duration",
         babyCalendarToday: "Jump to today",
         babyOpenCalendar: "Pick date",
+        caloriesLabel: "Calories (kcal)",
+        childcareHistory: "All History",
+        childcareDayView: "Day View",
 
 
 
@@ -933,9 +958,9 @@
         autoDownloadBackup: "Auto-Download Backup JSON File on New Records",
         sex: "Sex", male: "Male", female: "Female",
         age: "Age",
-        dateOfBirth: "Date of birth",
-        ageFromDob: "Age (from DOB)",
-        ageManualHint: "Optional if DOB is set — age is calculated automatically.", bloodType: "Blood Type", allergies: "Allergies", medicalHistory: "Known Medical History",
+        dateOfBirth: "Birth Year & Month",
+        ageFromDob: "Approximate Age",
+        ageManualHint: "Birth year and month provides privacy-safe approximate age. You can also edit age manually if needed.", bloodType: "Blood Type", allergies: "Allergies", medicalHistory: "Known Medical History",
         noAllergies: "No known allergies recorded.", noMedicalHistory: "No known medical history recorded.",
         phAllergies: "e.g. Penicillin, Peanuts, Aspirin",
         phMedicalHistory: "e.g. Asthma, G6PD Deficiency, Hypertension",
@@ -1047,27 +1072,29 @@
         onboardForgotPin: "忘記 PIN / 解除保護",
         onboardStartFresh: "完全重新開始",
         onboardClose: "關閉並繼續",
-        babyCare: "嬰兒照顧",
-        babyCareSub: "餵食與換片紀錄",
-        babyCareOpen: "打開嬰兒照顧",
+        babyCare: "兒童照顧",
+        babyCareSub: "飲食、排泄與成長紀錄",
+        babyCareOpen: "開啟兒童照顧",
         babyTodaySummary: "今日",
-        babyFeeds: "餵食",
-        babyNappies: "尿片",
-        babyAddFeed: "記錄餵食",
-        babyAddNappy: "記錄換片",
-        babyFeed: "餵食",
-        babyNappy: "尿片",
-        babyNoEvents: "這一天尚未有嬰兒照顧紀錄。",
+        babyFeeds: "飲食 / 餵哺",
+        babyNappies: "排泄 / 換片",
+        babyAddFeed: "記錄飲食",
+        babyAddFeedBaby: "記錄餵哺",
+        babyAddNappy: "記錄排泄",
+        babyAddNappyBaby: "記錄換片",
+        babyFeed: "飲食 / 餵哺",
+        babyNappy: "排泄 / 換片",
+        babyNoEvents: "這一天尚未有照顧紀錄。",
         babyPickDate: "選擇日期",
         babyPrevDay: "前一天",
         babyNextDay: "後一天",
-        babyFeedKind: "餵食類型",
+        babyFeedKind: "攝取類型",
         babyBreast: "母乳",
         babyFormula: "配方奶",
         babySolid: "固體食物",
         babyMixed: "混合餵哺",
         babyOther: "其他",
-        babyAmountMl: "奶量 (毫升)",
+        babyAmountMl: "奶量/水分 (毫升)",
         babyDurationMin: "時間 (分鐘)",
         babyFoodNote: "食物 / 備註",
         babySide: "邊",
@@ -1076,23 +1103,23 @@
         babySideBoth: "雙邊",
         babyWet: "小便",
         babyDirty: "大便",
-        babyStoolNote: "大便情況備註",
+        babyStoolNote: "排泄情況備註",
         babyEventTime: "時間",
         babySaveEvent: "儲存",
         babyDeleteEvent: "刪除紀錄",
         babyEditEvent: "編輯紀錄",
         babyDetail: "紀錄詳情",
-        babyLegendFeed: "餵食",
-        babyLegendWet: "小便換片",
-        babyLegendDirty: "大便換片",
+        babyLegendFeed: "飲食/餵哺",
+        babyLegendWet: "小便",
+        babyLegendDirty: "大便",
         babyLegendBoth: "大小便",
         babyBack: "返回",
         babyPreviewLabel: "預覽",
         babyMonthView: "月曆",
         babyDayView: "日",
         babySummaryStrip: "今日概覽",
-        babyTotalMl: "總奶量",
-        babyLastFeed: "上次餵食",
+        babyTotalMl: "總奶量/飲水量",
+        babyLastFeed: "上次用餐/餵哺",
         babyWetCount: "小便",
         babyDirtyCount: "大便",
         babyQuickTemplates: "快速新增",
@@ -1100,11 +1127,11 @@
         babyTplFormula150: "配方奶 150 ml",
         babyTplBreast15: "母乳 15 分鐘",
         babyTplBreastBoth: "母乳雙邊",
-        babyTplSolid: "固體食物",
-        babyTplNappyWet: "小便換片",
-        babyTplNappyDirty: "大便換片",
-        babyTplNappyBoth: "大小便",
-        babyNappyStatus: "尿片 / 大便情況",
+        babyTplSolid: "正餐",
+        babyTplNappyWet: "小便紀錄",
+        babyTplNappyDirty: "大便紀錄",
+        babyTplNappyBoth: "大小便紀錄",
+        babyNappyStatus: "排泄 / 消化狀態",
         babyNappyStatusHint: "可多選標籤，亦可新增自訂。",
         babyCustomTag: "自訂標籤",
         babyAddTag: "新增",
@@ -1126,6 +1153,9 @@
         babySleepDuration: "時長",
         babyCalendarToday: "跳到今天",
         babyOpenCalendar: "選擇日期",
+        caloriesLabel: "卡路里 (kcal)",
+        childcareHistory: "全部歷程",
+        childcareDayView: "當日檢視",
 
 
 
@@ -1222,9 +1252,9 @@
         autoDownloadBackup: "新增紀錄時自動下載 JSON 備份檔案",
         sex: "性別", male: "男", female: "女",
         age: "年齡",
-        dateOfBirth: "出生日期",
-        ageFromDob: "年齡（由出生日期計算）",
-        ageManualHint: "如已填出生日期，年齡會自動計算，無需手動填寫。", bloodType: "血型", allergies: "過敏史", medicalHistory: "既往病史 / 慢性病紀錄",
+        dateOfBirth: "出生年月",
+        ageFromDob: "概算年齡",
+        ageManualHint: "填寫出生年月即可保護隱私並概算年齡，亦可隨時手動指定年齡。", bloodType: "血型", allergies: "過敏史", medicalHistory: "既往病史 / 慢性病紀錄",
         noAllergies: "無已知過敏史", noMedicalHistory: "無已知特殊病史",
         phAllergies: "例：青黴素(盤尼西林)、花生、阿斯匹靈",
         phMedicalHistory: "例：哮喘、G6PD (蠶豆症)、高血壓",
@@ -2889,12 +2919,16 @@ Parent / Guardian
 
     function BabyCareView({ member, events, family, onSelectMember, onBack, onSave, onDelete, t, lang }) {
       const [dayStr, setDayStr] = useState(getLocalDateString());
-      const babyMembers = useMemo(() => (family || []).filter(m => isBabyMember(m)), [family]);
+      const [viewMode, setViewMode] = useState('day'); // 'day' | 'history'
+      const babyMembers = useMemo(() => (family || []).filter(m => isChildcareMember(m, events)), [family, events]);
       const [showCal, setShowCal] = useState(false);
       const [formOpen, setFormOpen] = useState(null);
       const [editing, setEditing] = useState(null);
       const [detail, setDetail] = useState(null);
       const [monthCursor, setMonthCursor] = useState(() => dayStr.slice(0, 7));
+
+      const memberAge = getMemberAge(member);
+      const isOlder = memberAge != null && memberAge >= 4;
 
       const memberEvents = useMemo(() => (events || []).filter(e => e.memberId === member.id), [events, member.id]);
 
@@ -2904,10 +2938,15 @@ Parent / Guardian
           .sort((a, b) => new Date(a.at) - new Date(b.at));
       }, [memberEvents, dayStr]);
 
+      const allSortedEvents = useMemo(() => {
+        return [...memberEvents].sort((a, b) => new Date(b.at) - new Date(a.at));
+      }, [memberEvents]);
+
       const feedCount = dayEvents.filter(e => e.type === 'feed').length;
       const nappyCount = dayEvents.filter(e => e.type === 'nappy').length;
       const sleepCount = dayEvents.filter(e => e.type === 'sleep').length;
       const totalMl = dayEvents.filter(e => e.type === 'feed' && e.amountMl).reduce((sum, e) => sum + Number(e.amountMl || 0), 0);
+      const totalKcal = dayEvents.filter(e => e.type === 'feed' && e.calories).reduce((sum, e) => sum + Number(e.calories || 0), 0);
       const wetCount = dayEvents.filter(e => e.type === 'nappy' && e.wet).length;
       const dirtyCount = dayEvents.filter(e => e.type === 'nappy' && e.dirty).length;
       const lastFeed = [...dayEvents].reverse().find(e => e.type === 'feed');
@@ -3002,7 +3041,11 @@ Parent / Guardian
         else if (tpl === 'f150') onSave({ memberId: member.id, type: 'feed', at, feedKind: 'formula', amountMl: 150 });
         else if (tpl === 'b15') onSave({ memberId: member.id, type: 'feed', at, feedKind: 'breast', durationMin: 15 });
         else if (tpl === 'bboth') onSave({ memberId: member.id, type: 'feed', at, feedKind: 'breast', durationMin: 20, side: 'both' });
-        else if (tpl === 'solid') onSave({ memberId: member.id, type: 'feed', at, feedKind: 'solid', foodNote: lang === 'zh' ? '固體食物' : 'Solid food' });
+        else if (tpl === 'solid') onSave({ memberId: member.id, type: 'feed', at, feedKind: 'solid', foodNote: lang === 'zh' ? '正餐' : 'Regular meal' });
+        else if (tpl === 'breakfast') onSave({ memberId: member.id, type: 'feed', at, feedKind: 'breakfast', foodNote: lang === 'zh' ? '早餐' : 'Breakfast' });
+        else if (tpl === 'lunch') onSave({ memberId: member.id, type: 'feed', at, feedKind: 'lunch', foodNote: lang === 'zh' ? '午餐' : 'Lunch' });
+        else if (tpl === 'dinner') onSave({ memberId: member.id, type: 'feed', at, feedKind: 'dinner', foodNote: lang === 'zh' ? '晚餐' : 'Dinner' });
+        else if (tpl === 'snack') onSave({ memberId: member.id, type: 'feed', at, feedKind: 'snack', foodNote: lang === 'zh' ? '點心/小食' : 'Snack' });
         else if (tpl === 'wet') onSave({ memberId: member.id, type: 'nappy', at, wet: true, dirty: false });
         else if (tpl === 'dirty') onSave({ memberId: member.id, type: 'nappy', at, wet: false, dirty: true });
         else if (tpl === 'both') onSave({ memberId: member.id, type: 'nappy', at, wet: true, dirty: true });
@@ -3016,8 +3059,8 @@ Parent / Guardian
 
       const previewText = (feedCount || nappyCount || sleepCount)
         ? (lang === 'zh'
-            ? `${feedCount} 餵食 · ${nappyCount} 換片` + (sleepCount ? ` · ${sleepCount} 睡眠` : '')
-            : `${feedCount} feeds · ${nappyCount} nappies` + (sleepCount ? ` · ${sleepCount} sleep` : ''))
+            ? `${feedCount} ${isOlder ? '飲食' : '餵食'} · ${nappyCount} ${isOlder ? '排泄' : '換片'}` + (sleepCount ? ` · ${sleepCount} 睡眠` : '')
+            : `${feedCount} ${isOlder ? 'meals' : 'feeds'} · ${nappyCount} ${isOlder ? 'excretion' : 'nappies'}` + (sleepCount ? ` · ${sleepCount} sleep` : ''))
         : (lang === 'zh' ? '今日尚無紀錄' : 'No events today');
 
       const dateLabel = (() => {
@@ -3037,12 +3080,14 @@ Parent / Guardian
               </button>
               <div className="flex items-center gap-1.5">
                 <span className="text-[10px] font-bold uppercase tracking-wide text-[#6B7D4A]">{t.babyCare}</span>
-                <span className="text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-full bg-[#D4E0B8] text-[#5C6B3A] border border-[#C5D4A8]">{t.babyPreviewLabel}</span>
+                <span className="text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-full bg-[#D4E0B8] text-[#5C6B3A] border border-[#C5D4A8]">
+                  {memberAge != null ? (isOlder ? (lang === 'zh' ? '4-18歲模式' : 'Ages 4-18') : (lang === 'zh' ? '0-3歲模式' : 'Ages 0-3')) : (lang === 'zh' ? '通用模式' : 'General')}
+                </span>
               </div>
             </div>
             <div className="flex items-center gap-3">
               <div className={`w-12 h-12 rounded-2xl flex items-center justify-center text-xl shadow-sm ${member.avatarBg || 'bg-[#C5D4A8]'}`}>
-                {member.avatarEmoji || '👶'}
+                {member.avatarEmoji || (isOlder ? '🧑' : '👶')}
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 flex-wrap">
@@ -3054,7 +3099,7 @@ Parent / Guardian
             </div>
           </div>
 
-          {/* Member switcher when 2+ children under 6 */}
+          {/* Member switcher when 2+ eligible members */}
           {babyMembers.length >= 2 && (
             <div className="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
               {babyMembers.map(m => {
@@ -3074,82 +3119,268 @@ Parent / Guardian
             </div>
           )}
 
-          {/* Combined date row: prev | tap date opens calendar | next */}
-          <div className="flex items-center gap-2 bg-white rounded-2xl border border-[#C5D4A8] p-2 shadow-sm">
-            <button type="button" onClick={() => shiftDay(-1)} className="min-h-[44px] min-w-[44px] rounded-xl bg-[#E8EFD9] text-[#5C6B3A] flex items-center justify-center">
-              <Icon name="ChevronLeft" className="w-5 h-5" />
+          {/* View Mode Toggle: Day vs All History */}
+          <div className="flex gap-2 bg-white rounded-2xl border border-[#C5D4A8] p-1.5 shadow-sm">
+            <button
+              type="button"
+              onClick={() => setViewMode('day')}
+              className={`flex-1 py-2 text-xs font-bold rounded-xl transition ${
+                viewMode === 'day' ? 'bg-[#7A8F58] text-white shadow-sm' : 'text-[#5C6B3A] hover:bg-[#F3F6EB]'
+              }`}
+            >
+              {t.childcareDayView || (lang === 'zh' ? '當日檢視' : 'Day View')}
             </button>
-            <button type="button" onClick={() => { setMonthCursor(dayStr.slice(0, 7)); setShowCal(true); }}
-              className="flex-1 min-h-[44px] rounded-xl bg-[#F3F6EB] border border-[#C5D4A8] text-center px-2">
-              <span className="text-sm font-bold text-[#3D4828] block">{dateLabel}</span>
-              <span className="text-[10px] text-[#6B7D4A] font-medium">{t.babyOpenCalendar}</span>
-            </button>
-            <button type="button" onClick={() => shiftDay(1)} className="min-h-[44px] min-w-[44px] rounded-xl bg-[#E8EFD9] text-[#5C6B3A] flex items-center justify-center">
-              <Icon name="ChevronRight" className="w-5 h-5" />
+            <button
+              type="button"
+              onClick={() => setViewMode('history')}
+              className={`flex-1 py-2 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 ${
+                viewMode === 'history' ? 'bg-[#7A8F58] text-white shadow-sm' : 'text-[#5C6B3A] hover:bg-[#F3F6EB]'
+              }`}
+            >
+              <span>{t.childcareHistory || (lang === 'zh' ? '全部歷程' : 'All History')}</span>
+              <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${viewMode === 'history' ? 'bg-white/20 text-white' : 'bg-[#E8EFD9] text-[#5C6B3A]'}`}>
+                {memberEvents.length}
+              </span>
             </button>
           </div>
 
-          {/* Calendar popover */}
-          {showCal && (
-            <div className="bg-white rounded-2xl border border-[#C5D4A8] p-4 shadow-md space-y-3">
-              <div className="flex items-center gap-2">
-                <button type="button" onClick={() => shiftMonth(-1)} className="min-h-[40px] min-w-[40px] rounded-xl bg-[#E8EFD9] text-[#5C6B3A] flex items-center justify-center"><Icon name="ChevronLeft" className="w-5 h-5" /></button>
-                <p className="flex-1 text-center text-sm font-bold text-slate-800">{monthCursor}</p>
-                <button type="button" onClick={() => shiftMonth(1)} className="min-h-[40px] min-w-[40px] rounded-xl bg-[#E8EFD9] text-[#5C6B3A] flex items-center justify-center"><Icon name="ChevronRight" className="w-5 h-5" /></button>
+          {viewMode === 'day' ? (
+            <>
+              {/* Combined date row: prev | tap date opens calendar | next */}
+              <div className="flex items-center gap-2 bg-white rounded-2xl border border-[#C5D4A8] p-2 shadow-sm">
+                <button type="button" onClick={() => shiftDay(-1)} className="min-h-[44px] min-w-[44px] rounded-xl bg-[#E8EFD9] text-[#5C6B3A] flex items-center justify-center">
+                  <Icon name="ChevronLeft" className="w-5 h-5" />
+                </button>
+                <button type="button" onClick={() => { setMonthCursor(dayStr.slice(0, 7)); setShowCal(true); }}
+                  className="flex-1 min-h-[44px] rounded-xl bg-[#F3F6EB] border border-[#C5D4A8] text-center px-2">
+                  <span className="text-sm font-bold text-[#3D4828] block">{dateLabel}</span>
+                  <span className="text-[10px] text-[#6B7D4A] font-medium">{t.babyOpenCalendar}</span>
+                </button>
+                <button type="button" onClick={() => shiftDay(1)} className="min-h-[44px] min-w-[44px] rounded-xl bg-[#E8EFD9] text-[#5C6B3A] flex items-center justify-center">
+                  <Icon name="ChevronRight" className="w-5 h-5" />
+                </button>
               </div>
-              <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-400">
-                {(lang === 'zh' ? ['日','一','二','三','四','五','六'] : ['S','M','T','W','T','F','S']).map((d,i) => <div key={i}>{d}</div>)}
+
+              {/* Calendar popover */}
+              {showCal && (
+                <div className="bg-white rounded-2xl border border-[#C5D4A8] p-4 shadow-md space-y-3">
+                  <div className="flex items-center gap-2">
+                    <button type="button" onClick={() => shiftMonth(-1)} className="min-h-[40px] min-w-[40px] rounded-xl bg-[#E8EFD9] text-[#5C6B3A] flex items-center justify-center"><Icon name="ChevronLeft" className="w-5 h-5" /></button>
+                    <p className="flex-1 text-center text-sm font-bold text-slate-800">{monthCursor}</p>
+                    <button type="button" onClick={() => shiftMonth(1)} className="min-h-[40px] min-w-[40px] rounded-xl bg-[#E8EFD9] text-[#5C6B3A] flex items-center justify-center"><Icon name="ChevronRight" className="w-5 h-5" /></button>
+                  </div>
+                  <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-400">
+                    {(lang === 'zh' ? ['日','一','二','三','四','五','六'] : ['S','M','T','W','T','F','S']).map((d,i) => <div key={i}>{d}</div>)}
+                  </div>
+                  <div className="grid grid-cols-7 gap-1">
+                    {monthGrid.map((cell, i) => {
+                      if (!cell) return <div key={'e'+i} className="aspect-square" />;
+                      const isSel = cell.ds === dayStr;
+                      const has = !!cell.stats;
+                      return (
+                        <button key={cell.ds} type="button" onClick={() => { setDayStr(cell.ds); setShowCal(false); }}
+                          className={`aspect-square rounded-xl text-[11px] font-semibold flex flex-col items-center justify-center border transition ${
+                            isSel ? 'bg-[#7A8F58] text-white border-[#7A8F58]' : has ? 'bg-[#E8EFD9] text-[#4A5730] border-[#C5D4A8]' : 'bg-white text-slate-500 border-slate-100'
+                          }`}>
+                          <span>{cell.day}</span>
+                          {has && (
+                            <span className="flex gap-0.5 mt-0.5">
+                              {cell.stats.feed > 0 && <span className={`w-1.5 h-1.5 rounded-full ${isSel ? 'bg-white' : 'bg-[#8B9E6B]'}`} />}
+                              {cell.stats.nappy > 0 && <span className={`w-1.5 h-1.5 rounded-full ${isSel ? 'bg-sky-200' : 'bg-sky-400'}`} />}
+                              {cell.stats.sleep > 0 && <span className={`w-1.5 h-1.5 rounded-full ${isSel ? 'bg-indigo-200' : 'bg-indigo-400'}`} />}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <button type="button" onClick={jumpToday} className="w-full min-h-[40px] rounded-xl bg-[#7A8F58] hover:bg-[#5C6B3A] text-white text-xs font-semibold">
+                    {t.babyCalendarToday || t.babyJumpToday}
+                  </button>
+                </div>
+              )}
+
+              {/* Daily summary */}
+              <div className="rounded-2xl border border-[#C5D4A8] bg-white p-3 shadow-sm">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-[#6B7D4A] mb-2">{t.babySummaryStrip}</p>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <div className="rounded-xl bg-[#E8EFD9] border border-[#C5D4A8] p-2.5 text-center">
+                    <p className="text-[10px] text-[#6B7D4A] font-semibold">{isOlder ? (lang === 'zh' ? '正餐/小食' : 'Meals/Snacks') : t.babyFeeds}</p>
+                    <p className="text-lg font-bold text-[#3D4828]">{feedCount}</p>
+                  </div>
+                  <div className="rounded-xl bg-[#E8EFD9] border border-[#C5D4A8] p-2.5 text-center">
+                    <p className="text-[10px] text-[#6B7D4A] font-semibold">{isOlder ? (lang === 'zh' ? '總卡路里' : 'Total kcal') : t.babyTotalMl}</p>
+                    <p className="text-lg font-bold text-[#3D4828]">{isOlder ? (totalKcal ? totalKcal + ' kcal' : '—') : (totalMl ? totalMl + ' ml' : '—')}</p>
+                  </div>
+                  <div className="rounded-xl bg-sky-50 border border-sky-100 p-2.5 text-center">
+                    <p className="text-[10px] text-sky-600 font-semibold">{isOlder ? (lang === 'zh' ? '小便 / 大便' : 'Urine / Stool') : (t.babyWetCount + ' / ' + t.babyDirtyCount)}</p>
+                    <p className="text-lg font-bold text-sky-900">{wetCount} / {dirtyCount}</p>
+                  </div>
+                  <div className="rounded-xl bg-[#F3F6EB] border border-[#C5D4A8] p-2.5 text-center">
+                    <p className="text-[10px] text-[#6B7D4A] font-semibold">{t.babyLastFeed}</p>
+                    <p className="text-lg font-bold text-[#3D4828] font-mono">{lastFeedLabel}</p>
+                  </div>
+                </div>
               </div>
-              <div className="grid grid-cols-7 gap-1">
-                {monthGrid.map((cell, i) => {
-                  if (!cell) return <div key={'e'+i} className="aspect-square" />;
-                  const isSel = cell.ds === dayStr;
-                  const has = !!cell.stats;
-                  return (
-                    <button key={cell.ds} type="button" onClick={() => { setDayStr(cell.ds); setShowCal(false); }}
-                      className={`aspect-square rounded-xl text-[11px] font-semibold flex flex-col items-center justify-center border transition ${
-                        isSel ? 'bg-[#7A8F58] text-white border-[#7A8F58]' : has ? 'bg-[#E8EFD9] text-[#4A5730] border-[#C5D4A8]' : 'bg-white text-slate-500 border-slate-100'
-                      }`}>
-                      <span>{cell.day}</span>
-                      {has && (
-                        <span className="flex gap-0.5 mt-0.5">
-                          {cell.stats.feed > 0 && <span className={`w-1.5 h-1.5 rounded-full ${isSel ? 'bg-white' : 'bg-[#8B9E6B]'}`} />}
-                          {cell.stats.nappy > 0 && <span className={`w-1.5 h-1.5 rounded-full ${isSel ? 'bg-sky-200' : 'bg-sky-400'}`} />}
-                          {cell.stats.sleep > 0 && <span className={`w-1.5 h-1.5 rounded-full ${isSel ? 'bg-indigo-200' : 'bg-indigo-400'}`} />}
+
+              {/* Quick templates */}
+              <div className="space-y-1.5">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-[#6B7D4A] px-0.5">{t.babyQuickTemplates}</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {isOlder ? (
+                    [
+                      ['breakfast', lang === 'zh' ? '早餐' : 'Breakfast'],
+                      ['lunch', lang === 'zh' ? '午餐' : 'Lunch'],
+                      ['dinner', lang === 'zh' ? '晚餐' : 'Dinner'],
+                      ['snack', lang === 'zh' ? '點心/小食' : 'Snack'],
+                      ['wet', lang === 'zh' ? '小便' : 'Urine'],
+                      ['dirty', lang === 'zh' ? '大便' : 'Stool'],
+                      ['both', lang === 'zh' ? '大小便' : 'Urine + Stool'],
+                      ['nap', t.babyTplSleepNap]
+                    ].map(([k, lab]) => (
+                      <button key={k} type="button" onClick={() => applyTemplate(k)}
+                        className="text-[11px] font-semibold px-2.5 py-1.5 rounded-full bg-white border border-[#C5D4A8] text-[#4A5730] hover:bg-[#E8EFD9] transition">
+                        {lab}
+                      </button>
+                    ))
+                  ) : (
+                    [
+                      ['f120', t.babyTplFormula120],
+                      ['f150', t.babyTplFormula150],
+                      ['b15', t.babyTplBreast15],
+                      ['bboth', t.babyTplBreastBoth],
+                      ['solid', t.babyTplSolid],
+                      ['wet', t.babyTplNappyWet],
+                      ['dirty', t.babyTplNappyDirty],
+                      ['both', t.babyTplNappyBoth],
+                      ['nap', t.babyTplSleepNap]
+                    ].map(([k, lab]) => (
+                      <button key={k} type="button" onClick={() => applyTemplate(k)}
+                        className="text-[11px] font-semibold px-2.5 py-1.5 rounded-full bg-white border border-[#C5D4A8] text-[#4A5730] hover:bg-[#E8EFD9] transition">
+                        {lab}
+                      </button>
+                    ))
+                  )}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-2 text-[10px] font-semibold text-slate-600">
+                <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-[#8B9E6B]" />{t.babyLegendFeed}</span>
+                <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-sky-400" />{t.babyLegendWet}</span>
+                <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-amber-400" />{t.babyLegendDirty}</span>
+                <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-violet-400" />{t.babyLegendBoth}</span>
+                <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-indigo-400" />{t.babyLegendSleep}</span>
+                <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />{t.babyLegendGrowth}</span>
+              </div>
+
+              {/* Action buttons */}
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" onClick={() => openCreate('feed')} className="min-h-[44px] bg-[#A8C686] hover:bg-[#8B9E6B] text-[#3D4828] font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm border border-[#8B9E6B]">
+                  <Icon name="Plus" className="w-4 h-4" />{isOlder ? t.babyAddFeed : (t.babyAddFeedBaby || t.babyAddFeed)}
+                </button>
+                <button type="button" onClick={() => openCreate('nappy')} className="min-h-[44px] bg-[#B8D4E8] hover:bg-[#9BBFD9] text-[#2F4A5C] font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm border border-[#8FB4CC]">
+                  <Icon name="Plus" className="w-4 h-4" />{isOlder ? t.babyAddNappy : (t.babyAddNappyBaby || t.babyAddNappy)}
+                </button>
+                <button type="button" onClick={() => openCreate('sleep')} className="min-h-[44px] bg-[#C5B8E0] hover:bg-[#B0A0D4] text-[#3D3560] font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm border border-[#A898C8]">
+                  <Icon name="Plus" className="w-4 h-4" />{t.babyAddSleep}
+                </button>
+                <button type="button" onClick={() => openCreate('growth')} className="min-h-[44px] bg-[#E8C9A0] hover:bg-[#D4B48A] text-[#5C4520] font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm border border-[#C9A87A]">
+                  <Icon name="Plus" className="w-4 h-4" />{t.babyAddGrowth}
+                </button>
+              </div>
+
+              {/* Day timeline */}
+              <div className="bg-white rounded-2xl border border-[#C5D4A8] p-4 shadow-sm">
+                <h3 className="text-sm font-bold text-slate-800 mb-3 flex items-center gap-2">
+                  <Icon name="Activity" className="w-4 h-4 text-[#8B9E6B]" />
+                  {lang === 'zh' ? '當日時間軸' : 'Day timeline'} ({dayEvents.length})
+                </h3>
+                {dayEvents.length === 0 ? (
+                  <p className="text-xs text-slate-400 italic py-6 text-center">{t.babyNoEvents}</p>
+                ) : (
+                  <div className="relative">
+                    <div className="absolute left-[15px] top-2 bottom-2 w-0.5 bg-[#D4E0B8]" />
+                    {dayEvents.map(ev => {
+                      const tm = (() => {
+                        try {
+                          const d = new Date(ev.at);
+                          if (isNaN(d.getTime())) return '--:--';
+                          return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+                        } catch(_) { return '--:--'; }
+                      })();
+                      const tags = (ev.statusTags || []).slice(0, 3);
+                      return (
+                        <button key={ev.id} type="button" onClick={() => setDetail(ev)}
+                          className="relative w-full flex items-start gap-3 py-2.5 text-left hover:bg-[#E8EFD9]/60 rounded-xl transition">
+                          <span className={`relative z-10 w-8 h-8 rounded-full flex items-center justify-center text-white shrink-0 shadow-sm ${eventDotClass(ev)}`}>
+                            <Icon name={ev.type === 'feed' ? 'Droplets' : ev.type === 'sleep' ? 'Clock' : ev.type === 'growth' ? 'Activity' : 'Baby'} className="w-3.5 h-3.5" />
+                          </span>
+                          <div className="min-w-0 flex-1 pt-0.5">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-[11px] font-mono font-bold text-[#5C6B3A]">{tm}</span>
+                              <span className="text-xs font-semibold text-slate-800">{formatBabyEventTitle(ev, lang, memberAge)}</span>
+                            </div>
+                            {tags.length > 0 && (
+                              <div className="flex flex-wrap gap-1 mt-1">
+                                {tags.map(tg => (
+                                  <span key={tg} className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-100">{tg}</span>
+                                ))}
+                              </div>
+                            )}
+                            {ev.notes && <p className="text-[11px] text-slate-500 mt-0.5 truncate">{ev.notes}</p>}
+                          </div>
+                          <Icon name="ChevronRight" className="w-4 h-4 text-slate-300 mt-1.5 shrink-0" />
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </>
+          ) : (
+            /* All History List View */
+            <div className="bg-white rounded-2xl border border-[#C5D4A8] p-4 shadow-sm space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-bold text-slate-800 flex items-center gap-2">
+                  <Icon name="Clock" className="w-4 h-4 text-[#8B9E6B]" />
+                  {t.childcareHistory || (lang === 'zh' ? '全部歷史紀錄' : 'All Historical Logs')} ({allSortedEvents.length})
+                </h3>
+              </div>
+
+              {allSortedEvents.length === 0 ? (
+                <p className="text-xs text-slate-400 italic py-6 text-center">{lang === 'zh' ? '尚未有任何紀錄' : 'No records yet'}</p>
+              ) : (
+                <div className="space-y-2 max-h-[70vh] overflow-y-auto pr-1">
+                  {allSortedEvents.map(ev => {
+                    const dt = ev.at ? new Date(ev.at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '--';
+                    const tags = (ev.statusTags || []).slice(0, 3);
+                    return (
+                      <button key={ev.id} type="button" onClick={() => setDetail(ev)}
+                        className="w-full text-left p-3 rounded-xl border border-[#E8EFD9] hover:bg-[#F3F6EB] transition flex items-start gap-3">
+                        <span className={`w-7 h-7 rounded-full flex items-center justify-center text-white shrink-0 shadow-sm mt-0.5 ${eventDotClass(ev)}`}>
+                          <Icon name={ev.type === 'feed' ? 'Droplets' : ev.type === 'sleep' ? 'Clock' : ev.type === 'growth' ? 'Activity' : 'Baby'} className="w-3.5 h-3.5" />
                         </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-              <button type="button" onClick={jumpToday} className="w-full min-h-[40px] rounded-xl bg-[#7A8F58] hover:bg-[#5C6B3A] text-white text-xs font-semibold">
-                {t.babyCalendarToday || t.babyJumpToday}
-              </button>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-1 flex-wrap">
+                            <span className="text-xs font-bold text-slate-800">{formatBabyEventTitle(ev, lang, memberAge)}</span>
+                            <span className="text-[10px] text-[#5C6B3A] font-mono">{dt}</span>
+                          </div>
+                          {tags.length > 0 && (
+                            <div className="flex flex-wrap gap-1 mt-1">
+                              {tags.map(tg => (
+                                <span key={tg} className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-100">{tg}</span>
+                              ))}
+                            </div>
+                          )}
+                          {ev.notes && <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-2">{ev.notes}</p>}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
-
-          {/* Daily summary */}
-          <div className="rounded-2xl border border-[#C5D4A8] bg-white p-3 shadow-sm">
-            <p className="text-[10px] font-bold uppercase tracking-wide text-[#6B7D4A] mb-2">{t.babySummaryStrip}</p>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              <div className="rounded-xl bg-[#E8EFD9] border border-[#C5D4A8] p-2.5 text-center">
-                <p className="text-[10px] text-[#6B7D4A] font-semibold">{t.babyFeeds}</p>
-                <p className="text-lg font-bold text-[#3D4828]">{feedCount}</p>
-              </div>
-              <div className="rounded-xl bg-[#E8EFD9] border border-[#C5D4A8] p-2.5 text-center">
-                <p className="text-[10px] text-[#6B7D4A] font-semibold">{t.babyTotalMl}</p>
-                <p className="text-lg font-bold text-[#3D4828]">{totalMl ? totalMl + ' ml' : '—'}</p>
-              </div>
-              <div className="rounded-xl bg-sky-50 border border-sky-100 p-2.5 text-center">
-                <p className="text-[10px] text-sky-600 font-semibold">{t.babyWetCount} / {t.babyDirtyCount}</p>
-                <p className="text-lg font-bold text-sky-900">{wetCount} / {dirtyCount}</p>
-              </div>
-              <div className="rounded-xl bg-[#F3F6EB] border border-[#C5D4A8] p-2.5 text-center">
-                <p className="text-[10px] text-[#6B7D4A] font-semibold">{t.babyLastFeed}</p>
-                <p className="text-lg font-bold text-[#3D4828] font-mono">{lastFeedLabel}</p>
-              </div>
-            </div>
-          </div>
 
           {/* Growth history */}
           {growthRecords.length > 0 && (
@@ -3165,7 +3396,7 @@ Parent / Guardian
                 <div className="rounded-xl bg-[#F3F6EB] border border-[#C5D4A8] p-3">
                   <p className="text-[10px] font-bold text-[#6B7D4A] mb-2">{lang === 'zh' ? '體重趨勢 (kg)' : 'Weight trend (kg)'}</p>
                   <div className="flex items-end gap-1 h-20">
-                    {growthChart.map((pt, i) => (
+                    {growthChart.map((pt) => (
                       <div key={pt.id} className="flex-1 flex flex-col items-center justify-end h-full gap-1 min-w-0">
                         <span className="text-[9px] font-mono font-bold text-[#5C6B3A] truncate w-full text-center">{pt.weight}</span>
                         <div className="w-full max-w-[28px] mx-auto rounded-t-md bg-[#7A8F58]" style={{ height: Math.max(8, pt.pct) + '%' }} title={String(pt.weight)} />
@@ -3185,7 +3416,7 @@ Parent / Guardian
                       <th className="py-1.5 pr-2 font-bold">{lang === 'zh' ? '日期' : 'Date'}</th>
                       <th className="py-1.5 pr-2 font-bold">{t.babyWeightKg}</th>
                       <th className="py-1.5 pr-2 font-bold">{t.babyHeightCm}</th>
-                      <th className="py-1.5 font-bold">{t.babyHeadCm}</th>
+                      {!isOlder && <th className="py-1.5 font-bold">{t.babyHeadCm}</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -3194,7 +3425,7 @@ Parent / Guardian
                         <td className="py-2 pr-2 font-mono text-slate-600 whitespace-nowrap">{g.at ? getLocalDateString(g.at) : '—'}</td>
                         <td className="py-2 pr-2 font-semibold text-[#3D4828]">{g.weightKg != null ? g.weightKg : '—'}</td>
                         <td className="py-2 pr-2 text-slate-700">{g.heightCm != null ? g.heightCm : '—'}</td>
-                        <td className="py-2 text-slate-700">{g.headCm != null ? g.headCm : '—'}</td>
+                        {!isOlder && <td className="py-2 text-slate-700">{g.headCm != null ? g.headCm : '—'}</td>}
                       </tr>
                     ))}
                   </tbody>
@@ -3203,100 +3434,6 @@ Parent / Guardian
             </div>
           )}
 
-          {/* Quick templates */}
-          <div className="space-y-1.5">
-            <p className="text-[10px] font-bold uppercase tracking-wide text-[#6B7D4A] px-0.5">{t.babyQuickTemplates}</p>
-            <div className="flex flex-wrap gap-1.5">
-              {[
-                ['f120', t.babyTplFormula120],
-                ['f150', t.babyTplFormula150],
-                ['b15', t.babyTplBreast15],
-                ['bboth', t.babyTplBreastBoth],
-                ['solid', t.babyTplSolid],
-                ['wet', t.babyTplNappyWet],
-                ['dirty', t.babyTplNappyDirty],
-                ['both', t.babyTplNappyBoth],
-                ['nap', t.babyTplSleepNap]
-              ].map(([k, lab]) => (
-                <button key={k} type="button" onClick={() => applyTemplate(k)}
-                  className="text-[11px] font-semibold px-2.5 py-1.5 rounded-full bg-white border border-[#C5D4A8] text-[#4A5730] hover:bg-[#E8EFD9] transition">
-                  {lab}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex flex-wrap gap-2 text-[10px] font-semibold text-slate-600">
-            <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-[#8B9E6B]" />{t.babyLegendFeed}</span>
-            <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-sky-400" />{t.babyLegendWet}</span>
-            <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-amber-400" />{t.babyLegendDirty}</span>
-            <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-violet-400" />{t.babyLegendBoth}</span>
-            <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-indigo-400" />{t.babyLegendSleep}</span>
-            <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />{t.babyLegendGrowth}</span>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2">
-            <button type="button" onClick={() => openCreate('feed')} className="min-h-[44px] bg-[#A8C686] hover:bg-[#8B9E6B] text-[#3D4828] font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm border border-[#8B9E6B]">
-              <Icon name="Plus" className="w-4 h-4" />{t.babyAddFeed}
-            </button>
-            <button type="button" onClick={() => openCreate('nappy')} className="min-h-[44px] bg-[#B8D4E8] hover:bg-[#9BBFD9] text-[#2F4A5C] font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm border border-[#8FB4CC]">
-              <Icon name="Plus" className="w-4 h-4" />{t.babyAddNappy}
-            </button>
-            <button type="button" onClick={() => openCreate('sleep')} className="min-h-[44px] bg-[#C5B8E0] hover:bg-[#B0A0D4] text-[#3D3560] font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm border border-[#A898C8]">
-              <Icon name="Plus" className="w-4 h-4" />{t.babyAddSleep}
-            </button>
-            <button type="button" onClick={() => openCreate('growth')} className="min-h-[44px] bg-[#E8C9A0] hover:bg-[#D4B48A] text-[#5C4520] font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm border border-[#C9A87A]">
-              <Icon name="Plus" className="w-4 h-4" />{t.babyAddGrowth}
-            </button>
-          </div>
-
-          <div className="bg-white rounded-2xl border border-[#C5D4A8] p-4 shadow-sm">
-            <h3 className="text-sm font-bold text-slate-800 mb-3 flex items-center gap-2">
-              <Icon name="Activity" className="w-4 h-4 text-[#8B9E6B]" />
-              {lang === 'zh' ? '當日時間軸' : 'Day timeline'} ({dayEvents.length})
-            </h3>
-            {dayEvents.length === 0 ? (
-              <p className="text-xs text-slate-400 italic py-6 text-center">{t.babyNoEvents}</p>
-            ) : (
-              <div className="relative">
-                <div className="absolute left-[15px] top-2 bottom-2 w-0.5 bg-[#D4E0B8]" />
-                {dayEvents.map(ev => {
-                  const tm = (() => {
-                    try {
-                      const d = new Date(ev.at);
-                      if (isNaN(d.getTime())) return '--:--';
-                      return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
-                    } catch(_) { return '--:--'; }
-                  })();
-                  const tags = (ev.statusTags || []).slice(0, 3);
-                  return (
-                    <button key={ev.id} type="button" onClick={() => setDetail(ev)}
-                      className="relative w-full flex items-start gap-3 py-2.5 text-left hover:bg-[#E8EFD9]/60 rounded-xl transition">
-                      <span className={`relative z-10 w-8 h-8 rounded-full flex items-center justify-center text-white shrink-0 shadow-sm ${eventDotClass(ev)}`}>
-                        <Icon name={ev.type === 'feed' ? 'Droplets' : ev.type === 'sleep' ? 'Clock' : ev.type === 'growth' ? 'Activity' : 'Baby'} className="w-3.5 h-3.5" />
-                      </span>
-                      <div className="min-w-0 flex-1 pt-0.5">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-[11px] font-mono font-bold text-[#5C6B3A]">{tm}</span>
-                          <span className="text-xs font-semibold text-slate-800">{formatBabyEventTitle(ev, lang)}</span>
-                        </div>
-                        {tags.length > 0 && (
-                          <div className="flex flex-wrap gap-1 mt-1">
-                            {tags.map(tg => (
-                              <span key={tg} className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-100">{tg}</span>
-                            ))}
-                          </div>
-                        )}
-                        {ev.notes && <p className="text-[11px] text-slate-500 mt-0.5 truncate">{ev.notes}</p>}
-                      </div>
-                      <Icon name="ChevronRight" className="w-4 h-4 text-slate-300 mt-1.5 shrink-0" />
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
           {detail && (
             <div className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center bg-black/40 p-3" onClick={() => setDetail(null)}>
               <div className="bg-white rounded-2xl w-full max-w-md p-5 space-y-3 shadow-xl border border-[#C5D4A8]" onClick={e => e.stopPropagation()}>
@@ -3304,7 +3441,7 @@ Parent / Guardian
                   <h3 className="font-bold text-slate-800 text-sm">{t.babyDetail}</h3>
                   <button type="button" onClick={() => setDetail(null)} className="p-2 text-slate-400"><Icon name="X" className="w-4 h-4" /></button>
                 </div>
-                <p className="text-sm font-semibold text-slate-800">{formatBabyEventTitle(detail, lang)}</p>
+                <p className="text-sm font-semibold text-slate-800">{formatBabyEventTitle(detail, lang, memberAge)}</p>
                 <p className="text-xs text-slate-500">{detail.at ? new Date(detail.at).toLocaleString() : ''}</p>
                 {(detail.statusTags || []).length > 0 && (
                   <div className="flex flex-wrap gap-1">
@@ -3326,6 +3463,7 @@ Parent / Guardian
             <BabyEventForm
               type={formOpen}
               memberId={member.id}
+              memberAge={memberAge}
               initial={editing}
               onClose={() => { setFormOpen(null); setEditing(null); }}
               onSave={(ev) => { onSave(ev); setFormOpen(null); setEditing(null); }}
@@ -3337,14 +3475,21 @@ Parent / Guardian
       );
     }
 
-    function BabyEventForm({ type, memberId, initial, onClose, onSave, t, lang }) {
-      const PRESET_NAPPY_TAGS = lang === 'zh'
-        ? ['正常', '軟便', '硬便', '水樣', '黏液', '綠色', '黃色', '帶血絲', '臭味重', '紅疹', '量少', '量多']
-        : ['Normal', 'Soft', 'Hard', 'Watery', 'Mucus', 'Green', 'Yellow', 'Blood-tinged', 'Strong odour', 'Rash', 'Small amount', 'Large amount'];
+    function BabyEventForm({ type, memberId, memberAge, initial, onClose, onSave, t, lang }) {
+      const isOlder = memberAge != null && memberAge >= 4;
+
+      const PRESET_NAPPY_TAGS = isOlder
+        ? (lang === 'zh'
+            ? ['排便正常', '腹瀉/水樣', '便秘/乾硬', '排尿正常', '頻尿', '尿色偏深', '腹脹', '消化不良']
+            : ['Normal stool', 'Diarrhea', 'Constipated', 'Normal urine', 'Frequent urination', 'Dark urine', 'Bloating', 'Indigestion'])
+        : (lang === 'zh'
+            ? ['正常', '軟便', '硬便', '水樣', '黏液', '綠色', '黃色', '帶血絲', '臭味重', '紅疹', '量少', '量多']
+            : ['Normal', 'Soft', 'Hard', 'Watery', 'Mucus', 'Green', 'Yellow', 'Blood-tinged', 'Strong odour', 'Rash', 'Small amount', 'Large amount']);
 
       const nowLocal = toDatetimeLocalValue(initial && initial.at ? initial.at : null);
       const [atLocal, setAtLocal] = useState(nowLocal);
-      const [feedKind, setFeedKind] = useState((initial && initial.feedKind) || 'formula');
+      const [feedKind, setFeedKind] = useState((initial && initial.feedKind) || (isOlder ? 'breakfast' : 'formula'));
+      const [calories, setCalories] = useState(initial && initial.calories != null ? String(initial.calories) : '');
       const [amountMl, setAmountMl] = useState(initial && initial.amountMl != null ? String(initial.amountMl) : '');
       const [durationMin, setDurationMin] = useState(initial && initial.durationMin != null ? String(initial.durationMin) : '');
       const [foodNote, setFoodNote] = useState((initial && initial.foodNote) || '');
@@ -3390,6 +3535,7 @@ Parent / Guardian
           onSave({
             ...base,
             feedKind,
+            calories: calories !== '' ? Number(calories) : undefined,
             amountMl: amountMl !== '' ? Number(amountMl) : undefined,
             durationMin: durationMin !== '' ? Number(durationMin) : undefined,
             foodNote: foodNote.trim() || undefined,
@@ -3419,7 +3565,13 @@ Parent / Guardian
         }
       };
 
-      const title = type === 'feed' ? t.babyAddFeed : type === 'nappy' ? t.babyAddNappy : type === 'sleep' ? t.babyAddSleep : t.babyAddGrowth;
+      const title = type === 'feed'
+        ? (isOlder ? t.babyAddFeed : (t.babyAddFeedBaby || t.babyAddFeed))
+        : type === 'nappy'
+          ? (isOlder ? t.babyAddNappy : (t.babyAddNappyBaby || t.babyAddNappy))
+          : type === 'sleep'
+            ? t.babyAddSleep
+            : t.babyAddGrowth;
       const sel = 'bg-[#7A8F58] text-white border-[#7A8F58]';
       const unsel = 'bg-white text-slate-600 border-[#C5D4A8]';
 
@@ -3443,19 +3595,47 @@ Parent / Guardian
                 <div>
                   <p className="text-xs font-semibold text-slate-600 mb-1.5">{t.babyFeedKind}</p>
                   <div className="flex flex-wrap gap-1.5">
-                    {[['breast', t.babyBreast],['formula', t.babyFormula],['solid', t.babySolid],['mixed', t.babyMixed],['other', t.babyOther]].map(([k, lab]) => (
-                      <button key={k} type="button" onClick={() => setFeedKind(k)}
-                        className={`px-2.5 py-1.5 rounded-full text-[11px] font-semibold border ${feedKind === k ? sel : unsel}`}>{lab}</button>
-                    ))}
+                    {isOlder ? (
+                      [
+                        ['breakfast', lang === 'zh' ? '早餐' : 'Breakfast'],
+                        ['lunch', lang === 'zh' ? '午餐' : 'Lunch'],
+                        ['dinner', lang === 'zh' ? '晚餐' : 'Dinner'],
+                        ['snack', lang === 'zh' ? '點心/小食' : 'Snack'],
+                        ['other', lang === 'zh' ? '其他' : 'Other']
+                      ].map(([k, lab]) => (
+                        <button key={k} type="button" onClick={() => setFeedKind(k)}
+                          className={`px-2.5 py-1.5 rounded-full text-[11px] font-semibold border ${feedKind === k ? sel : unsel}`}>{lab}</button>
+                      ))
+                    ) : (
+                      [
+                        ['breast', t.babyBreast],
+                        ['formula', t.babyFormula],
+                        ['solid', t.babySolid],
+                        ['mixed', t.babyMixed],
+                        ['other', t.babyOther]
+                      ].map(([k, lab]) => (
+                        <button key={k} type="button" onClick={() => setFeedKind(k)}
+                          className={`px-2.5 py-1.5 rounded-full text-[11px] font-semibold border ${feedKind === k ? sel : unsel}`}>{lab}</button>
+                      ))
+                    )}
                   </div>
                 </div>
-                {(feedKind === 'formula' || feedKind === 'mixed' || feedKind === 'other') && (
+
+                {isOlder && (
+                  <label className="block text-xs font-semibold text-slate-600">
+                    {t.caloriesLabel || (lang === 'zh' ? '卡路里 (kcal)' : 'Calories (kcal)')}
+                    <input type="number" min="0" step="1" value={calories} onChange={e => setCalories(e.target.value)} className="mt-1 w-full border border-[#C5D4A8] rounded-xl px-3 py-2 text-sm" placeholder="e.g. 450" />
+                  </label>
+                )}
+
+                {!isOlder && (feedKind === 'formula' || feedKind === 'mixed' || feedKind === 'other') && (
                   <label className="block text-xs font-semibold text-slate-600">
                     {t.babyAmountMl}
                     <input type="number" min="0" step="1" value={amountMl} onChange={e => setAmountMl(e.target.value)} className="mt-1 w-full border border-[#C5D4A8] rounded-xl px-3 py-2 text-sm" placeholder="120" />
                   </label>
                 )}
-                {(feedKind === 'breast' || feedKind === 'mixed') && (
+
+                {!isOlder && (feedKind === 'breast' || feedKind === 'mixed') && (
                   <>
                     <label className="block text-xs font-semibold text-slate-600">
                       {t.babyDurationMin}
@@ -3472,12 +3652,11 @@ Parent / Guardian
                     </div>
                   </>
                 )}
-                {(feedKind === 'solid' || feedKind === 'other' || feedKind === 'mixed') && (
-                  <label className="block text-xs font-semibold text-slate-600">
-                    {t.babyFoodNote}
-                    <input type="text" value={foodNote} onChange={e => setFoodNote(e.target.value)} className="mt-1 w-full border border-[#C5D4A8] rounded-xl px-3 py-2 text-sm" placeholder={lang === 'zh' ? '例：南瓜泥' : 'e.g. pumpkin puree'} />
-                  </label>
-                )}
+
+                <label className="block text-xs font-semibold text-slate-600">
+                  {t.babyFoodNote}
+                  <input type="text" value={foodNote} onChange={e => setFoodNote(e.target.value)} className="mt-1 w-full border border-[#C5D4A8] rounded-xl px-3 py-2 text-sm" placeholder={lang === 'zh' ? '食物內容、水分或備註' : 'Food details, water, or notes'} />
+                </label>
               </>
             )}
 
@@ -3485,13 +3664,16 @@ Parent / Guardian
               <>
                 <div className="flex gap-2">
                   <button type="button" onClick={() => setWet(v => !v)}
-                    className={`flex-1 min-h-[44px] rounded-xl text-xs font-semibold border transition ${wet ? 'bg-[#B8D4E8] text-[#2F4A5C] border-[#8FB4CC] ring-2 ring-[#B8D4E8]/80' : unsel}`}>{t.babyWet}</button>
+                    className={`flex-1 min-h-[44px] rounded-xl text-xs font-semibold border transition ${wet ? 'bg-[#B8D4E8] text-[#2F4A5C] border-[#8FB4CC] ring-2 ring-[#B8D4E8]/80' : unsel}`}>
+                    {isOlder ? (lang === 'zh' ? '小便 (Urine)' : 'Urine') : t.babyWet}
+                  </button>
                   <button type="button" onClick={() => setDirty(v => !v)}
-                    className={`flex-1 min-h-[44px] rounded-xl text-xs font-semibold border transition ${dirty ? 'bg-[#E8C9A0] text-[#5C4520] border-[#C9A87A] ring-2 ring-[#E8C9A0]/80' : unsel}`}>{t.babyDirty}</button>
+                    className={`flex-1 min-h-[44px] rounded-xl text-xs font-semibold border transition ${dirty ? 'bg-[#E8C9A0] text-[#5C4520] border-[#C9A87A] ring-2 ring-[#E8C9A0]/80' : unsel}`}>
+                    {isOlder ? (lang === 'zh' ? '大便 (Stool)' : 'Stool') : t.babyDirty}
+                  </button>
                 </div>
                 <div>
-                  <p className="text-xs font-semibold text-slate-600 mb-1">{t.babyNappyStatus}</p>
-                  <p className="text-[10px] text-slate-400 mb-1.5">{t.babyNappyStatusHint}</p>
+                  <p className="text-xs font-semibold text-slate-600 mb-1">{isOlder ? (lang === 'zh' ? '排泄 / 消化狀態' : 'Status & Symptoms') : t.babyNappyStatus}</p>
                   <div className="flex flex-wrap gap-1.5 mb-2">
                     {PRESET_NAPPY_TAGS.map(tag => (
                       <button key={tag} type="button" onClick={() => toggleTag(tag)}
@@ -3533,16 +3715,18 @@ Parent / Guardian
               <div className="grid grid-cols-1 gap-2">
                 <label className="block text-xs font-semibold text-slate-600">
                   {t.babyWeightKg}
-                  <input type="number" min="0" step="0.01" value={weightKg} onChange={e => setWeightKg(e.target.value)} className="mt-1 w-full border border-[#C5D4A8] rounded-xl px-3 py-2 text-sm" placeholder="8.5" />
+                  <input type="number" min="0" step="0.01" value={weightKg} onChange={e => setWeightKg(e.target.value)} className="mt-1 w-full border border-[#C5D4A8] rounded-xl px-3 py-2 text-sm" placeholder="e.g. 24.5" />
                 </label>
                 <label className="block text-xs font-semibold text-slate-600">
                   {t.babyHeightCm}
-                  <input type="number" min="0" step="0.1" value={heightCm} onChange={e => setHeightCm(e.target.value)} className="mt-1 w-full border border-[#C5D4A8] rounded-xl px-3 py-2 text-sm" placeholder="70" />
+                  <input type="number" min="0" step="0.1" value={heightCm} onChange={e => setHeightCm(e.target.value)} className="mt-1 w-full border border-[#C5D4A8] rounded-xl px-3 py-2 text-sm" placeholder="e.g. 125" />
                 </label>
-                <label className="block text-xs font-semibold text-slate-600">
-                  {t.babyHeadCm}
-                  <input type="number" min="0" step="0.1" value={headCm} onChange={e => setHeadCm(e.target.value)} className="mt-1 w-full border border-[#C5D4A8] rounded-xl px-3 py-2 text-sm" placeholder="44" />
-                </label>
+                {!isOlder && (
+                  <label className="block text-xs font-semibold text-slate-600">
+                    {t.babyHeadCm}
+                    <input type="number" min="0" step="0.1" value={headCm} onChange={e => setHeadCm(e.target.value)} className="mt-1 w-full border border-[#C5D4A8] rounded-xl px-3 py-2 text-sm" placeholder="e.g. 48" />
+                  </label>
+                )}
               </div>
             )}
 
@@ -3555,8 +3739,7 @@ Parent / Guardian
         </div>
       );
     }
-
-    function FamilyOverview({ family, cases, medicines, logs, babyEvents, onOpenMember, onOpenAddMember, onRecordIntake, onSkipMed, formatTemp, t, lang }) {
+function FamilyOverview({ family, cases, medicines, logs, babyEvents, onOpenMember, onOpenAddMember, onRecordIntake, onSkipMed, formatTemp, t, lang }) {
       const todayStr = getLocalDateString();
 
       if (!family || family.length === 0) {
@@ -3670,7 +3853,7 @@ Parent / Guardian
                     </div>
                   </div>
 
-                  {isBabyMember(mem) && (() => {
+                  {isChildcareMember(mem, babyEvents) && (() => {
                     const today = getLocalDateString();
                     const evs = (babyEvents || []).filter(e => e.memberId === mem.id && babyEventDay(e) === today);
                     const feeds = evs.filter(e => e.type === 'feed').length;
@@ -3863,7 +4046,7 @@ Parent / Guardian
               </p>
 
               {/* Baby care entry (under 6) — matcha theme */}
-              {isBabyMember(member) && onOpenBabyCare && (
+              {isChildcareMember(member, babyEvents) && onOpenBabyCare && (
                 <button
                   type="button"
                   onClick={onOpenBabyCare}
@@ -3933,7 +4116,7 @@ Parent / Guardian
                   )}
                 </div>
 
-                {isBabyMember(member) && (() => {
+                {isChildcareMember(member, babyEvents) && (() => {
                   const today = getLocalDateString();
                   const evs = (babyEvents || []).filter(e => e.memberId === member.id && babyEventDay(e) === today);
                   const feeds = evs.filter(e => e.type === 'feed').length;
@@ -5632,17 +5815,18 @@ Parent / Guardian
               </div>
 
               <div className="min-w-0">
-                <label className="font-semibold text-slate-700 block mb-1">{t.dateOfBirth || (lang === 'zh' ? '出生日期' : 'Date of birth')}</label>
+                <label className="font-semibold text-slate-700 block mb-1">{t.dateOfBirth || (lang === 'zh' ? '出生年月' : 'Birth Year & Month')}</label>
                 <input
-                  type="date"
-                  value={dob}
-                  max={getLocalDateString()}
+                  type="month"
+                  value={dob ? dob.slice(0, 7) : ''}
+                  max={getLocalDateString().slice(0, 7)}
                   onChange={e => {
-                    setDob(e.target.value);
-                    const a = calcAgeFromDob(e.target.value);
+                    const ym = e.target.value;
+                    setDob(ym);
+                    const a = calcAgeFromDob(ym);
                     if (a != null) setAge(String(a));
                   }}
-                  className="w-full min-w-0 p-2.5 border border-sakura-100 rounded-xl outline-none focus:ring-2 focus:ring-sakura-300 min-h-[44px]"
+                  className="w-full min-w-0 p-2.5 border border-sakura-100 rounded-xl outline-none focus:ring-2 focus:ring-sakura-300 min-h-[44px] bg-white"
                 />
               </div>
 
