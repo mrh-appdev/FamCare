@@ -1,5 +1,5 @@
-/* FamCare Service Worker v4.3.0 */
-const CACHE = 'famcare-v4.3.0';
+/* FamCare Service Worker v4.2.0 */
+const CACHE = 'famcare-v4.2.0';
 const LOCAL_CORE = [
   './',
   './index.html',
@@ -35,12 +35,6 @@ self.addEventListener('activate', (event) => {
       Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))
     ).then(() => self.clients.claim())
   );
-});
-
-self.addEventListener('message', (event) => {
-  if (event && event.data && event.data.type === 'SKIP_WAITING') {
-    self.skipWaiting();
-  }
 });
 
 self.addEventListener('fetch', (event) => {
