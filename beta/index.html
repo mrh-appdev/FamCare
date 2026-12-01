@@ -166,7 +166,7 @@
     // Set when Google Form is ready, e.g. 'https://forms.gle/...'
     const BUG_REPORT_FORM_URL = '';
     const APP_RELEASE_DATE = '2026-12-01';
-    const APP_BUILD_ID = 'bld-20261201-v450b';
+    const APP_BUILD_ID = 'bld-20261201-v450c';
 
     function hasValidTemp(val) {
       return val !== null && val !== undefined && val !== '' && !isNaN(Number(val));
@@ -477,25 +477,6 @@
       return items;
     }
 
-    /** Build local datetime-local value from ISO or now. */
-    function toDatetimeLocalValue(iso) {
-      const d = iso ? new Date(iso) : new Date();
-      if (isNaN(d.getTime())) {
-        const n = new Date();
-        const pad = n => String(n).padStart(2, '0');
-        return n.getFullYear() + '-' + pad(n.getMonth()+1) + '-' + pad(n.getDate()) + 'T' + pad(n.getHours()) + ':' + pad(n.getMinutes());
-      }
-      const pad = n => String(n).padStart(2, '0');
-      return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
-    }
-
-    /** Parse datetime-local string to ISO. */
-    function fromDatetimeLocalValue(val) {
-      if (!val) return new Date().toISOString();
-      const d = new Date(val);
-      if (isNaN(d.getTime())) return new Date().toISOString();
-      return d.toISOString();
-    }
 
     function parseLocalYearMonth(dateStr) {
       if (!dateStr) return { year: 0, month: 0 };
@@ -684,6 +665,13 @@
       }
       const off = d.getTimezoneOffset() * 60000;
       return new Date(d.getTime() - off).toISOString().slice(0, 16);
+    }
+
+    function fromDatetimeLocalValue(val) {
+      if (!val) return new Date().toISOString();
+      const d = new Date(val);
+      if (isNaN(d.getTime())) return new Date().toISOString();
+      return d.toISOString();
     }
 
     // ========== INDEXEDDB DATA LAYER (v3) ==========
