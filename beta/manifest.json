@@ -1,7 +1,7 @@
 {
   "name": "FamCare - Family Health Tracker",
   "short_name": "FamCare",
-  "description": "Fully offline PWA for family sickness tracking, temperature logs, medication reminders, childcare, and medical reports.",
+  "description": "Personal non-commercial offline log for family illness and care notes. Not a medical device or health product.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

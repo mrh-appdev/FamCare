@@ -1,9 +1,9 @@
 FamCare
 Copyright (c) 2026 Mr H
 
-This product includes software developed by third parties.
-See THIRD_PARTY_NOTICES.md for React, React DOM, and Tailwind CSS
-copyright notices and MIT license terms.
+Non-commercial personal-use software. Not a medical device or health product.
+See LICENSE and in-app "Important notes & limitations".
 
-App source (index.html shell, app.js, service worker, manifest, and
-FamCare-specific assets) is licensed under the MIT License; see LICENSE.
+Third-party open-source components (React, React DOM, Tailwind CSS) are
+copyrighted by their respective owners and licensed under MIT.
+See THIRD_PARTY_NOTICES.md.
