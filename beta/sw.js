@@ -1,5 +1,5 @@
-/* FamCare Service Worker v4.7.0 — full offline PWA */
-const CACHE = 'famcare-v4.7.0';
+/* FamCare Service Worker v4.7.1 — full offline PWA */
+const CACHE = 'famcare-v4.7.1';
 const LOCAL_CORE = [
   './',
   './index.html',
@@ -7,8 +7,12 @@ const LOCAL_CORE = [
   './app.js',
   './sw.js',
   './favicon.png',
+  './icon-32.png',
+  './icon-48.png',
   './icon-192.png',
   './icon-512.png',
+  './icon-192-maskable.png',
+  './icon-512-maskable.png',
   './apple-touch-icon.png',
   './vendor/react.production.min.js',
   './vendor/react-dom.production.min.js',

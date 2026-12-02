@@ -1,8 +1,8 @@
 const { useState, useEffect, useMemo, Component, useRef } = React;
-const APP_VERSION = "v4.7.0";
+const APP_VERSION = "v4.7.1";
 const BUG_REPORT_FORM_URL = "";
 const APP_RELEASE_DATE = "2026-12-02";
-const APP_BUILD_ID = "bld-20261202-v470";
+const APP_BUILD_ID = "bld-20261202-v471";
 function hasValidTemp(val) {
   return val !== null && val !== void 0 && val !== "" && !isNaN(Number(val));
 }
@@ -1345,6 +1345,7 @@ function App() {
   const [toastMessage, setToastMessage] = useState(null);
   const [deferredInstall, setDeferredInstall] = useState(null);
   const [installStatus, setInstallStatus] = useState("idle");
+  const [showInstallGuide, setShowInstallGuide] = useState(false);
   useEffect(() => {
     try {
       const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
@@ -1687,7 +1688,31 @@ function App() {
       }
     }
   };
+  const isMobileOrTablet = () => {
+    try {
+      const ua = navigator.userAgent || "";
+      const touch = navigator.maxTouchPoints > 0 || "ontouchstart" in window;
+      const coarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+      const narrow = window.matchMedia && window.matchMedia("(max-width: 1024px)").matches;
+      if (/Android|iPhone|iPad|iPod|Mobile|Tablet/i.test(ua)) return true;
+      if (touch && (coarse || narrow)) return true;
+      return false;
+    } catch (e) {
+      return true;
+    }
+  };
+
   const handleInstallApp = async () => {
+    if (installStatus === "installed") {
+      showToast(lang === "zh" ? "已安裝在主畫面" : "Already on your home screen");
+      return;
+    }
+    // Mobile / tablet: always show step-by-step guide
+    if (isMobileOrTablet()) {
+      setShowInstallGuide(true);
+      return;
+    }
+    // Desktop: try native install prompt when available
     if (deferredInstall) {
       try {
         deferredInstall.prompt();
@@ -1700,11 +1725,7 @@ function App() {
       setDeferredInstall(null);
       return;
     }
-    if (installStatus === "ios") {
-      showToast(lang === "zh" ? "請用 Safari：分享 → 加至主畫面" : "On iPhone: Share → Add to Home Screen");
-      return;
-    }
-    showToast(lang === "zh" ? "若瀏覽器支援，請使用位址列的「安裝應用」" : "Use your browser Install app control if available");
+    setShowInstallGuide(true);
   };
 
   const handleDoseAction = (medId, doseKey, action, opts) => {
@@ -2315,7 +2336,37 @@ ${c.doctorComments}
     },
     /* @__PURE__ */ React.createElement(Icon, { name: "Plus", className: "w-3.5 h-3.5" }),
     /* @__PURE__ */ React.createElement("span", null, t.addMember)
-  ))))), toastMessage && /* @__PURE__ */ React.createElement(
+  ))))), showInstallGuide && /* @__PURE__ */ React.createElement("div", {
+    className: "fixed inset-0 z-[9000] flex items-end sm:items-center justify-center bg-black/45 p-4",
+    onClick: () => setShowInstallGuide(false)
+  }, /* @__PURE__ */ React.createElement("div", {
+    className: "bg-white rounded-2xl shadow-xl w-full max-w-md p-5 space-y-4 border border-[#F3D5C8]",
+    onClick: (e) => e.stopPropagation()
+  }, /* @__PURE__ */ React.createElement("div", { className: "flex items-start gap-3" }, /* @__PURE__ */ React.createElement("img", {
+    src: "./icon-192.png",
+    alt: "FamCare",
+    className: "w-12 h-12 rounded-xl shadow-sm shrink-0 object-cover"
+  }), /* @__PURE__ */ React.createElement("div", { className: "min-w-0 flex-1" }, /* @__PURE__ */ React.createElement("h3", { className: "text-sm font-bold text-slate-900" }, lang === "zh" ? "安裝 FamCare 至主畫面" : "Install FamCare on your home screen"), /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-slate-500 mt-0.5 leading-snug" }, lang === "zh" ? "安裝後可像一般應用一樣離線開啟，並在書籤／主畫面顯示愛心圖示。" : "After install you can open it offline like a normal app, with the care icon on your home screen and bookmarks."))), /* @__PURE__ */ React.createElement("div", { className: "space-y-2.5 text-[12px] text-slate-700 leading-relaxed" }, /* @__PURE__ */ React.createElement("p", { className: "font-semibold text-slate-800" }, lang === "zh" ? "iPhone / iPad（Safari）" : "iPhone / iPad (Safari)"), /* @__PURE__ */ React.createElement("ol", { className: "list-decimal pl-4 space-y-1 text-slate-600" }, /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "點底部（或頂部）的「分享」按鈕 □↑" : "Tap the Share button □↑ at the bottom (or top)"), /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "向下滑動選單，選擇「加入主畫面」" : "Scroll the menu and choose Add to Home Screen"), /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "確認名稱後按「加入」" : "Confirm the name, then tap Add")), /* @__PURE__ */ React.createElement("p", { className: "font-semibold text-slate-800 pt-1" }, lang === "zh" ? "Android（Chrome 等）" : "Android (Chrome and similar)"), /* @__PURE__ */ React.createElement("ol", { className: "list-decimal pl-4 space-y-1 text-slate-600" }, /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "點瀏覽器右上角「⋮」選單" : "Tap the browser menu ⋮"), /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "選擇「安裝應用程式」或「加到主畫面」" : "Choose Install app or Add to Home screen"), /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "依畫面提示完成安裝" : "Follow the on-screen prompts to finish")), /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-slate-500 bg-[#FAF6F0] border border-[#F3D5C8] rounded-xl px-3 py-2" }, lang === "zh" ? "提示：必須以 https 或本機伺服器開啟；純 file:// 檔案模式通常無法安裝。" : "Note: Open via https (or a local server). Opening as a raw file:// page usually cannot install.")), /* @__PURE__ */ React.createElement("div", { className: "flex gap-2 pt-1" }, deferredInstall ? /* @__PURE__ */ React.createElement("button", {
+    type: "button",
+    className: "flex-1 min-h-[44px] rounded-xl bg-[#E8B59B] text-white text-xs font-semibold",
+    onClick: async () => {
+      try {
+        deferredInstall.prompt();
+        const choice = await deferredInstall.userChoice;
+        if (choice && choice.outcome === "accepted") {
+          setInstallStatus("installed");
+          setShowInstallGuide(false);
+          showToast(lang === "zh" ? "已開始安裝" : "Install started");
+        }
+      } catch (e) {}
+      setDeferredInstall(null);
+    }
+  }, lang === "zh" ? "使用系統安裝提示" : "Use system install prompt") : null, /* @__PURE__ */ React.createElement("button", {
+    type: "button",
+    className: "flex-1 min-h-[44px] rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 bg-white",
+    onClick: () => setShowInstallGuide(false)
+  }, lang === "zh" ? "知道了" : "Got it")))),
+toastMessage && /* @__PURE__ */ React.createElement(
     "div",
     {
       className: "fixed left-1/2 -translate-x-1/2 z-[9999] bg-slate-900 text-white px-4 py-2.5 rounded-xl text-xs font-medium shadow-xl flex items-center gap-2 max-w-[min(92vw,28rem)] pointer-events-none",
