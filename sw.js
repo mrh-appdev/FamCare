@@ -1,5 +1,5 @@
-/* FamCare Service Worker v4.8.1 — full offline PWA */
-const CACHE = 'famcare-v4.8.1';
+/* FamCare Service Worker v4.8.2 — full offline PWA */
+const CACHE = 'famcare-v4.8.2';
 const LOCAL_CORE = [
   './',
   './index.html',

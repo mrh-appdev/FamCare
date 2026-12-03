@@ -1,8 +1,8 @@
 const { useState, useEffect, useMemo, Component, useRef } = React;
-const APP_VERSION = "v4.8.1";
+const APP_VERSION = "v4.8.2";
 const BUG_REPORT_FORM_URL = "";
 const APP_RELEASE_DATE = "2026-12-02";
-const APP_BUILD_ID = "bld-20261202-v481";
+const APP_BUILD_ID = "bld-20261203-v482";
 function hasValidTemp(val) {
   return val !== null && val !== void 0 && val !== "" && !isNaN(Number(val));
 }
@@ -2162,6 +2162,106 @@ ${c.doctorComments}
       reader.readAsText(file);
     });
   };
+  const applyImportedBackup = async (imported, { fromOnboarding = false } = {}) => {
+    if (!(imported && Array.isArray(imported.family) && Array.isArray(imported.cases) && Array.isArray(imported.logs))) {
+      setDialogConfig({
+        title: lang === "zh" ? "導入失敗" : "Import Failed",
+        message: lang === "zh" ? "備份檔案格式無效。" : "Invalid backup JSON file format.",
+        type: "error"
+      });
+      return false;
+    }
+    const normFamily = imported.family.map((m) => {
+      const dob = m.dob || "";
+      const ageFromDob = calcAgeFromDob(dob);
+      return {
+        ...m,
+        dob,
+        age: ageFromDob != null ? ageFromDob : m.age,
+        avatarEmoji: m.avatarEmoji || "\u{1F9D1}",
+        avatarBg: m.avatarBg || "bg-sakura-300"
+      };
+    });
+    const normCases = imported.cases.map((c) => ({
+      ...c,
+      visits: Array.isArray(c.visits) ? c.visits : [],
+      symptoms: Array.isArray(c.symptoms) ? c.symptoms : []
+    }));
+    const normLogs = imported.logs.map((l) => ({
+      ...l,
+      symptoms: Array.isArray(l.symptoms) ? l.symptoms : []
+    }));
+    const normMeds = Array.isArray(imported.medicines) ? imported.medicines.map((m) => ensureMedOutcomes({
+      ...m,
+      doseTimes: Array.isArray(m.doseTimes) ? m.doseTimes : m.doseTimesStr ? String(m.doseTimesStr).split(",").map((s) => s.trim()).filter(Boolean) : []
+    })) : [];
+    const normBaby = Array.isArray(imported.babyEvents) ? imported.babyEvents : [];
+    const firstMemId = normFamily[0] && normFamily[0].id || "";
+    setFamily(normFamily);
+    setCases(normCases);
+    setLogs(normLogs);
+    setMedicines(normMeds);
+    setBabyEvents(normBaby);
+    if (firstMemId) setSelectedMemberId(firstMemId);
+    setSessionUnlocked(true);
+    try {
+      await Promise.all([
+        idbSet("fam_health_family", normFamily),
+        idbSet("fam_health_cases", normCases),
+        idbSet("fam_health_logs", normLogs),
+        idbSet("fam_health_meds", normMeds),
+        idbSet("fam_health_baby_events", normBaby),
+        idbSet("fam_health_selected_mem", firstMemId),
+        idbSet("fam_health_onboarded", true),
+        idbSet("fam_health_last_onboard_ver", APP_VERSION)
+      ]);
+    } catch (_) {}
+    setShowOnboarding(false);
+    setDialogConfig({
+      title: lang === "zh" ? "資料還原成功" : "Restore Successful",
+      message: lang === "zh" ? "資料已成功還原！按下「確認」後頁面將會自動重新載入以完成更新。" : "Data restored successfully! The page will now refresh to apply changes.",
+      type: "success",
+      onConfirm: () => {
+        window.location.reload();
+      }
+    });
+    return true;
+  };
+
+  const handleOnboardingImport = (event) => {
+    const inputEl = event && event.target;
+    const file = inputEl && inputEl.files && inputEl.files[0];
+    if (!file) return;
+    if (inputEl) inputEl.value = "";
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+      try {
+        const imported = JSON.parse(e.target.result);
+        await applyImportedBackup(imported, { fromOnboarding: true });
+      } catch (err) {
+        setDialogConfig({ title: "Error", message: "Invalid JSON file.", type: "error" });
+      }
+    };
+    reader.readAsText(file);
+  };
+
+  const openOnboardingFilePicker = () => {
+    try {
+      const input = document.createElement("input");
+      input.type = "file";
+      input.accept = ".json,application/json";
+      input.style.display = "none";
+      input.onchange = (ev) => {
+        handleOnboardingImport(ev);
+        try { document.body.removeChild(input); } catch (_) {}
+      };
+      document.body.appendChild(input);
+      input.click();
+    } catch (err) {
+      showToast(lang === "zh" ? "無法開啟檔案選擇器" : "Could not open file picker");
+    }
+  };
+
   const fullResetApp = (showMessage = true) => {
     const clearStorage = async () => {
       try {
@@ -3109,8 +3209,7 @@ toastMessage && /* @__PURE__ */ React.createElement(
         fullResetApp(false);
       },
       onOpenImport: () => {
-        setActiveTab("config");
-        showToast(lang === "zh" ? "\u8ACB\u5728\u8A2D\u5B9A\u9801\u4F7F\u7528\u300C\u5C0E\u5165\u5099\u4EFD\u300D" : "Please use Import Backup in Settings");
+        openOnboardingFilePicker();
       },
       onClearPin: () => {
         setShowOnboarding(false);
@@ -5956,7 +6055,7 @@ function OnboardingModal({
   };
   const isWizardProgress = step === "wizard_member" || step === "wizard_pin" || step === "wizard_complete";
   const wizStepNum = step === "wizard_member" ? 1 : step === "wizard_pin" ? 2 : 3;
-  return /* @__PURE__ */ React.createElement("div", { className: "fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4 modal-backdrop" }, /* @__PURE__ */ React.createElement("div", { className: "bg-white rounded-t-3xl sm:rounded-3xl max-w-md w-full shadow-2xl modal-sheet flex flex-col overflow-hidden border border-sakura-100" }, /* @__PURE__ */ React.createElement("div", { className: "shrink-0 mx-3 mt-3 mb-0 px-4 py-3.5 rounded-2xl bg-gradient-to-r from-sakura-100 via-[#FAF6F0] to-washi-50 flex items-center gap-3 shadow-sm border border-sakura-100/70" }, /* @__PURE__ */ React.createElement(AppLogo, { className: "w-11 h-11 rounded-2xl shadow-sm shrink-0" }), /* @__PURE__ */ React.createElement("div", { className: "flex-1 min-w-0" }, /* @__PURE__ */ React.createElement("h2", { className: "font-bold text-slate-800 text-sm leading-tight" }, t.onboardWelcome), /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-slate-500 mt-0.5 leading-snug" }, t.onboardSubtitle))), isWizardProgress && /* @__PURE__ */ React.createElement("div", { className: "shrink-0 px-5 pt-3" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2" }, [1, 2, 3].map((n) => /* @__PURE__ */ React.createElement("div", { key: n, className: `h-1.5 flex-1 rounded-full transition-all ${n <= wizStepNum ? "bg-sakura-400" : "bg-sakura-100"}` }))), /* @__PURE__ */ React.createElement("p", { className: "text-[10px] font-bold text-sakura-600 mt-1.5" }, wizStepNum === 1 && (lang === "zh" ? "\u6B65\u9A5F 1 / 3\uFF1A\u5EFA\u7ACB\u5BB6\u5EAD\u6210\u54E1" : "Step 1 of 3: Create Family Member(s)"), wizStepNum === 2 && (lang === "zh" ? "\u6B65\u9A5F 2 / 3\uFF1A\u8A2D\u5B9A\u5B89\u5168 PIN \u78BC\uFF08\u53EF\u9078\uFF09" : "Step 2 of 3: Security PIN (Optional)"), wizStepNum === 3 && (lang === "zh" ? "\u6B65\u9A5F 3 / 3\uFF1A\u8A2D\u5B9A\u5B8C\u6210" : "Step 3 of 3: Setup Complete"))), /* @__PURE__ */ React.createElement("div", { className: "flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-5 space-y-4 modal-footer-safe" }, step === "welcome" && /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between bg-sakura-50/70 rounded-2xl px-3 py-2.5 border border-sakura-100" }, /* @__PURE__ */ React.createElement("span", { className: "text-xs font-semibold text-slate-600" }, t.onboardLang), /* @__PURE__ */ React.createElement("div", { className: "flex gap-1 bg-white rounded-xl p-0.5 border border-sakura-100" }, /* @__PURE__ */ React.createElement(
+  return /* @__PURE__ */ React.createElement("div", { className: "fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4 modal-backdrop" }, /* @__PURE__ */ React.createElement("div", { className: "bg-white rounded-t-3xl sm:rounded-3xl max-w-md w-full shadow-2xl modal-sheet flex flex-col overflow-hidden border border-sakura-100 max-h-[92vh] sm:max-h-[85vh]" }, /* @__PURE__ */ React.createElement("div", { className: "shrink-0 mx-3 mt-3 mb-0 px-4 py-3.5 rounded-2xl bg-gradient-to-r from-sakura-100 via-[#FAF6F0] to-washi-50 flex items-center gap-3 shadow-sm border border-sakura-100/70" }, /* @__PURE__ */ React.createElement(AppLogo, { className: "w-11 h-11 rounded-2xl shadow-sm shrink-0" }), /* @__PURE__ */ React.createElement("div", { className: "flex-1 min-w-0" }, /* @__PURE__ */ React.createElement("h2", { className: "font-bold text-slate-800 text-sm leading-tight" }, t.onboardWelcome), /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-slate-500 mt-0.5 leading-snug" }, t.onboardSubtitle))), isWizardProgress && /* @__PURE__ */ React.createElement("div", { className: "shrink-0 px-5 pt-3" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2" }, [1, 2, 3].map((n) => /* @__PURE__ */ React.createElement("div", { key: n, className: `h-1.5 flex-1 rounded-full transition-all ${n <= wizStepNum ? "bg-sakura-400" : "bg-sakura-100"}` }))), /* @__PURE__ */ React.createElement("p", { className: "text-[10px] font-bold text-sakura-600 mt-1.5" }, wizStepNum === 1 && (lang === "zh" ? "\u6B65\u9A5F 1 / 3\uFF1A\u5EFA\u7ACB\u5BB6\u5EAD\u6210\u54E1" : "Step 1 of 3: Create Family Member(s)"), wizStepNum === 2 && (lang === "zh" ? "\u6B65\u9A5F 2 / 3\uFF1A\u8A2D\u5B9A\u5B89\u5168 PIN \u78BC\uFF08\u53EF\u9078\uFF09" : "Step 2 of 3: Security PIN (Optional)"), wizStepNum === 3 && (lang === "zh" ? "\u6B65\u9A5F 3 / 3\uFF1A\u8A2D\u5B9A\u5B8C\u6210" : "Step 3 of 3: Setup Complete"))), /* @__PURE__ */ React.createElement("div", { className: "flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-5 space-y-4 modal-footer-safe" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between bg-sakura-50/70 rounded-2xl px-3 py-2.5 border border-sakura-100" }, /* @__PURE__ */ React.createElement("span", { className: "text-xs font-semibold text-slate-600" }, t.onboardLang), /* @__PURE__ */ React.createElement("div", { className: "flex gap-1 bg-white rounded-xl p-0.5 border border-sakura-100" }, /* @__PURE__ */ React.createElement(
     "button",
     {
       type: "button",
@@ -6147,8 +6246,7 @@ function OnboardingModal({
     {
       type: "button",
       onClick: () => {
-        onOpenImport();
-        finishOnboard(false);
+        if (typeof onOpenImport === "function") onOpenImport();
       },
       className: "w-full bg-sakura-400 hover:bg-sakura-500 text-white font-semibold py-3 rounded-2xl text-sm shadow-sm flex items-center justify-center gap-2"
     },
