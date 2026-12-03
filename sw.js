@@ -1,5 +1,5 @@
-/* FamCare Service Worker v4.9.1 — network-first app shell, offline fallback */
-const CACHE = 'famcare-v4.9.1';
+/* FamCare Service Worker v4.10.0 — network-first app shell, offline fallback */
+const CACHE = 'famcare-v4.10.0';
 const LOCAL_CORE = [
   './',
   './index.html',
@@ -16,7 +16,10 @@ const LOCAL_CORE = [
   './apple-touch-icon.png',
   './vendor/react.production.min.js',
   './vendor/react-dom.production.min.js',
-  './vendor/tailwindcss.js'
+  './vendor/tailwindcss.js',
+  './wm-childcare.png',
+  './wm-illness.png',
+  './wm-medicine.png'
 ];
 
 self.addEventListener('install', (event) => {
