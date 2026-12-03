@@ -1,8 +1,8 @@
 const { useState, useEffect, useMemo, Component, useRef } = React;
-const APP_VERSION = "v4.10.0";
+const APP_VERSION = "v4.10.1";
 const BUG_REPORT_FORM_URL = "";
 const APP_RELEASE_DATE = "2026-12-02";
-const APP_BUILD_ID = "bld-20261203-v4100";
+const APP_BUILD_ID = "bld-20261203-v4101";
 function hasValidTemp(val) {
   return val !== null && val !== void 0 && val !== "" && !isNaN(Number(val));
 }
@@ -583,7 +583,10 @@ async function migrateLocalStorageToIDB() {
 const SW_VERSION = "famcare-v4.4.3";
 function registerFamCareServiceWorker() {
   if (!("serviceWorker" in navigator)) return;
-  navigator.serviceWorker.register("./sw.js", { scope: "./" }).then((reg) => console.log("FamCare SW registered", reg.scope)).catch((err) => {
+  navigator.serviceWorker.register("./sw.js?v=4.10.1", { scope: "./" }).then((reg) => {
+    console.log("FamCare SW registered", reg.scope);
+    try { reg.update(); } catch (_) {}
+  }).catch((err) => {
     console.warn("sw.js register failed, trying blob SW:", err.message);
     try {
       const swCode = `const CACHE='${SW_VERSION}';self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(['./']).catch(()=>{})).then(()=>self.skipWaiting()))});self.addEventListener('activate',e=>{e.waitUntil(self.clients.claim())});self.addEventListener('fetch',e=>{e.respondWith(caches.match(e.request).then(c=>c||fetch(e.request).catch(()=>c)))});`;
@@ -2487,7 +2490,7 @@ toastMessage && /* @__PURE__ */ React.createElement(
     },
     /* @__PURE__ */ React.createElement(Icon, { name: "CheckCircle2", className: "w-4 h-4 text-emerald-400 shrink-0" }),
     /* @__PURE__ */ React.createElement("span", { className: "leading-snug" }, toastMessage)
-  ), previewImage && /* @__PURE__ */ React.createElement("div", { className: "fixed inset-0 bg-slate-950/90 z-[70] flex items-center justify-center p-4", onClick: () => setPreviewImage(null) }, /* @__PURE__ */ React.createElement("div", { className: "relative max-w-3xl max-h-[90vh] overflow-hidden rounded-2xl" }, /* @__PURE__ */ React.createElement("img", { src: previewImage, alt: "Enlarged medical document", className: "max-w-full max-h-[85vh] object-contain rounded-xl" }), /* @__PURE__ */ React.createElement("button", { onClick: () => setPreviewImage(null), className: "absolute top-3 right-3 bg-slate-900/80 text-white p-2 rounded-full hover:bg-slate-800" }, /* @__PURE__ */ React.createElement(Icon, { name: "X", className: "w-5 h-5" })))), /* @__PURE__ */ React.createElement("main", { className: "w-full max-w-6xl lg:max-w-7xl mx-auto px-4 sm:px-6 py-6 flex-1" }, !showBabyCare && activeTab === "dashboard" && showDashboardTip && /* @__PURE__ */ React.createElement("div", { className: "rounded-2xl border border-sakura-200 bg-gradient-to-r from-sakura-50 via-white to-sakura-50/70 p-3.5 flex items-start gap-3 shadow-sm mb-4" }, /* @__PURE__ */ React.createElement("div", { className: "w-10 h-10 rounded-xl bg-sakura-100 text-sakura-600 flex items-center justify-center shrink-0 text-lg" }, "\u{1F4A1}"), /* @__PURE__ */ React.createElement("div", { className: "flex-1 min-w-0" }, /* @__PURE__ */ React.createElement("p", { className: "text-xs font-semibold text-slate-800" }, lang === "zh" ? "\u4F7F\u7528\u63D0\u793A\u8207\u5C0E\u89BD" : "User Guide & Tips"), /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-slate-500 mt-0.5 leading-relaxed" }, lang === "zh" ? "\u60F3\u4E86\u89E3\u65B0\u529F\u80FD\u6216\u64CD\u4F5C\u6280\u5DE7\uFF1F\u53EF\u96A8\u6642\u524D\u5F80\u300C\u7CFB\u7D71\u8A2D\u5B9A\u300D\u4E2D\u7684\u4F7F\u7528\u8AAA\u660E\u67E5\u770B\u5B8C\u6574\u5C0E\u89BD\u6559\u5B78\u3002" : "Looking for a walkthrough of features and updates? Check out the user manual and guides in Settings."), /* @__PURE__ */ React.createElement(
+  ), previewImage && /* @__PURE__ */ React.createElement("div", { className: "fixed inset-0 bg-slate-950/90 z-[70] flex items-center justify-center p-4", onClick: () => setPreviewImage(null) }, /* @__PURE__ */ React.createElement("div", { className: "relative max-w-3xl max-h-[90vh] overflow-hidden rounded-2xl" }, /* @__PURE__ */ React.createElement("img", { src: previewImage, alt: "Enlarged medical document", className: "max-w-full max-h-[85vh] object-contain rounded-xl" }), /* @__PURE__ */ React.createElement("button", { onClick: () => setPreviewImage(null), className: "absolute top-3 right-3 bg-slate-900/80 text-white p-2 rounded-full hover:bg-slate-800" }, /* @__PURE__ */ React.createElement(Icon, { name: "X", className: "w-5 h-5" })))), /* @__PURE__ */ React.createElement("main", { className: "w-full max-w-6xl lg:max-w-7xl mx-auto px-4 sm:px-6 py-6 pb-28 flex-1" }, !showBabyCare && activeTab === "dashboard" && showDashboardTip && /* @__PURE__ */ React.createElement("div", { className: "rounded-2xl border border-sakura-200 bg-gradient-to-r from-sakura-50 via-white to-sakura-50/70 p-3.5 flex items-start gap-3 shadow-sm mb-4" }, /* @__PURE__ */ React.createElement("div", { className: "w-10 h-10 rounded-xl bg-sakura-100 text-sakura-600 flex items-center justify-center shrink-0 text-lg" }, "\u{1F4A1}"), /* @__PURE__ */ React.createElement("div", { className: "flex-1 min-w-0" }, /* @__PURE__ */ React.createElement("p", { className: "text-xs font-semibold text-slate-800" }, lang === "zh" ? "\u4F7F\u7528\u63D0\u793A\u8207\u5C0E\u89BD" : "User Guide & Tips"), /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-slate-500 mt-0.5 leading-relaxed" }, lang === "zh" ? "\u60F3\u4E86\u89E3\u65B0\u529F\u80FD\u6216\u64CD\u4F5C\u6280\u5DE7\uFF1F\u53EF\u96A8\u6642\u524D\u5F80\u300C\u7CFB\u7D71\u8A2D\u5B9A\u300D\u4E2D\u7684\u4F7F\u7528\u8AAA\u660E\u67E5\u770B\u5B8C\u6574\u5C0E\u89BD\u6559\u5B78\u3002" : "Looking for a walkthrough of features and updates? Check out the user manual and guides in Settings."), /* @__PURE__ */ React.createElement(
     "button",
     {
       type: "button",
@@ -2845,9 +2848,15 @@ toastMessage && /* @__PURE__ */ React.createElement(
       t,
       lang
     }
-  )))), /* @__PURE__ */ React.createElement("nav", { className: "fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-sm border-t border-sakura-100 z-40 py-2.5 shadow-lg lg:hidden safe-nav" }, /* @__PURE__ */ React.createElement("div", { className: "max-w-md mx-auto flex items-center justify-around" }, /* @__PURE__ */ React.createElement(
+  )))), /* @__PURE__ */ React.createElement("nav", {
+    className: "fixed z-40 lg:hidden left-1/2 -translate-x-1/2 bottom-[max(1rem,env(safe-area-inset-bottom))]",
+    style: { width: "min(calc(100% - 1.5rem), 22rem)" }
+  }, /* @__PURE__ */ React.createElement("div", {
+    className: "flex items-center justify-between gap-1 rounded-[28px] bg-white/90 backdrop-blur-xl border border-sakura-100/90 shadow-[0_8px_30px_rgba(176,122,98,0.18)] px-1.5 py-1.5"
+  }, /* @__PURE__ */ React.createElement(
     "button",
     {
+      type: "button",
       onClick: () => {
         setActiveTab("dashboard");
         setSelectedCaseId(null);
@@ -2855,49 +2864,52 @@ toastMessage && /* @__PURE__ */ React.createElement(
         setShowBabyCare(false);
         setBabyCareMemberId(null);
       },
-      className: `flex flex-col items-center px-3 py-1 text-xs font-medium ${activeTab === "dashboard" && !selectedCaseId && !showBabyCare ? "text-sakura-500 font-semibold" : "text-slate-500"}`
+      className: `flex-1 flex flex-col items-center justify-center gap-0.5 min-h-[52px] rounded-2xl transition ${activeTab === "dashboard" && !selectedCaseId && !showBabyCare ? "bg-sakura-100 text-sakura-700 shadow-sm" : "text-slate-500 hover:bg-sakura-50/80"}`
     },
-    /* @__PURE__ */ React.createElement(Icon, { name: "Activity", className: "w-5 h-5 mb-0.5" }),
-    t.dashboard
+    /* @__PURE__ */ React.createElement(Icon, { name: "Activity", className: "w-5 h-5" }),
+    /* @__PURE__ */ React.createElement("span", { className: "text-[10px] font-semibold tracking-tight" }, t.dashboard)
   ), /* @__PURE__ */ React.createElement(
     "button",
     {
+      type: "button",
       onClick: () => {
         setActiveTab("cases");
         setSelectedCaseId(null);
         setShowBabyCare(false);
         setBabyCareMemberId(null);
       },
-      className: `flex flex-col items-center px-3 py-1 text-xs font-medium relative ${activeTab === "cases" && !selectedCaseId ? "text-sakura-500 font-semibold" : "text-slate-500"}`
+      className: `flex-1 flex flex-col items-center justify-center gap-0.5 min-h-[52px] rounded-2xl transition relative ${activeTab === "cases" && !selectedCaseId ? "bg-sakura-100 text-sakura-700 shadow-sm" : "text-slate-500 hover:bg-sakura-50/80"}`
     },
-    /* @__PURE__ */ React.createElement("span", { className: "relative" }, /* @__PURE__ */ React.createElement(Icon, { name: "FileText", className: "w-5 h-5 mb-0.5" }), activeCaseCount > 0 && /* @__PURE__ */ React.createElement("span", { className: "absolute -top-1 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-sakura-400 text-white text-[9px] font-bold flex items-center justify-center" }, activeCaseCount)),
-    t.cases
+    /* @__PURE__ */ React.createElement("span", { className: "relative" }, /* @__PURE__ */ React.createElement(Icon, { name: "FileText", className: "w-5 h-5" }), activeCaseCount > 0 && /* @__PURE__ */ React.createElement("span", { className: "absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-sakura-400 text-white text-[9px] font-bold flex items-center justify-center" }, activeCaseCount)),
+    /* @__PURE__ */ React.createElement("span", { className: "text-[10px] font-semibold tracking-tight" }, t.cases)
   ), /* @__PURE__ */ React.createElement(
     "button",
     {
+      type: "button",
       onClick: () => {
         setActiveTab("reminders");
         setSelectedCaseId(null);
         setShowBabyCare(false);
         setBabyCareMemberId(null);
       },
-      className: `flex flex-col items-center px-3 py-1 text-xs font-medium relative ${activeTab === "reminders" && !selectedCaseId ? "text-sakura-500 font-semibold" : "text-slate-500"}`
+      className: `flex-1 flex flex-col items-center justify-center gap-0.5 min-h-[52px] rounded-2xl transition relative ${activeTab === "reminders" && !selectedCaseId ? "bg-sakura-100 text-sakura-700 shadow-sm" : "text-slate-500 hover:bg-sakura-50/80"}`
     },
-    /* @__PURE__ */ React.createElement("span", { className: "relative" }, /* @__PURE__ */ React.createElement(Icon, { name: "Pill", className: "w-5 h-5 mb-0.5" }), dueMedCount > 0 && /* @__PURE__ */ React.createElement("span", { className: "absolute -top-1 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-sakura-400 text-white text-[9px] font-bold flex items-center justify-center" }, dueMedCount)),
-    t.medicines
+    /* @__PURE__ */ React.createElement("span", { className: "relative" }, /* @__PURE__ */ React.createElement(Icon, { name: "Pill", className: "w-5 h-5" }), dueMedCount > 0 && /* @__PURE__ */ React.createElement("span", { className: "absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-sakura-400 text-white text-[9px] font-bold flex items-center justify-center" }, dueMedCount)),
+    /* @__PURE__ */ React.createElement("span", { className: "text-[10px] font-semibold tracking-tight" }, t.medicines || t.medicine || "Meds")
   ), /* @__PURE__ */ React.createElement(
     "button",
     {
+      type: "button",
       onClick: () => {
         setActiveTab("config");
         setSelectedCaseId(null);
         setShowBabyCare(false);
         setBabyCareMemberId(null);
       },
-      className: `flex flex-col items-center px-3 py-1 text-xs font-medium ${activeTab === "config" && !selectedCaseId ? "text-sakura-500 font-semibold" : "text-slate-500"}`
+      className: `flex-1 flex flex-col items-center justify-center gap-0.5 min-h-[52px] rounded-2xl transition ${activeTab === "config" && !selectedCaseId ? "bg-sakura-100 text-sakura-700 shadow-sm" : "text-slate-500 hover:bg-sakura-50/80"}`
     },
-    /* @__PURE__ */ React.createElement(Icon, { name: "Settings", className: "w-5 h-5 mb-0.5" }),
-    t.settings
+    /* @__PURE__ */ React.createElement(Icon, { name: "Settings", className: "w-5 h-5" }),
+    /* @__PURE__ */ React.createElement("span", { className: "text-[10px] font-semibold tracking-tight" }, t.settings)
   ))), (isAddCaseOpen || editingCase) && /* @__PURE__ */ React.createElement(
     AddCaseModal,
     {
@@ -4729,7 +4741,11 @@ function ConfigView({
     },
     /* @__PURE__ */ React.createElement(Icon, { name: "RefreshCw", className: `w-3.5 h-3.5 ${updateStatus === "checking" ? "animate-spin text-purple-600" : ""}` }),
     /* @__PURE__ */ React.createElement("span", null, updateStatus === "checking" ? t.checking : t.checkUpdates)
-  )), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 gap-3 text-xs bg-slate-50 p-3 rounded-xl border border-sakura-100/80" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("span", { className: "text-slate-400 block text-[10px] uppercase font-bold" }, t.releaseDate), /* @__PURE__ */ React.createElement("span", { className: "font-semibold text-slate-800" }, releaseDate)), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("span", { className: "text-slate-400 block text-[10px] uppercase font-bold" }, t.buildId), /* @__PURE__ */ React.createElement("span", { className: "font-mono font-semibold text-slate-700" }, buildId))), updateStatus === "checking" && /* @__PURE__ */ React.createElement("div", { className: "bg-slate-50 border border-slate-200 text-slate-600 px-3.5 py-2.5 rounded-xl text-xs flex items-center gap-2" }, /* @__PURE__ */ React.createElement(Icon, { name: "RefreshCw", className: "w-4 h-4 animate-spin text-slate-500 flex-shrink-0" }), /* @__PURE__ */ React.createElement("span", null, t.checking)), updateStatus === "latest" && /* @__PURE__ */ React.createElement("div", { className: "bg-emerald-50 border border-emerald-200 text-emerald-800 px-3.5 py-3 rounded-xl text-xs space-y-2" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2 font-medium" }, /* @__PURE__ */ React.createElement(Icon, { name: "CheckCircle2", className: "w-4 h-4 text-emerald-600 flex-shrink-0" }), /* @__PURE__ */ React.createElement("span", null, t.latestVersionNotice)), /* @__PURE__ */ React.createElement(
+  )), /* @__PURE__ */ React.createElement("button", {
+    type: "button",
+    onClick: onApplyUpdate,
+    className: "w-full text-[11px] font-semibold text-slate-500 hover:text-sakura-600 underline underline-offset-2 py-1 mb-1"
+  }, lang === "zh" ? "強制清除快取並重新載入" : "Force clear cache & reload"), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 gap-3 text-xs bg-slate-50 p-3 rounded-xl border border-sakura-100/80" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("span", { className: "text-slate-400 block text-[10px] uppercase font-bold" }, t.releaseDate), /* @__PURE__ */ React.createElement("span", { className: "font-semibold text-slate-800" }, releaseDate)), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("span", { className: "text-slate-400 block text-[10px] uppercase font-bold" }, t.buildId), /* @__PURE__ */ React.createElement("span", { className: "font-mono font-semibold text-slate-700" }, buildId))), updateStatus === "checking" && /* @__PURE__ */ React.createElement("div", { className: "bg-slate-50 border border-slate-200 text-slate-600 px-3.5 py-2.5 rounded-xl text-xs flex items-center gap-2" }, /* @__PURE__ */ React.createElement(Icon, { name: "RefreshCw", className: "w-4 h-4 animate-spin text-slate-500 flex-shrink-0" }), /* @__PURE__ */ React.createElement("span", null, t.checking)), updateStatus === "latest" && /* @__PURE__ */ React.createElement("div", { className: "bg-emerald-50 border border-emerald-200 text-emerald-800 px-3.5 py-3 rounded-xl text-xs space-y-2" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2 font-medium" }, /* @__PURE__ */ React.createElement(Icon, { name: "CheckCircle2", className: "w-4 h-4 text-emerald-600 flex-shrink-0" }), /* @__PURE__ */ React.createElement("span", null, t.latestVersionNotice)), /* @__PURE__ */ React.createElement(
     "button",
     {
       type: "button",
@@ -4746,7 +4762,11 @@ function ConfigView({
     },
     /* @__PURE__ */ React.createElement(Icon, { name: "RefreshCw", className: "w-3.5 h-3.5" }),
     /* @__PURE__ */ React.createElement("span", null, t.applyUpdate)
-  )), /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between pt-1" }, /* @__PURE__ */ React.createElement("span", { className: "text-xs text-slate-600" }, t.autoCheckLabel), /* @__PURE__ */ React.createElement(
+  )), /* @__PURE__ */ React.createElement("button", {
+    type: "button",
+    onClick: onApplyUpdate,
+    className: "w-full mt-1 text-[11px] font-semibold text-slate-500 underline underline-offset-2 py-1"
+  }, lang === "zh" ? "強制清除快取並重新載入" : "Force clear cache & reload"), /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between pt-1" }, /* @__PURE__ */ React.createElement("span", { className: "text-xs text-slate-600" }, t.autoCheckLabel), /* @__PURE__ */ React.createElement(
     "input",
     {
       type: "checkbox",
