@@ -1,8 +1,8 @@
 const { useState, useEffect, useMemo, Component, useRef } = React;
-const APP_VERSION = "v4.10.2";
+const APP_VERSION = "v4.10.3";
 const BUG_REPORT_FORM_URL = "";
 const APP_RELEASE_DATE = "2026-12-02";
-const APP_BUILD_ID = "bld-20261203-v4102";
+const APP_BUILD_ID = "bld-20261203-v4103";
 function hasValidTemp(val) {
   return val !== null && val !== void 0 && val !== "" && !isNaN(Number(val));
 }
@@ -583,7 +583,7 @@ async function migrateLocalStorageToIDB() {
 const SW_VERSION = "famcare-v4.4.3";
 function registerFamCareServiceWorker() {
   if (!("serviceWorker" in navigator)) return;
-  navigator.serviceWorker.register("./sw.js?v=4.10.2", { scope: "./" }).then((reg) => {
+  navigator.serviceWorker.register("./sw.js?v=4.10.3", { scope: "./" }).then((reg) => {
     console.log("FamCare SW registered", reg.scope);
     try { reg.update(); } catch (_) {}
   }).catch((err) => {
@@ -2621,7 +2621,7 @@ toastMessage && /* @__PURE__ */ React.createElement(
       t,
       lang
     }
-  ) : /* @__PURE__ */ React.createElement(React.Fragment, null, showBabyCare && babyCareMemberId && /* @__PURE__ */ React.createElement(PageWatermark, { src: "./wm-childcare.png", theme: "childcare" }, /* @__PURE__ */ React.createElement(
+  ) : /* @__PURE__ */ React.createElement(React.Fragment, null, showBabyCare && babyCareMemberId && /* @__PURE__ */ React.createElement(
     BabyCareView,
     {
       member: family.find((f) => f.id === babyCareMemberId) || currentMember,
@@ -2649,7 +2649,7 @@ toastMessage && /* @__PURE__ */ React.createElement(
       t,
       lang
     }
-  )), !showBabyCare && activeTab === "dashboard" && !dashboardFocus && /* @__PURE__ */ React.createElement(
+  ), !showBabyCare && activeTab === "dashboard" && !dashboardFocus && /* @__PURE__ */ React.createElement(
     FamilyOverview,
     {
       family,
@@ -2702,7 +2702,7 @@ toastMessage && /* @__PURE__ */ React.createElement(
       t,
       lang
     }
-  ), !showBabyCare && activeTab === "cases" && /* @__PURE__ */ React.createElement(PageWatermark, { src: "./wm-illness.png", theme: "illness" }, /* @__PURE__ */ React.createElement(
+  ), !showBabyCare && activeTab === "cases" && /* @__PURE__ */ React.createElement(
     CasesListView,
     {
       member: currentMember,
@@ -2737,7 +2737,7 @@ toastMessage && /* @__PURE__ */ React.createElement(
       t,
       lang
     }
-  )), !showBabyCare && activeTab === "reminders" && /* @__PURE__ */ React.createElement(PageWatermark, { src: "./wm-medicine.png", theme: "medicine" }, /* @__PURE__ */ React.createElement(
+  ), !showBabyCare && activeTab === "reminders" && /* @__PURE__ */ React.createElement(
     RemindersView,
     {
       member: currentMember,
@@ -2784,7 +2784,7 @@ toastMessage && /* @__PURE__ */ React.createElement(
       t,
       lang
     }
-  )), !showBabyCare && activeTab === "config" && /* @__PURE__ */ React.createElement(
+  ), !showBabyCare && activeTab === "config" && /* @__PURE__ */ React.createElement(
     ConfigView,
     {
       family,
@@ -6266,33 +6266,6 @@ step === "wizard_member" && /* @__PURE__ */ React.createElement("form", { onSubm
       )
     )
   ));
-}
-
-function PageWatermark({ src, children, className = "", theme = "sakura" }) {
-  const resolvedSrc = (() => {
-    try {
-      return new URL(src, window.location.href).href;
-    } catch (_) {
-      return src;
-    }
-  })();
-  const tint = theme === "childcare"
-    ? "from-[#E8EFD9]/50 via-transparent to-transparent"
-    : theme === "medicine"
-    ? "from-sakura-50/60 via-transparent to-transparent"
-    : "from-sakura-50/50 via-transparent to-transparent";
-  return /* @__PURE__ */ React.createElement("div", { className: `relative min-h-[60vh] ${className}` },
-    /* @__PURE__ */ React.createElement("div", {
-      className: `pointer-events-none absolute inset-0 overflow-hidden z-0 bg-gradient-to-b ${tint}`,
-      "aria-hidden": true
-    }, /* @__PURE__ */ React.createElement("img", {
-      src: resolvedSrc,
-      alt: "",
-      className: "absolute right-[-8%] top-6 sm:top-10 w-[min(90%,400px)] opacity-[0.22] select-none",
-      style: theme === "childcare" ? { filter: "hue-rotate(55deg) saturate(0.85) brightness(1.05)" } : void 0
-    })),
-    /* @__PURE__ */ React.createElement("div", { className: "relative z-[1]" }, children)
-  );
 }
 
 
