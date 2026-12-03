@@ -1,5 +1,5 @@
-/* FamCare Service Worker v4.9.0 — full offline PWA */
-const CACHE = 'famcare-v4.9.0';
+/* FamCare Service Worker v4.9.1 — network-first app shell, offline fallback */
+const CACHE = 'famcare-v4.9.1';
 const LOCAL_CORE = [
   './',
   './index.html',
@@ -23,7 +23,7 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE).then(async (cache) => {
       for (const url of LOCAL_CORE) {
-        try { await cache.add(url); } catch (e) { /* ignore missing optional */ }
+        try { await cache.add(url); } catch (e) { /* optional */ }
       }
     }).then(() => self.skipWaiting())
   );
@@ -41,65 +41,91 @@ self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'SKIP_WAITING') {
     self.skipWaiting();
   }
+  if (event.data && event.data.type === 'CLEAR_ALL_CACHES') {
+    event.waitUntil(
+      caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
+    );
+  }
 });
+
+function isAppShell(url) {
+  const p = url.pathname || '';
+  const name = p.split('/').pop() || '';
+  return (
+    name === '' ||
+    name === 'index.html' ||
+    name === 'app.js' ||
+    name === 'sw.js' ||
+    name === 'manifest.json' ||
+    p.endsWith('/')
+  );
+}
 
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
-  // Only handle same-origin
   if (url.origin !== self.location.origin) {
-    // Offline: fail fast for cross-origin (no CDN dependency)
     event.respondWith(
       fetch(req).catch(() => new Response('', { status: 503, statusText: 'Offline' }))
     );
     return;
   }
 
-  const isHTML = req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html');
-  if (isHTML) {
+  const navigate = req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html');
+  const shell = navigate || isAppShell(url);
+
+  // App shell (HTML + app.js + sw + manifest): network-first so updates apply
+  if (shell) {
     event.respondWith(
       fetch(req)
         .then((res) => {
           if (res && res.ok) {
             const copy = res.clone();
             caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
+            // Also store canonical app.js / index keys without query string
+            try {
+              const clean = url.pathname.endsWith('app.js')
+                ? new Request(new URL('./app.js', self.registration.scope).href)
+                : null;
+              if (clean) {
+                caches.open(CACHE).then((c) => c.put(clean, res.clone())).catch(() => {});
+              }
+            } catch (_) {}
           }
           return res;
         })
         .catch(() =>
-          caches.match('./index.html').then((c) => c || caches.match(req))
+          caches.match(req).then((c) => {
+            if (c) return c;
+            if (navigate) return caches.match('./index.html');
+            if (url.pathname.endsWith('app.js')) return caches.match('./app.js');
+            return new Response('Offline', { status: 503, statusText: 'Offline' });
+          })
         )
     );
     return;
   }
 
-  // Cache-first for static assets (app.js, vendor, icons)
+  // Static assets (vendor, icons): cache-first with background refresh
   event.respondWith(
     caches.match(req).then((cached) => {
-      if (cached) {
-        // Background refresh when online
-        fetch(req)
-          .then((res) => {
-            if (res && res.ok) {
-              caches.open(CACHE).then((c) => c.put(req, res.clone())).catch(() => {});
-            }
-          })
-          .catch(() => {});
-        return cached;
-      }
-      return fetch(req)
+      const refresh = fetch(req)
         .then((res) => {
           if (res && res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
+            caches.open(CACHE).then((c) => c.put(req, res.clone())).catch(() => {});
           }
           return res;
         })
-        .catch(() =>
-          new Response('Offline', { status: 503, statusText: 'Offline' })
-        );
+        .catch(() => null);
+      if (cached) {
+        refresh.catch(() => {});
+        return cached;
+      }
+      return refresh.then(
+        (res) => res || new Response('Offline', { status: 503, statusText: 'Offline' })
+      );
     })
   );
 });
