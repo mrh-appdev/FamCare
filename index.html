@@ -102,8 +102,9 @@
       padding-top: calc(env(safe-area-inset-top, 0px) + 0.75rem);
     }
     .modal-sheet {
-      max-height: 85vh;
-      max-height: 85dvh;
+      max-height: min(92vh, 92dvh);
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
     }
     .modal-footer-safe {
       padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
