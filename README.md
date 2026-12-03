@@ -1,20 +1,27 @@
 # FamCare
 
-Offline-first family health PWA (illness cases, medicines, childcare, vitals).
+Offline-first **personal** family health **record-keeping** PWA
+(illness cases, medicines schedule logs, childcare notes, vitals).
 
-## License
+## Important — please read
 
-- **FamCare application code** — MIT. See [LICENSE](./LICENSE).
-- **Bundled third-party libraries** (`vendor/`) — separate MIT licenses from their authors. See [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md) and [NOTICE](./NOTICE).
+- **Non-commercial only.** Not for sale, not a commercial product or service.
+- **Not a medical device or health product.** Not for diagnosis, treatment,
+  or clinical decision-making. Personal logging only; seek professional care
+  when needed.
+- Data stays on the user’s device (IndexedDB) unless they export a backup.
 
-Update the copyright line in `LICENSE` and `NOTICE` with your name or organisation before publishing if you are the rights holder.
+## Licence
 
-## Run / deploy
+- **FamCare application code** (Mr H) — Non-commercial personal-use licence. See [LICENSE](./LICENSE).
+- **Bundled libraries** in `vendor/` — MIT (Meta React; Tailwind Labs). See [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).
 
-1. Keep this folder structure intact (`vendor/` next to `index.html`).
-2. Host on GitHub Pages (or any static HTTPS host).
-3. Open the site once online so the service worker can cache assets; after that it works offline.
+## Run
 
-## Privacy
+Keep folder structure (`vendor/` beside `index.html`). Host on GitHub Pages or any static HTTPS host. Open once online so the service worker can cache assets; then it works offline.
 
-All care data stays in the browser (IndexedDB) on the user’s device unless they export a backup.
+## Development note
+
+Parts of this project were prepared with assistance from AI coding tools.
+The designer (Mr H) remains responsible for review, decisions, and publication.
+AI assistance does not change the non-commercial / non-medical nature of the app.
