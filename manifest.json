@@ -1,13 +1,15 @@
 {
   "name": "FamCare - Family Health Tracker",
   "short_name": "FamCare",
-  "description": "Offline-capable PWA for family sickness tracking, temperature logs, medication reminders, and medical reports.",
+  "description": "Fully offline PWA for family sickness tracking, temperature logs, medication reminders, childcare, and medical reports.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait-primary",
+  "orientation": "any",
   "background_color": "#FFF9F7",
   "theme_color": "#EEA9A9",
+  "lang": "en",
+  "dir": "ltr",
   "icons": [
     {
       "src": "./icon-192.png",
@@ -19,7 +21,13 @@
       "src": "./icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

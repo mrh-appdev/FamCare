@@ -1,30 +1,26 @@
-/* FamCare Service Worker v4.5.0 */
-const CACHE = 'famcare-v4.5.0';
+/* FamCare Service Worker v4.6.0 — full offline PWA */
+const CACHE = 'famcare-v4.6.0';
 const LOCAL_CORE = [
   './',
   './index.html',
   './manifest.json',
+  './app.js',
+  './sw.js',
   './favicon.png',
-  './apple-touch-icon.png',
   './icon-192.png',
-  './icon-512.png'
-];
-const CDN_ASSETS = [
-  'https://cdn.tailwindcss.com',
-  'https://unpkg.com/react@18.3.1/umd/react.production.min.js',
-  'https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js',
-  'https://unpkg.com/@babel/standalone@7.26.4/babel.min.js'
+  './icon-512.png',
+  './apple-touch-icon.png',
+  './vendor/react.production.min.js',
+  './vendor/react-dom.production.min.js',
+  './vendor/tailwindcss.js'
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE).then(async (cache) => {
-      await Promise.all(
-        LOCAL_CORE.map((url) => cache.add(url).catch(() => {}))
-      );
-      await Promise.all(
-        CDN_ASSETS.map((url) => cache.add(url).catch(() => {}))
-      );
+      for (const url of LOCAL_CORE) {
+        try { await cache.add(url); } catch (e) { /* ignore missing optional */ }
+      }
     }).then(() => self.skipWaiting())
   );
 });
@@ -37,10 +33,26 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
-  // Network-first for HTML so updates apply quickly; cache fallback offline
+
+  const url = new URL(req.url);
+  // Only handle same-origin
+  if (url.origin !== self.location.origin) {
+    // Offline: fail fast for cross-origin (no CDN dependency)
+    event.respondWith(
+      fetch(req).catch(() => new Response('', { status: 503, statusText: 'Offline' }))
+    );
+    return;
+  }
+
   const isHTML = req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html');
   if (isHTML) {
     event.respondWith(
@@ -52,13 +64,28 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() => caches.match(req).then((c) => c || caches.match('./index.html')))
+        .catch(() =>
+          caches.match('./index.html').then((c) => c || caches.match(req))
+        )
     );
     return;
   }
+
+  // Cache-first for static assets (app.js, vendor, icons)
   event.respondWith(
     caches.match(req).then((cached) => {
-      const network = fetch(req)
+      if (cached) {
+        // Background refresh when online
+        fetch(req)
+          .then((res) => {
+            if (res && res.ok) {
+              caches.open(CACHE).then((c) => c.put(req, res.clone())).catch(() => {});
+            }
+          })
+          .catch(() => {});
+        return cached;
+      }
+      return fetch(req)
         .then((res) => {
           if (res && res.ok) {
             const copy = res.clone();
@@ -66,8 +93,9 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() => cached);
-      return cached || network;
+        .catch(() =>
+          new Response('Offline', { status: 503, statusText: 'Offline' })
+        );
     })
   );
 });
