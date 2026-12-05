@@ -1,8 +1,8 @@
 const { useState, useEffect, useMemo, Component, useRef } = React;
-const APP_VERSION = "v4.8.1";
+const APP_VERSION = "v4.11.0";
 const BUG_REPORT_FORM_URL = "";
-const APP_RELEASE_DATE = "2026-12-02";
-const APP_BUILD_ID = "bld-20261202-v481";
+const APP_RELEASE_DATE = "2026-12-05";
+const APP_BUILD_ID = "bld-20261205-v4110";
 function hasValidTemp(val) {
   return val !== null && val !== void 0 && val !== "" && !isNaN(Number(val));
 }
@@ -269,6 +269,18 @@ function formatActedAtLabel(iso, opts) {
     return y + "-" + mo + "-" + da + " " + time;
   }
   return time;
+}
+function formatLastModified(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return "";
+  const y = d.getFullYear();
+  const mo = String(d.getMonth() + 1).padStart(2, "0");
+  const da = String(d.getDate()).padStart(2, "0");
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mm = String(d.getMinutes()).padStart(2, "0");
+  const ss = String(d.getSeconds()).padStart(2, "0");
+  return y + "-" + mo + "-" + da + " " + hh + ":" + mm + ":" + ss;
 }
 function collectMedOutcomes(meds) {
   const items = [];
@@ -583,7 +595,10 @@ async function migrateLocalStorageToIDB() {
 const SW_VERSION = "famcare-v4.4.3";
 function registerFamCareServiceWorker() {
   if (!("serviceWorker" in navigator)) return;
-  navigator.serviceWorker.register("./sw.js", { scope: "./" }).then((reg) => console.log("FamCare SW registered", reg.scope)).catch((err) => {
+  navigator.serviceWorker.register("./sw.js?v=4.11.0", { scope: "./" }).then((reg) => {
+    console.log("FamCare SW registered", reg.scope);
+    try { reg.update(); } catch (_) {}
+  }).catch((err) => {
     console.warn("sw.js register failed, trying blob SW:", err.message);
     try {
       const swCode = `const CACHE='${SW_VERSION}';self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(['./']).catch(()=>{})).then(()=>self.skipWaiting()))});self.addEventListener('activate',e=>{e.waitUntil(self.clients.claim())});self.addEventListener('fetch',e=>{e.respondWith(caches.match(e.request).then(c=>c||fetch(e.request).catch(()=>c)))});`;
@@ -1349,6 +1364,7 @@ function App() {
   const [logs, setLogs] = useState([]);
   const [medicines, setMedicines] = useState([]);
   const [babyEvents, setBabyEvents] = useState([]);
+  const [lastDataModified, setLastDataModified] = useState(null);
   const [showBabyCare, setShowBabyCare] = useState(false);
   const [babyCareMemberId, setBabyCareMemberId] = useState(null);
   const [selectedMemberId, setSelectedMemberId] = useState("");
@@ -1407,7 +1423,8 @@ function App() {
           autobackup,
           autocheck,
           fontScaleStored,
-          ver
+          ver,
+          lastMod
         ] = await Promise.all([
           idbGet("fam_health_family"),
           idbGet("fam_health_cases"),
@@ -1421,7 +1438,8 @@ function App() {
           idbGet("fam_health_autobackup"),
           idbGet("fam_health_autocheck"),
           idbGet("fam_health_font_scale"),
-          idbGet("fam_health_version")
+          idbGet("fam_health_version"),
+          idbGet("fam_health_last_modified")
         ]);
         if (cancelled) return;
         if (Array.isArray(fam)) setFamily(fam);
@@ -1429,6 +1447,7 @@ function App() {
         if (Array.isArray(lg)) setLogs(lg);
         if (Array.isArray(med)) setMedicines(med.map((m) => ensureMedOutcomes(m)));
         if (Array.isArray(babyEv)) setBabyEvents(babyEv);
+        if (typeof lastMod === "string" && lastMod) setLastDataModified(lastMod);
         if (typeof pin === "string") setSecurityPin(pin);
         if (unit === "C" || unit === "F") setTempUnit(unit);
         if (language === "en" || language === "zh") setLang(language);
@@ -1560,6 +1579,18 @@ function App() {
     idbSet("fam_health_lang", lang);
     idbSet("fam_health_font_scale", fontScale);
   }, [dbReady, dataHydrated, family, cases, logs, medicines, babyEvents, securityPin, selectedMemberId, tempUnit, lang, fontScale]);
+  // Track last modification time of core user health data (skip the initial hydrate pass)
+  const lastModSkipRef = useRef(true);
+  useEffect(() => {
+    if (!dbReady || !dataHydrated) return;
+    if (lastModSkipRef.current) {
+      lastModSkipRef.current = false;
+      return;
+    }
+    const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+    setLastDataModified(nowIso);
+    idbSet("fam_health_last_modified", nowIso);
+  }, [dbReady, dataHydrated, family, cases, logs, medicines, babyEvents]);
   useEffect(() => {
     if (!dbReady || !dataHydrated) return;
     idbSet("fam_health_autobackup", autoBackupEnabled);
@@ -1600,10 +1631,12 @@ function App() {
       await pokeServiceWorker();
       let networkOk = false;
       try {
-        const appJsUrl = new URL("./app.js", window.location.href).href.split("#")[0] + (new URL("./app.js", window.location.href).href.includes("?") ? "&" : "?") + "_=" + Date.now();
-        const res = await fetch(appJsUrl, {
+        const base = new URL("./app.js", window.location.href);
+        base.searchParams.set("_", String(Date.now()));
+        base.searchParams.set("v", APP_VERSION);
+        const res = await fetch(base.toString(), {
           method: "GET",
-          cache: "no-store",
+          cache: "reload",
           headers: { "Cache-Control": "no-cache", "Pragma": "no-cache" }
         });
         networkOk = res.ok;
@@ -1641,43 +1674,36 @@ function App() {
     }
   }, [dbReady, autoCheckUpdates]);
   const handleApplyUpdate = () => {
-    showToast(lang === "zh" ? "\u6B63\u5728\u6E05\u9664\u5FEB\u53D6\u4E26\u91CD\u65B0\u8F09\u5165..." : "Clearing cache and reloading...");
-    const doReload = () => {
-      try {
-        const url = new URL(window.location.href);
-        url.searchParams.set("_v", Date.now().toString());
-        window.location.replace(url.toString());
-      } catch (e) {
-        window.location.reload();
-      }
-    };
+    showToast(lang === "zh" ? "正在清除快取並重新載入…" : "Clearing cache and reloading…");
     (async () => {
       try {
         if ("serviceWorker" in navigator) {
           const regs = await navigator.serviceWorker.getRegistrations();
-          await Promise.all(regs.map(async (reg) => {
+          for (const reg of regs) {
             try {
-              await reg.update();
-            } catch (_) {
-            }
-            if (reg.waiting) {
-              try {
-                reg.waiting.postMessage({ type: "SKIP_WAITING" });
-              } catch (_) {
-              }
-            }
-          }));
+              if (reg.waiting) reg.waiting.postMessage({ type: "SKIP_WAITING" });
+              if (reg.active) reg.active.postMessage({ type: "CLEAR_ALL_CACHES" });
+            } catch (_) {}
+            try { await reg.unregister(); } catch (_) {}
+          }
         }
-      } catch (_) {
-      }
+      } catch (_) {}
       try {
         if ("caches" in window) {
           const names = await caches.keys();
           await Promise.all(names.map((name) => caches.delete(name)));
         }
-      } catch (_) {
-      }
-      setTimeout(doReload, 300);
+      } catch (_) {}
+      setTimeout(() => {
+        try {
+          const url = new URL(window.location.href);
+          url.searchParams.set("_v", String(Date.now()));
+          url.hash = "";
+          window.location.replace(url.toString());
+        } catch (e) {
+          window.location.reload();
+        }
+      }, 400);
     })();
   };
   const triggerAutoFileBackup = (updatedCases, updatedLogs, updatedMeds) => {
@@ -2162,6 +2188,106 @@ ${c.doctorComments}
       reader.readAsText(file);
     });
   };
+  const applyImportedBackup = async (imported, { fromOnboarding = false } = {}) => {
+    if (!(imported && Array.isArray(imported.family) && Array.isArray(imported.cases) && Array.isArray(imported.logs))) {
+      setDialogConfig({
+        title: lang === "zh" ? "導入失敗" : "Import Failed",
+        message: lang === "zh" ? "備份檔案格式無效。" : "Invalid backup JSON file format.",
+        type: "error"
+      });
+      return false;
+    }
+    const normFamily = imported.family.map((m) => {
+      const dob = m.dob || "";
+      const ageFromDob = calcAgeFromDob(dob);
+      return {
+        ...m,
+        dob,
+        age: ageFromDob != null ? ageFromDob : m.age,
+        avatarEmoji: m.avatarEmoji || "\u{1F9D1}",
+        avatarBg: m.avatarBg || "bg-sakura-300"
+      };
+    });
+    const normCases = imported.cases.map((c) => ({
+      ...c,
+      visits: Array.isArray(c.visits) ? c.visits : [],
+      symptoms: Array.isArray(c.symptoms) ? c.symptoms : []
+    }));
+    const normLogs = imported.logs.map((l) => ({
+      ...l,
+      symptoms: Array.isArray(l.symptoms) ? l.symptoms : []
+    }));
+    const normMeds = Array.isArray(imported.medicines) ? imported.medicines.map((m) => ensureMedOutcomes({
+      ...m,
+      doseTimes: Array.isArray(m.doseTimes) ? m.doseTimes : m.doseTimesStr ? String(m.doseTimesStr).split(",").map((s) => s.trim()).filter(Boolean) : []
+    })) : [];
+    const normBaby = Array.isArray(imported.babyEvents) ? imported.babyEvents : [];
+    const firstMemId = normFamily[0] && normFamily[0].id || "";
+    setFamily(normFamily);
+    setCases(normCases);
+    setLogs(normLogs);
+    setMedicines(normMeds);
+    setBabyEvents(normBaby);
+    if (firstMemId) setSelectedMemberId(firstMemId);
+    setSessionUnlocked(true);
+    try {
+      await Promise.all([
+        idbSet("fam_health_family", normFamily),
+        idbSet("fam_health_cases", normCases),
+        idbSet("fam_health_logs", normLogs),
+        idbSet("fam_health_meds", normMeds),
+        idbSet("fam_health_baby_events", normBaby),
+        idbSet("fam_health_selected_mem", firstMemId),
+        idbSet("fam_health_onboarded", true),
+        idbSet("fam_health_last_onboard_ver", APP_VERSION)
+      ]);
+    } catch (_) {}
+    setShowOnboarding(false);
+    setDialogConfig({
+      title: lang === "zh" ? "資料還原成功" : "Restore Successful",
+      message: lang === "zh" ? "資料已成功還原！按下「確認」後頁面將會自動重新載入以完成更新。" : "Data restored successfully! The page will now refresh to apply changes.",
+      type: "success",
+      onConfirm: () => {
+        window.location.reload();
+      }
+    });
+    return true;
+  };
+
+  const handleOnboardingImport = (event) => {
+    const inputEl = event && event.target;
+    const file = inputEl && inputEl.files && inputEl.files[0];
+    if (!file) return;
+    if (inputEl) inputEl.value = "";
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+      try {
+        const imported = JSON.parse(e.target.result);
+        await applyImportedBackup(imported, { fromOnboarding: true });
+      } catch (err) {
+        setDialogConfig({ title: "Error", message: "Invalid JSON file.", type: "error" });
+      }
+    };
+    reader.readAsText(file);
+  };
+
+  const openOnboardingFilePicker = () => {
+    try {
+      const input = document.createElement("input");
+      input.type = "file";
+      input.accept = ".json,application/json";
+      input.style.display = "none";
+      input.onchange = (ev) => {
+        handleOnboardingImport(ev);
+        try { document.body.removeChild(input); } catch (_) {}
+      };
+      document.body.appendChild(input);
+      input.click();
+    } catch (err) {
+      showToast(lang === "zh" ? "無法開啟檔案選擇器" : "Could not open file picker");
+    }
+  };
+
   const fullResetApp = (showMessage = true) => {
     const clearStorage = async () => {
       try {
@@ -2392,7 +2518,7 @@ toastMessage && /* @__PURE__ */ React.createElement(
     },
     /* @__PURE__ */ React.createElement(Icon, { name: "CheckCircle2", className: "w-4 h-4 text-emerald-400 shrink-0" }),
     /* @__PURE__ */ React.createElement("span", { className: "leading-snug" }, toastMessage)
-  ), previewImage && /* @__PURE__ */ React.createElement("div", { className: "fixed inset-0 bg-slate-950/90 z-[70] flex items-center justify-center p-4", onClick: () => setPreviewImage(null) }, /* @__PURE__ */ React.createElement("div", { className: "relative max-w-3xl max-h-[90vh] overflow-hidden rounded-2xl" }, /* @__PURE__ */ React.createElement("img", { src: previewImage, alt: "Enlarged medical document", className: "max-w-full max-h-[85vh] object-contain rounded-xl" }), /* @__PURE__ */ React.createElement("button", { onClick: () => setPreviewImage(null), className: "absolute top-3 right-3 bg-slate-900/80 text-white p-2 rounded-full hover:bg-slate-800" }, /* @__PURE__ */ React.createElement(Icon, { name: "X", className: "w-5 h-5" })))), /* @__PURE__ */ React.createElement("main", { className: "w-full max-w-6xl lg:max-w-7xl mx-auto px-4 sm:px-6 py-6 flex-1" }, !showBabyCare && activeTab === "dashboard" && showDashboardTip && /* @__PURE__ */ React.createElement("div", { className: "rounded-2xl border border-sakura-200 bg-gradient-to-r from-sakura-50 via-white to-sakura-50/70 p-3.5 flex items-start gap-3 shadow-sm mb-4" }, /* @__PURE__ */ React.createElement("div", { className: "w-10 h-10 rounded-xl bg-sakura-100 text-sakura-600 flex items-center justify-center shrink-0 text-lg" }, "\u{1F4A1}"), /* @__PURE__ */ React.createElement("div", { className: "flex-1 min-w-0" }, /* @__PURE__ */ React.createElement("p", { className: "text-xs font-semibold text-slate-800" }, lang === "zh" ? "\u4F7F\u7528\u63D0\u793A\u8207\u5C0E\u89BD" : "User Guide & Tips"), /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-slate-500 mt-0.5 leading-relaxed" }, lang === "zh" ? "\u60F3\u4E86\u89E3\u65B0\u529F\u80FD\u6216\u64CD\u4F5C\u6280\u5DE7\uFF1F\u53EF\u96A8\u6642\u524D\u5F80\u300C\u7CFB\u7D71\u8A2D\u5B9A\u300D\u4E2D\u7684\u4F7F\u7528\u8AAA\u660E\u67E5\u770B\u5B8C\u6574\u5C0E\u89BD\u6559\u5B78\u3002" : "Looking for a walkthrough of features and updates? Check out the user manual and guides in Settings."), /* @__PURE__ */ React.createElement(
+  ), previewImage && /* @__PURE__ */ React.createElement("div", { className: "fixed inset-0 bg-slate-950/90 z-[70] flex items-center justify-center p-4", onClick: () => setPreviewImage(null) }, /* @__PURE__ */ React.createElement("div", { className: "relative max-w-3xl max-h-[90vh] overflow-hidden rounded-2xl" }, /* @__PURE__ */ React.createElement("img", { src: previewImage, alt: "Enlarged medical document", className: "max-w-full max-h-[85vh] object-contain rounded-xl" }), /* @__PURE__ */ React.createElement("button", { onClick: () => setPreviewImage(null), className: "absolute top-3 right-3 bg-slate-900/80 text-white p-2 rounded-full hover:bg-slate-800" }, /* @__PURE__ */ React.createElement(Icon, { name: "X", className: "w-5 h-5" })))), /* @__PURE__ */ React.createElement("main", { className: "w-full max-w-6xl lg:max-w-7xl mx-auto px-4 sm:px-6 py-6 pb-28 flex-1" }, !showBabyCare && activeTab === "dashboard" && showDashboardTip && /* @__PURE__ */ React.createElement("div", { className: "rounded-2xl border border-sakura-200 bg-gradient-to-r from-sakura-50 via-white to-sakura-50/70 p-3.5 flex items-start gap-3 shadow-sm mb-4" }, /* @__PURE__ */ React.createElement("div", { className: "w-10 h-10 rounded-xl bg-sakura-100 text-sakura-600 flex items-center justify-center shrink-0 text-lg" }, "\u{1F4A1}"), /* @__PURE__ */ React.createElement("div", { className: "flex-1 min-w-0" }, /* @__PURE__ */ React.createElement("p", { className: "text-xs font-semibold text-slate-800" }, lang === "zh" ? "\u4F7F\u7528\u63D0\u793A\u8207\u5C0E\u89BD" : "User Guide & Tips"), /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-slate-500 mt-0.5 leading-relaxed" }, lang === "zh" ? "\u60F3\u4E86\u89E3\u65B0\u529F\u80FD\u6216\u64CD\u4F5C\u6280\u5DE7\uFF1F\u53EF\u96A8\u6642\u524D\u5F80\u300C\u7CFB\u7D71\u8A2D\u5B9A\u300D\u4E2D\u7684\u4F7F\u7528\u8AAA\u660E\u67E5\u770B\u5B8C\u6574\u5C0E\u89BD\u6559\u5B78\u3002" : "Looking for a walkthrough of features and updates? Check out the user manual and guides in Settings."), /* @__PURE__ */ React.createElement(
     "button",
     {
       type: "button",
@@ -2559,6 +2685,7 @@ toastMessage && /* @__PURE__ */ React.createElement(
       medicines,
       logs,
       babyEvents,
+      lastDataModified,
       onOpenMember: (id) => {
         setSelectedMemberId(id);
         setDashboardFocus(id);
@@ -2750,9 +2877,15 @@ toastMessage && /* @__PURE__ */ React.createElement(
       t,
       lang
     }
-  )))), /* @__PURE__ */ React.createElement("nav", { className: "fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-sm border-t border-sakura-100 z-40 py-2.5 shadow-lg lg:hidden safe-nav" }, /* @__PURE__ */ React.createElement("div", { className: "max-w-md mx-auto flex items-center justify-around" }, /* @__PURE__ */ React.createElement(
+  )))), /* @__PURE__ */ React.createElement("nav", {
+    className: "fixed z-40 lg:hidden left-1/2 -translate-x-1/2 bottom-[max(1rem,env(safe-area-inset-bottom))]",
+    style: { width: "min(calc(100% - 1.5rem), 22rem)" }
+  }, /* @__PURE__ */ React.createElement("div", {
+    className: "flex items-center justify-between gap-1 rounded-[28px] bg-white/90 backdrop-blur-xl border border-sakura-100/90 shadow-[0_8px_30px_rgba(176,122,98,0.18)] px-1.5 py-1.5"
+  }, /* @__PURE__ */ React.createElement(
     "button",
     {
+      type: "button",
       onClick: () => {
         setActiveTab("dashboard");
         setSelectedCaseId(null);
@@ -2760,49 +2893,52 @@ toastMessage && /* @__PURE__ */ React.createElement(
         setShowBabyCare(false);
         setBabyCareMemberId(null);
       },
-      className: `flex flex-col items-center px-3 py-1 text-xs font-medium ${activeTab === "dashboard" && !selectedCaseId && !showBabyCare ? "text-sakura-500 font-semibold" : "text-slate-500"}`
+      className: `flex-1 flex flex-col items-center justify-center gap-0.5 min-h-[52px] rounded-2xl transition ${activeTab === "dashboard" && !selectedCaseId && !showBabyCare ? "bg-sakura-100 text-sakura-700 shadow-sm" : "text-slate-500 hover:bg-sakura-50/80"}`
     },
-    /* @__PURE__ */ React.createElement(Icon, { name: "Activity", className: "w-5 h-5 mb-0.5" }),
-    t.dashboard
+    /* @__PURE__ */ React.createElement(Icon, { name: "Activity", className: "w-5 h-5" }),
+    /* @__PURE__ */ React.createElement("span", { className: "text-[10px] font-semibold tracking-tight" }, t.dashboard)
   ), /* @__PURE__ */ React.createElement(
     "button",
     {
+      type: "button",
       onClick: () => {
         setActiveTab("cases");
         setSelectedCaseId(null);
         setShowBabyCare(false);
         setBabyCareMemberId(null);
       },
-      className: `flex flex-col items-center px-3 py-1 text-xs font-medium relative ${activeTab === "cases" && !selectedCaseId ? "text-sakura-500 font-semibold" : "text-slate-500"}`
+      className: `flex-1 flex flex-col items-center justify-center gap-0.5 min-h-[52px] rounded-2xl transition relative ${activeTab === "cases" && !selectedCaseId ? "bg-sakura-100 text-sakura-700 shadow-sm" : "text-slate-500 hover:bg-sakura-50/80"}`
     },
-    /* @__PURE__ */ React.createElement("span", { className: "relative" }, /* @__PURE__ */ React.createElement(Icon, { name: "FileText", className: "w-5 h-5 mb-0.5" }), activeCaseCount > 0 && /* @__PURE__ */ React.createElement("span", { className: "absolute -top-1 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-sakura-400 text-white text-[9px] font-bold flex items-center justify-center" }, activeCaseCount)),
-    t.cases
+    /* @__PURE__ */ React.createElement("span", { className: "relative" }, /* @__PURE__ */ React.createElement(Icon, { name: "FileText", className: "w-5 h-5" }), activeCaseCount > 0 && /* @__PURE__ */ React.createElement("span", { className: "absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-sakura-400 text-white text-[9px] font-bold flex items-center justify-center" }, activeCaseCount)),
+    /* @__PURE__ */ React.createElement("span", { className: "text-[10px] font-semibold tracking-tight" }, t.cases)
   ), /* @__PURE__ */ React.createElement(
     "button",
     {
+      type: "button",
       onClick: () => {
         setActiveTab("reminders");
         setSelectedCaseId(null);
         setShowBabyCare(false);
         setBabyCareMemberId(null);
       },
-      className: `flex flex-col items-center px-3 py-1 text-xs font-medium relative ${activeTab === "reminders" && !selectedCaseId ? "text-sakura-500 font-semibold" : "text-slate-500"}`
+      className: `flex-1 flex flex-col items-center justify-center gap-0.5 min-h-[52px] rounded-2xl transition relative ${activeTab === "reminders" && !selectedCaseId ? "bg-sakura-100 text-sakura-700 shadow-sm" : "text-slate-500 hover:bg-sakura-50/80"}`
     },
-    /* @__PURE__ */ React.createElement("span", { className: "relative" }, /* @__PURE__ */ React.createElement(Icon, { name: "Pill", className: "w-5 h-5 mb-0.5" }), dueMedCount > 0 && /* @__PURE__ */ React.createElement("span", { className: "absolute -top-1 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-sakura-400 text-white text-[9px] font-bold flex items-center justify-center" }, dueMedCount)),
-    t.medicines
+    /* @__PURE__ */ React.createElement("span", { className: "relative" }, /* @__PURE__ */ React.createElement(Icon, { name: "Pill", className: "w-5 h-5" }), dueMedCount > 0 && /* @__PURE__ */ React.createElement("span", { className: "absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-sakura-400 text-white text-[9px] font-bold flex items-center justify-center" }, dueMedCount)),
+    /* @__PURE__ */ React.createElement("span", { className: "text-[10px] font-semibold tracking-tight" }, t.medicines || t.medicine || "Meds")
   ), /* @__PURE__ */ React.createElement(
     "button",
     {
+      type: "button",
       onClick: () => {
         setActiveTab("config");
         setSelectedCaseId(null);
         setShowBabyCare(false);
         setBabyCareMemberId(null);
       },
-      className: `flex flex-col items-center px-3 py-1 text-xs font-medium ${activeTab === "config" && !selectedCaseId ? "text-sakura-500 font-semibold" : "text-slate-500"}`
+      className: `flex-1 flex flex-col items-center justify-center gap-0.5 min-h-[52px] rounded-2xl transition ${activeTab === "config" && !selectedCaseId ? "bg-sakura-100 text-sakura-700 shadow-sm" : "text-slate-500 hover:bg-sakura-50/80"}`
     },
-    /* @__PURE__ */ React.createElement(Icon, { name: "Settings", className: "w-5 h-5 mb-0.5" }),
-    t.settings
+    /* @__PURE__ */ React.createElement(Icon, { name: "Settings", className: "w-5 h-5" }),
+    /* @__PURE__ */ React.createElement("span", { className: "text-[10px] font-semibold tracking-tight" }, t.settings)
   ))), (isAddCaseOpen || editingCase) && /* @__PURE__ */ React.createElement(
     AddCaseModal,
     {
@@ -3109,8 +3245,7 @@ toastMessage && /* @__PURE__ */ React.createElement(
         fullResetApp(false);
       },
       onOpenImport: () => {
-        setActiveTab("config");
-        showToast(lang === "zh" ? "\u8ACB\u5728\u8A2D\u5B9A\u9801\u4F7F\u7528\u300C\u5C0E\u5165\u5099\u4EFD\u300D" : "Please use Import Backup in Settings");
+        openOnboardingFilePicker();
       },
       onClearPin: () => {
         setShowOnboarding(false);
@@ -3942,12 +4077,12 @@ function BabyEventForm({ type, memberId, memberAge, initial, onClose, onSave, t,
     }
   ), /* @__PURE__ */ React.createElement("button", { type: "button", onClick: addCustomTag, className: "min-h-[40px] px-3 rounded-xl bg-[#E8EFD9] text-[#5C6B3A] border border-[#C5D4A8] text-xs font-semibold" }, t.babyAddTag)))), type === "sleep" && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("label", { className: "block text-xs font-semibold text-slate-600" }, t.babySleepStart, /* @__PURE__ */ React.createElement("input", { type: "datetime-local", value: sleepStart, onChange: (e) => setSleepStart(e.target.value), className: "mt-1 w-full border border-[#C5D4A8] rounded-xl px-3 py-2 text-sm", required: true })), /* @__PURE__ */ React.createElement("label", { className: "block text-xs font-semibold text-slate-600" }, t.babySleepEnd, /* @__PURE__ */ React.createElement("input", { type: "datetime-local", value: sleepEnd, onChange: (e) => setSleepEnd(e.target.value), className: "mt-1 w-full border border-[#C5D4A8] rounded-xl px-3 py-2 text-sm", required: true }))), type === "growth" && /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-1 gap-2" }, /* @__PURE__ */ React.createElement("label", { className: "block text-xs font-semibold text-slate-600" }, t.babyWeightKg, /* @__PURE__ */ React.createElement("input", { type: "number", min: "0", step: "0.01", value: weightKg, onChange: (e) => setWeightKg(e.target.value), className: "mt-1 w-full border border-[#C5D4A8] rounded-xl px-3 py-2 text-sm", placeholder: "e.g. 24.5" })), /* @__PURE__ */ React.createElement("label", { className: "block text-xs font-semibold text-slate-600" }, t.babyHeightCm, /* @__PURE__ */ React.createElement("input", { type: "number", min: "0", step: "0.1", value: heightCm, onChange: (e) => setHeightCm(e.target.value), className: "mt-1 w-full border border-[#C5D4A8] rounded-xl px-3 py-2 text-sm", placeholder: "e.g. 125" })), !isOlder && /* @__PURE__ */ React.createElement("label", { className: "block text-xs font-semibold text-slate-600" }, t.babyHeadCm, /* @__PURE__ */ React.createElement("input", { type: "number", min: "0", step: "0.1", value: headCm, onChange: (e) => setHeadCm(e.target.value), className: "mt-1 w-full border border-[#C5D4A8] rounded-xl px-3 py-2 text-sm", placeholder: "e.g. 48" }))), /* @__PURE__ */ React.createElement("label", { className: "block text-xs font-semibold text-slate-600" }, lang === "zh" ? "\u5099\u8A3B" : "Notes", /* @__PURE__ */ React.createElement("input", { type: "text", value: notes, onChange: (e) => setNotes(e.target.value), className: "mt-1 w-full border border-[#C5D4A8] rounded-xl px-3 py-2 text-sm" })), /* @__PURE__ */ React.createElement("button", { type: "submit", className: "w-full min-h-[44px] bg-[#7A8F58] hover:bg-[#5C6B3A] text-white font-semibold text-sm rounded-xl" }, t.babySaveEvent)));
 }
-function FamilyOverview({ family, cases, medicines, logs, babyEvents, onOpenMember, onOpenAddMember, onRecordIntake, onSkipMed, formatTemp, t, lang }) {
+function FamilyOverview({ family, cases, medicines, logs, babyEvents, lastDataModified, onOpenMember, onOpenAddMember, onRecordIntake, onSkipMed, onDoseAction, formatTemp, t, lang }) {
   const todayStr = getLocalDateString();
   if (!family || family.length === 0) {
     return /* @__PURE__ */ React.createElement("div", { className: "bg-white rounded-3xl p-10 border border-sakura-100 text-center space-y-5 shadow-sm my-6" }, /* @__PURE__ */ React.createElement("div", { className: "w-20 h-20 bg-sakura-50 text-sakura-400 rounded-full flex items-center justify-center mx-auto shadow-inner text-3xl" }, "\u{1F468}\u200D\u{1F469}\u200D\u{1F467}"), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h3", { className: "font-bold text-slate-800 text-lg" }, t.noMembersYet), /* @__PURE__ */ React.createElement("p", { className: "text-sm text-slate-500 max-w-sm mx-auto mt-2" }, t.noMembersDesc)), /* @__PURE__ */ React.createElement("button", { onClick: onOpenAddMember, className: "bg-sakura-400 hover:bg-sakura-500 text-white font-semibold px-5 py-3 rounded-2xl text-sm inline-flex items-center gap-2 shadow-sm" }, /* @__PURE__ */ React.createElement(Icon, { name: "Plus", className: "w-4 h-4" }), t.addMember));
   }
-  return /* @__PURE__ */ React.createElement("div", { className: "space-y-5" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h2", { className: "text-lg font-bold text-slate-800" }, lang === "zh" ? "\u5BB6\u5EAD\u7E3D\u89BD" : "Family overview"), /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-500" }, lang === "zh" ? "\u9EDE\u9078\u6210\u54E1\u5361\u7247\u9032\u5165\u500B\u4EBA\u7167\u9867\u9801" : "Tap a member card to open their care page")), /* @__PURE__ */ React.createElement("button", { onClick: onOpenAddMember, className: "bg-sakura-400 hover:bg-sakura-500 text-white text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1 shadow-sm" }, /* @__PURE__ */ React.createElement(Icon, { name: "Plus", className: "w-3.5 h-3.5" }), t.addMember)), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" }, [...family].map((mem) => {
+  return /* @__PURE__ */ React.createElement("div", { className: "space-y-5" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h2", { className: "text-lg font-bold text-slate-800" }, lang === "zh" ? "\u5BB6\u5EAD\u7E3D\u89BD" : "Family overview"), lastDataModified && /* @__PURE__ */ React.createElement("p", { className: "text-[10px] text-slate-400 font-mono mt-0.5" }, (lang === "zh" ? "\u6700\u5F8C\u66F4\u65B0 " : "Last updated "), formatLastModified(lastDataModified)), /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-500" }, lang === "zh" ? "\u9EDE\u9078\u6210\u54E1\u5361\u7247\u9032\u5165\u500B\u4EBA\u7167\u9867\u9801" : "Tap a member card to open their care page")), /* @__PURE__ */ React.createElement("button", { onClick: onOpenAddMember, className: "bg-sakura-400 hover:bg-sakura-500 text-white text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1 shadow-sm" }, /* @__PURE__ */ React.createElement(Icon, { name: "Plus", className: "w-3.5 h-3.5" }), t.addMember)), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch" }, [...family].map((mem) => {
     const mCases = cases.filter((c) => c.memberId === mem.id);
     const active = mCases.filter((c) => c.status === "Active");
     const caseIds = mCases.map((c) => c.id);
@@ -4009,16 +4144,16 @@ function FamilyOverview({ family, cases, medicines, logs, babyEvents, onOpenMemb
       {
         key: mem.id,
         onClick: () => onOpenMember(mem.id),
-        className: `text-left rounded-3xl border p-5 transition space-y-3 relative overflow-hidden ${dueMeds.length > 0 ? "bg-gradient-to-br from-sakura-50 via-white to-sakura-50/80 border-sakura-300 shadow-md ring-2 ring-sakura-200/80 hover:ring-sakura-300" : "bg-white border-sakura-100 shadow-sm hover:border-sakura-300 hover:shadow-md"}`
+        className: `text-left rounded-3xl border p-5 transition relative overflow-hidden h-full min-h-[220px] flex flex-col gap-3 ${dueMeds.length > 0 ? "bg-gradient-to-br from-sakura-50 via-white to-sakura-50/80 border-sakura-300 shadow-md ring-2 ring-sakura-200/80 hover:ring-sakura-300" : "bg-white border-sakura-100 shadow-sm hover:border-sakura-300 hover:shadow-md"}`
       },
       dueMeds.length > 0 && /* @__PURE__ */ React.createElement("span", { className: "absolute top-3 right-3 text-[10px] font-bold uppercase tracking-wide bg-sakura-400 text-white px-2 py-0.5 rounded-full shadow-sm" }, lang === "zh" ? "\u5F85\u670D\u85E5" : "Med due"),
-      /* @__PURE__ */ React.createElement("div", { className: `flex items-start gap-3 ${dueMeds.length > 0 ? "pr-14" : ""}` }, /* @__PURE__ */ React.createElement("div", { className: `w-14 h-14 rounded-2xl ${mem.avatarBg || "bg-sakura-300"} flex items-center justify-center text-3xl shadow-sm shrink-0` }, mem.avatarEmoji || "\u{1F9D1}"), /* @__PURE__ */ React.createElement("div", { className: "min-w-0 flex-1" }, /* @__PURE__ */ React.createElement("h3", { className: "font-bold text-slate-800 leading-snug break-words" }, mem.name), /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-slate-500" }, mem.relation, getMemberAge(mem) != null ? ` \xB7 ${getMemberAge(mem)}` : ""), /* @__PURE__ */ React.createElement("span", { className: `inline-block mt-1 text-[10px] font-semibold px-2 py-0.5 rounded-full ${active.length ? "bg-sakura-100 text-sakura-700" : "bg-emerald-50 text-emerald-700"}` }, active.length ? lang === "zh" ? `${active.length} \u500B\u6D3B\u8E8D\u500B\u6848` : `${active.length} active case(s)` : lang === "zh" ? "\u5065\u5EB7" : "Healthy"))),
-      isChildcareMember(mem, babyEvents) && (() => {
+      /* @__PURE__ */ React.createElement("div", { className: `flex items-start gap-3 shrink-0 ${dueMeds.length > 0 ? "pr-14" : ""}` }, /* @__PURE__ */ React.createElement("div", { className: `w-14 h-14 rounded-2xl ${mem.avatarBg || "bg-sakura-300"} flex items-center justify-center text-3xl shadow-sm shrink-0` }, mem.avatarEmoji || "\u{1F9D1}"), /* @__PURE__ */ React.createElement("div", { className: "min-w-0 flex-1" }, /* @__PURE__ */ React.createElement("h3", { className: "font-bold text-slate-800 leading-snug break-words" }, mem.name), /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-slate-500" }, mem.relation, getMemberAge(mem) != null ? ` \xB7 ${getMemberAge(mem)}` : ""), /* @__PURE__ */ React.createElement("span", { className: `inline-block mt-1 text-[10px] font-semibold px-2 py-0.5 rounded-full ${active.length ? "bg-sakura-100 text-sakura-700" : "bg-emerald-50 text-emerald-700"}` }, active.length ? lang === "zh" ? `${active.length} \u500B\u6D3B\u8E8D\u500B\u6848` : `${active.length} active case(s)` : lang === "zh" ? "\u5065\u5EB7" : "Healthy"))),
+      /* @__PURE__ */ React.createElement("div", { className: "flex-1 min-h-[3.25rem] flex flex-col justify-start" }, isChildcareMember(mem, babyEvents) ? (() => {
         const sum = getChildcareTodaySummary(mem, babyEvents, lang);
         const lastG = (babyEvents || []).filter((e) => e.memberId === mem.id && e.type === "growth").sort((a, b) => new Date(b.at) - new Date(a.at))[0];
         return /* @__PURE__ */ React.createElement("div", { className: "rounded-2xl p-3 border border-[#C5D4A8] bg-gradient-to-r from-[#E8EFD9] to-[#F3F6EB] space-y-1" }, /* @__PURE__ */ React.createElement("p", { className: "text-[10px] font-bold uppercase tracking-wide text-[#6B7D4A] flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("span", null, sum.isOlder ? "\u{1F37D}\uFE0F" : "\u{1F37C}"), t.babyCare, /* @__PURE__ */ React.createElement("span", { className: "font-semibold normal-case tracking-normal text-[#8B9E6B]" }, sum.isOlder ? lang === "zh" ? "4\u201319 \u6B72" : "4\u201319" : lang === "zh" ? "0\u20133 \u6B72" : "0\u20133")), /* @__PURE__ */ React.createElement("p", { className: "text-xs font-semibold text-[#3D4828]" }, sum.text), lastG && /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-[#5C6B3A]" }, lang === "zh" ? "\u6700\u8FD1\u751F\u9577" : "Latest growth", ":", " ", [lastG.weightKg != null ? lastG.weightKg + " kg" : null, lastG.heightCm != null ? lastG.heightCm + " cm" : null].filter(Boolean).join(" \xB7 ") || "\u2014"));
-      })(),
-      /* @__PURE__ */ React.createElement("div", { className: `rounded-2xl p-3 space-y-1.5 border ${dueMeds.length ? "bg-sakura-100/80 border-sakura-300" : "bg-sakura-50/60 border-sakura-100"}` }, /* @__PURE__ */ React.createElement("p", { className: "text-[10px] font-bold uppercase tracking-wide text-sakura-600" }, lang === "zh" ? "\u4E0B\u4E00\u6B21\u670D\u85E5" : "Next medicine"), nextMed ? /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-700 font-medium" }, nextMed.name, nextMed.dosage ? /* @__PURE__ */ React.createElement("span", { className: "text-slate-400" }, " \xB7 ", nextMed.dosage) : null, nextMed.time ? /* @__PURE__ */ React.createElement("span", { className: "text-sakura-600 font-mono ml-1" }, nextMed.time) : null, nextMed.isLate ? /* @__PURE__ */ React.createElement("span", { className: "ml-1 text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-full bg-amber-500 text-white" }, lang === "zh" ? "\u9072\u5230" : "Late") : null, dueMeds.length > 1 ? /* @__PURE__ */ React.createElement("span", { className: "block text-[10px] text-slate-400 mt-0.5" }, lang === "zh" ? `\u4ECA\u65E5\u5C1A\u9918 ${dueMeds.length} \u5291` : `${dueMeds.length} doses left today`) : null) : /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-400 italic" }, lang === "zh" ? "\u4ECA\u65E5\u7121\u9700\u670D\u85E5" : "No medicine due today")),
+      })() : /* @__PURE__ */ React.createElement("div", { className: "rounded-2xl p-3 border border-transparent min-h-[3.25rem]", "aria-hidden": true })),
+      /* @__PURE__ */ React.createElement("div", { className: `mt-auto shrink-0 rounded-2xl p-3 space-y-1.5 border ${dueMeds.length ? "bg-sakura-100/80 border-sakura-300" : "bg-sakura-50/60 border-sakura-100"}` }, /* @__PURE__ */ React.createElement("p", { className: "text-[10px] font-bold uppercase tracking-wide text-sakura-600" }, lang === "zh" ? "\u4E0B\u4E00\u6B21\u670D\u85E5" : "Next medicine"), nextMed ? /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-700 font-medium" }, nextMed.name, nextMed.dosage ? /* @__PURE__ */ React.createElement("span", { className: "text-slate-400" }, " \xB7 ", nextMed.dosage) : null, nextMed.time ? /* @__PURE__ */ React.createElement("span", { className: "text-sakura-600 font-mono ml-1" }, nextMed.time) : null, nextMed.isLate ? /* @__PURE__ */ React.createElement("span", { className: "ml-1 text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-full bg-amber-500 text-white" }, lang === "zh" ? "\u9072\u5230" : "Late") : null, dueMeds.length > 1 ? /* @__PURE__ */ React.createElement("span", { className: "block text-[10px] text-slate-400 mt-0.5" }, lang === "zh" ? `\u4ECA\u65E5\u5C1A\u9918 ${dueMeds.length} \u5291` : `${dueMeds.length} doses left today`) : null) : /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-400 italic" }, lang === "zh" ? "\u4ECA\u65E5\u7121\u9700\u670D\u85E5" : "No medicine due today")),
       active.length > 0 && /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap gap-1" }, active.slice(0, 3).map((c) => /* @__PURE__ */ React.createElement("span", { key: c.id, className: "text-[10px] bg-amber-50 text-amber-800 border border-amber-100 px-2 py-0.5 rounded-xl break-words leading-snug max-w-full" }, c.title)))
     );
   })));
@@ -4314,12 +4449,46 @@ function RemindersView({ member, memberMeds, cases, family, onRecordIntake, onSk
   const archivedMeds = memberMeds.filter((m) => isMedInactive(m, todayStr));
   const shown = medFilter === "active" ? activeMeds : archivedMeds;
   const allOutcomes = collectMedOutcomes(memberMeds);
-  const histItems = allOutcomes.filter((it) => {
-    if (histDate && it.date !== histDate && getLocalDateString(it.actedAt) !== histDate) return false;
-    if (histFilter === "taken" && it.status !== "taken") return false;
-    if (histFilter === "skipped" && it.status !== "skipped") return false;
-    return true;
-  });
+  let histItems;
+  if (histDate) {
+    // Day view: show every scheduled dose slot for that calendar day (pending included)
+    histItems = [];
+    memberMeds.forEach((m) => {
+      const slots = getDoseSlotsForDate(m, histDate);
+      slots.forEach((slot) => {
+        if (histFilter === "taken" && slot.status !== "taken") return;
+        if (histFilter === "skipped" && slot.status !== "skipped") return;
+        if (histFilter === "pending" && slot.status !== "pending") return;
+        histItems.push({
+          id: m.id + "|" + slot.doseKey,
+          medId: m.id,
+          medName: m.name,
+          dosage: m.dosage,
+          doseKey: slot.doseKey,
+          date: slot.date,
+          time: slot.time,
+          status: slot.status,
+          actedAt: slot.actedAt,
+          isLate: !!slot.isLate
+        });
+      });
+    });
+    histItems.sort((a, b) => {
+      const ta = parseDoseMins(a.time);
+      const tb = parseDoseMins(b.time);
+      if (ta != null && tb != null && ta !== tb) return ta - tb;
+      if (ta != null && tb == null) return -1;
+      if (ta == null && tb != null) return 1;
+      return String(a.medName || "").localeCompare(String(b.medName || ""));
+    });
+  } else {
+    histItems = allOutcomes.filter((it) => {
+      if (histFilter === "taken" && it.status !== "taken") return false;
+      if (histFilter === "skipped" && it.status !== "skipped") return false;
+      if (histFilter === "pending") return false;
+      return true;
+    }).sort((a, b) => String(b.actedAt || "").localeCompare(String(a.actedAt || "")));
+  }
   return /* @__PURE__ */ React.createElement("div", { className: "space-y-5" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between flex-wrap gap-2" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h2", { className: "text-lg font-bold text-slate-900" }, t.medicines, " (", member.name, ")"), /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-500" }, lang === "zh" ? "\u9032\u884C\u4E2D\u8207\u5DF2\u7D50\u675F\u7684\u8655\u65B9" : "Active and archived prescriptions")), /* @__PURE__ */ React.createElement("button", { onClick: onOpenAddMed, className: "bg-sakura-400 hover:bg-sakura-500 text-white font-semibold px-3 py-2 rounded-xl text-xs flex items-center gap-1 transition shadow-sm" }, /* @__PURE__ */ React.createElement(Icon, { name: "Plus", className: "w-4 h-4" }), /* @__PURE__ */ React.createElement("span", null, lang === "zh" ? "\u65B0\u589E\u8655\u65B9\u85E5" : "Add Medication"))), /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap gap-2 items-center" }, /* @__PURE__ */ React.createElement("div", { className: "inline-flex rounded-xl border border-sakura-100 bg-white p-0.5 shadow-sm" }, /* @__PURE__ */ React.createElement(
     "button",
     {
@@ -4336,7 +4505,7 @@ function RemindersView({ member, memberMeds, cases, family, onRecordIntake, onSk
       className: `px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${medViewMode === "history" ? "bg-sakura-400 text-white shadow-sm" : "text-slate-600 hover:bg-sakura-50"}`
     },
     lang === "zh" ? "\u670D\u85E5\u7D00\u9304" : "History"
-  )), medViewMode === "today" && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("button", { onClick: () => setMedFilter("active"), className: `px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition ${medFilter === "active" ? "bg-sakura-400 text-white border-sakura-400 shadow-sm" : "bg-white text-slate-600 border-sakura-100 hover:bg-sakura-50"}` }, lang === "zh" ? "\u9032\u884C\u4E2D" : "Active", " (", activeMeds.length, ")"), /* @__PURE__ */ React.createElement("button", { onClick: () => setMedFilter("archived"), className: `px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition ${medFilter === "archived" ? "bg-slate-500 text-white border-slate-500 shadow-sm" : "bg-white text-slate-600 border-sakura-100 hover:bg-sakura-50"}` }, lang === "zh" ? "\u5DF2\u7D50\u675F" : "Archived", " (", archivedMeds.length, ")"))), medViewMode === "history" ? /* @__PURE__ */ React.createElement("div", { className: "space-y-4" }, /* @__PURE__ */ React.createElement("div", { className: "bg-white rounded-2xl border border-sakura-100 p-4 shadow-sm space-y-3" }, /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap items-center gap-2 justify-between" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h3", { className: "text-sm font-bold text-slate-900" }, lang === "zh" ? "\u6B77\u53F2\u670D\u85E5\u7D00\u9304" : "Medicine history"), /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-slate-500" }, lang === "zh" ? "\u6309\u5BE6\u969B\u670D\u7528\u6642\u9593\u6AA2\u8996\u5DF2\u670D\uFF0F\u7565\u904E\u7D00\u9304" : "Browse taken / skipped doses by actual time")), /* @__PURE__ */ React.createElement(
+  )), medViewMode === "today" && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("button", { onClick: () => setMedFilter("active"), className: `px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition ${medFilter === "active" ? "bg-sakura-400 text-white border-sakura-400 shadow-sm" : "bg-white text-slate-600 border-sakura-100 hover:bg-sakura-50"}` }, lang === "zh" ? "\u9032\u884C\u4E2D" : "Active", " (", activeMeds.length, ")"), /* @__PURE__ */ React.createElement("button", { onClick: () => setMedFilter("archived"), className: `px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition ${medFilter === "archived" ? "bg-slate-500 text-white border-slate-500 shadow-sm" : "bg-white text-slate-600 border-sakura-100 hover:bg-sakura-50"}` }, lang === "zh" ? "\u5DF2\u7D50\u675F" : "Archived", " (", archivedMeds.length, ")"))), medViewMode === "history" ? /* @__PURE__ */ React.createElement("div", { className: "space-y-4" }, /* @__PURE__ */ React.createElement("div", { className: "bg-white rounded-2xl border border-sakura-100 p-4 shadow-sm space-y-3" }, /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap items-center gap-2 justify-between" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h3", { className: "text-sm font-bold text-slate-900" }, lang === "zh" ? "\u6B77\u53F2\u670D\u85E5\u7D00\u9304" : "Medicine history"), /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-slate-500" }, lang === "zh" ? "\u6309\u65E5\u671F\u6AA2\u8996\u9810\u5B9A\u5291\u91CF\uFF0C\u53EF\u88DC\u8A18\u6216\u7DE8\u8F2F\u5BE6\u969B\u670D\u7528\u6642\u9593\u8207\u72C0\u614B" : "Review scheduled doses by day; add or edit taken times and status")), /* @__PURE__ */ React.createElement(
     "input",
     {
       type: "date",
@@ -4346,6 +4515,7 @@ function RemindersView({ member, memberMeds, cases, family, onRecordIntake, onSk
     }
   )), /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap gap-1.5" }, [
     { k: "all", zh: "\u5168\u90E8", en: "All" },
+    { k: "pending", zh: "\u5F85\u670D", en: "Pending" },
     { k: "taken", zh: "\u5DF2\u670D", en: "Taken" },
     { k: "skipped", zh: "\u7565\u904E", en: "Skipped" }
   ].map((f) => /* @__PURE__ */ React.createElement(
@@ -4376,23 +4546,7 @@ function RemindersView({ member, memberMeds, cases, family, onRecordIntake, onSk
       className: "px-3 py-1 rounded-full text-[11px] font-semibold border border-slate-200 text-slate-600 bg-white"
     },
     lang === "zh" ? "\u5168\u90E8\u65E5\u671F" : "All dates"
-  ))), histItems.length === 0 ? /* @__PURE__ */ React.createElement("div", { className: "bg-white border border-sakura-100 rounded-3xl p-8 text-center text-xs text-slate-500 shadow-sm" }, lang === "zh" ? "\u6B64\u689D\u4EF6\u4E0B\u6C92\u6709\u670D\u85E5\u7D00\u9304\u3002\u53EF\u6539\u65E5\u671F\u6216\u6A19\u8A18\u300C\u5168\u90E8\u65E5\u671F\u300D\u3002" : "No dose records for this filter. Try another date or \u201CAll dates\u201D.") : /* @__PURE__ */ React.createElement("div", { className: "space-y-2" }, histItems.map((it) => /* @__PURE__ */ React.createElement("div", { key: it.id, className: `rounded-2xl border p-3.5 flex items-start gap-3 shadow-sm ${it.status === "taken" ? "bg-emerald-50/80 border-emerald-200" : "bg-slate-50 border-slate-200"}` }, /* @__PURE__ */ React.createElement("div", { className: `w-10 h-10 rounded-xl flex items-center justify-center shrink-0 text-lg ${it.status === "taken" ? "bg-emerald-100" : "bg-slate-200"}` }, it.status === "taken" ? "\u2705" : "\u23ED\uFE0F"), /* @__PURE__ */ React.createElement("div", { className: "min-w-0 flex-1" }, /* @__PURE__ */ React.createElement("p", { className: "text-sm font-bold text-slate-800 break-words" }, it.medName), /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-slate-500 mt-0.5" }, it.dosage || "", it.time ? ` \xB7 ${lang === "zh" ? "\u9810\u5B9A" : "Sched."} ${it.time}` : ` \xB7 ${lang === "zh" ? "\u5168\u65E5" : "Daily"}`), /* @__PURE__ */ React.createElement("p", { className: "text-[11px] font-semibold text-slate-700 mt-1" }, it.status === "taken" ? lang === "zh" ? "\u5BE6\u969B\u670D\u7528" : "Taken at" : lang === "zh" ? "\u7565\u904E\u65BC" : "Skipped at", " ", /* @__PURE__ */ React.createElement("span", { className: "font-mono" }, formatActedAtLabel(it.actedAt, { withDate: true }) || "\u2014")), /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap gap-1.5 mt-2" }, it.status === "taken" && /* @__PURE__ */ React.createElement(
-    "button",
-    {
-      type: "button",
-      onClick: () => openTimeSheet(it.medId, it.doseKey, "setTime", it.actedAt, it.medName),
-      className: "min-h-[32px] px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white border border-emerald-200 text-emerald-800"
-    },
-    lang === "zh" ? "\u6539\u6642\u9593" : "Edit time"
-  ), /* @__PURE__ */ React.createElement(
-    "button",
-    {
-      type: "button",
-      onClick: () => onDoseAction && onDoseAction(it.medId, it.doseKey, "undo"),
-      className: "min-h-[32px] px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white border border-slate-200 text-slate-600"
-    },
-    lang === "zh" ? "\u64A4\u92B7" : "Undo"
-  ))), /* @__PURE__ */ React.createElement("span", { className: `text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-full shrink-0 ${it.status === "taken" ? "bg-emerald-500 text-white" : "bg-slate-500 text-white"}` }, it.status === "taken" ? lang === "zh" ? "\u5DF2\u670D" : "Took" : lang === "zh" ? "\u7565\u904E" : "Skip"))))) : /* @__PURE__ */ React.createElement(React.Fragment, null, showSwipeTip && shown.length > 0 && /* @__PURE__ */ React.createElement("div", { className: "rounded-2xl border border-sakura-200 bg-gradient-to-r from-sakura-50 to-white p-3.5 flex items-start gap-3 shadow-sm lg:hidden" }, /* @__PURE__ */ React.createElement("div", { className: "w-10 h-10 rounded-xl bg-sakura-100 text-sakura-600 flex items-center justify-center shrink-0 text-lg" }, "\u{1F448}"), /* @__PURE__ */ React.createElement("div", { className: "flex-1 min-w-0" }, /* @__PURE__ */ React.createElement("p", { className: "text-xs font-semibold text-slate-800" }, lang === "zh" ? "\u6ED1\u52D5\u63D0\u793A" : "Swipe tips"), /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-slate-500 mt-0.5" }, lang === "zh" ? "\u2190 \u5411\u5DE6\u6ED1\uFF1A\u7D50\u675F\uFF0F\u6B78\u6A94\uFF08\u5DF2\u7D50\u675F\u53EF\u9084\u539F\uFF09\u3000\u2192 \u5411\u53F3\u6ED1\uFF1A\u522A\u9664\u3000\xB7 \u5E95\u90E8\u53EF\u7DE8\u8F2F\uFF0F\u670D\u85E5\uFF0F\u7565\u904E" : "\u2190 Swipe left: archive / restore\u3000\u2192 Swipe right: delete\u3000\xB7 Footer: edit / take / skip")), /* @__PURE__ */ React.createElement("button", { onClick: dismissSwipeTip, className: "text-slate-400 hover:text-slate-600 min-h-[44px] min-w-[44px] flex items-center justify-center", "aria-label": "Dismiss" }, /* @__PURE__ */ React.createElement(Icon, { name: "X", className: "w-4 h-4" }))), shown.length === 0 ? /* @__PURE__ */ React.createElement("div", { className: "bg-white border border-sakura-100 rounded-3xl p-8 text-center text-xs text-slate-500 shadow-sm" }, medFilter === "active" ? lang === "zh" ? "\u6C92\u6709\u9032\u884C\u4E2D\u7684\u85E5\u7269\u3002" : "No active medicines." : lang === "zh" ? "\u6C92\u6709\u5DF2\u7D50\u675F\u7684\u85E5\u7269\u3002" : "No archived medicines.") : /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" }, shown.map((m) => {
+  ))), histItems.length === 0 ? /* @__PURE__ */ React.createElement("div", { className: "bg-white border border-sakura-100 rounded-3xl p-8 text-center text-xs text-slate-500 shadow-sm" }, lang === "zh" ? "\u6B64\u689D\u4EF6\u4E0B\u6C92\u6709\u670D\u85E5\u7D00\u9304\u3002\u53EF\u6539\u65E5\u671F\u6216\u6A19\u8A18\u300C\u5168\u90E8\u65E5\u671F\u300D\u3002" : "No dose records for this filter. Try another date or \u201CAll dates\u201D.") : /* @__PURE__ */ React.createElement("div", { className: "space-y-2" }, histItems.map((it) => /* @__PURE__ */ React.createElement("div", { key: it.id, className: `rounded-2xl border p-3.5 flex items-start gap-3 shadow-sm ${it.status === "taken" ? "bg-emerald-50/80 border-emerald-200" : it.status === "skipped" ? "bg-slate-50 border-slate-200" : it.isLate ? "bg-amber-50/80 border-amber-200" : "bg-white border-sakura-100"}` }, /* @__PURE__ */ React.createElement("div", { className: `w-10 h-10 rounded-xl flex items-center justify-center shrink-0 text-lg ${it.status === "taken" ? "bg-emerald-100" : it.status === "skipped" ? "bg-slate-200" : it.isLate ? "bg-amber-100" : "bg-sakura-50"}` }, it.status === "taken" ? "✅" : it.status === "skipped" ? "⏭️" : it.isLate ? "⏰" : "⏳"), /* @__PURE__ */ React.createElement("div", { className: "min-w-0 flex-1" }, /* @__PURE__ */ React.createElement("p", { className: "text-sm font-bold text-slate-800 break-words" }, it.medName), /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-slate-500 mt-0.5" }, it.dosage || "", it.time ? ` · ${lang === "zh" ? "預定" : "Sched."} ${it.time}` : ` · ${lang === "zh" ? "全日" : "Daily"}`, it.date ? ` · ${it.date}` : ""), it.status === "pending" ? /* @__PURE__ */ React.createElement("p", { className: "text-[11px] font-semibold text-amber-800 mt-1" }, lang === "zh" ? (it.isLate ? "已過預定時間 — 可補記" : "待服 — 可補記或標記略過") : (it.isLate ? "Past scheduled time — can backfill" : "Pending — mark taken or skipped")) : /* @__PURE__ */ React.createElement("p", { className: "text-[11px] font-semibold text-slate-700 mt-1" }, it.status === "taken" ? lang === "zh" ? "實際服用" : "Taken at" : lang === "zh" ? "略過於" : "Skipped at", " ", /* @__PURE__ */ React.createElement("span", { className: "font-mono" }, formatActedAtLabel(it.actedAt, { withDate: true }) || "—")), /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap gap-1.5 mt-2" }, it.status === "pending" ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => onDoseAction && onDoseAction(it.medId, it.doseKey, "taken"), className: "min-h-[32px] px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-sakura-400 text-white" }, lang === "zh" ? "已服" : "Took"), /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => openTimeSheet(it.medId, it.doseKey, "taken", null, it.medName), className: "min-h-[32px] px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white border border-sakura-200 text-sakura-700" }, lang === "zh" ? "指定時間" : "Set time"), /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => onDoseAction && onDoseAction(it.medId, it.doseKey, "skipped"), className: "min-h-[32px] px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white border border-slate-200 text-slate-600" }, lang === "zh" ? "略過" : "Skip")) : /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => openTimeSheet(it.medId, it.doseKey, "setTime", it.actedAt, it.medName), className: "min-h-[32px] px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white border border-emerald-200 text-emerald-800" }, lang === "zh" ? "改時間" : "Edit time"), /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => onDoseAction && onDoseAction(it.medId, it.doseKey, it.status === "taken" ? "skipped" : "taken"), className: "min-h-[32px] px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white border border-slate-200 text-slate-600" }, it.status === "taken" ? (lang === "zh" ? "改為略過" : "Mark skip") : (lang === "zh" ? "改為已服" : "Mark took")), /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => onDoseAction && onDoseAction(it.medId, it.doseKey, "undo"), className: "min-h-[32px] px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white border border-slate-200 text-slate-600" }, lang === "zh" ? "撤銷" : "Undo")))), /* @__PURE__ */ React.createElement("span", { className: `text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-full shrink-0 ${it.status === "taken" ? "bg-emerald-500 text-white" : it.status === "skipped" ? "bg-slate-500 text-white" : it.isLate ? "bg-amber-500 text-white" : "bg-sakura-400 text-white"}` }, it.status === "taken" ? lang === "zh" ? "已服" : "Took" : it.status === "skipped" ? lang === "zh" ? "略過" : "Skip" : it.isLate ? lang === "zh" ? "遲到" : "Late" : lang === "zh" ? "待服" : "Due"))))) : /* @__PURE__ */ React.createElement(React.Fragment, null, showSwipeTip && shown.length > 0 && /* @__PURE__ */ React.createElement("div", { className: "rounded-2xl border border-sakura-200 bg-gradient-to-r from-sakura-50 to-white p-3.5 flex items-start gap-3 shadow-sm lg:hidden" }, /* @__PURE__ */ React.createElement("div", { className: "w-10 h-10 rounded-xl bg-sakura-100 text-sakura-600 flex items-center justify-center shrink-0 text-lg" }, "\u{1F448}"), /* @__PURE__ */ React.createElement("div", { className: "flex-1 min-w-0" }, /* @__PURE__ */ React.createElement("p", { className: "text-xs font-semibold text-slate-800" }, lang === "zh" ? "\u6ED1\u52D5\u63D0\u793A" : "Swipe tips"), /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-slate-500 mt-0.5" }, lang === "zh" ? "\u2190 \u5411\u5DE6\u6ED1\uFF1A\u7D50\u675F\uFF0F\u6B78\u6A94\uFF08\u5DF2\u7D50\u675F\u53EF\u9084\u539F\uFF09\u3000\u2192 \u5411\u53F3\u6ED1\uFF1A\u522A\u9664\u3000\xB7 \u5E95\u90E8\u53EF\u7DE8\u8F2F\uFF0F\u670D\u85E5\uFF0F\u7565\u904E" : "\u2190 Swipe left: archive / restore\u3000\u2192 Swipe right: delete\u3000\xB7 Footer: edit / take / skip")), /* @__PURE__ */ React.createElement("button", { onClick: dismissSwipeTip, className: "text-slate-400 hover:text-slate-600 min-h-[44px] min-w-[44px] flex items-center justify-center", "aria-label": "Dismiss" }, /* @__PURE__ */ React.createElement(Icon, { name: "X", className: "w-4 h-4" }))), shown.length === 0 ? /* @__PURE__ */ React.createElement("div", { className: "bg-white border border-sakura-100 rounded-3xl p-8 text-center text-xs text-slate-500 shadow-sm" }, medFilter === "active" ? lang === "zh" ? "\u6C92\u6709\u9032\u884C\u4E2D\u7684\u85E5\u7269\u3002" : "No active medicines." : lang === "zh" ? "\u6C92\u6709\u5DF2\u7D50\u675F\u7684\u85E5\u7269\u3002" : "No archived medicines.") : /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" }, shown.map((m) => {
     const isTakenToday = isMedTakenToday(m, todayStr);
     const isSkippedToday = isMedSkippedToday(m, todayStr);
     const isArchived = medFilter === "archived";
@@ -4652,7 +4806,11 @@ function ConfigView({
     },
     /* @__PURE__ */ React.createElement(Icon, { name: "RefreshCw", className: "w-3.5 h-3.5" }),
     /* @__PURE__ */ React.createElement("span", null, t.applyUpdate)
-  )), /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between pt-1" }, /* @__PURE__ */ React.createElement("span", { className: "text-xs text-slate-600" }, t.autoCheckLabel), /* @__PURE__ */ React.createElement(
+  )), /* @__PURE__ */ React.createElement("button", {
+    type: "button",
+    onClick: onApplyUpdate,
+    className: "w-full mt-2 min-h-[40px] rounded-xl border border-slate-200 bg-white text-[12px] font-semibold text-slate-600 hover:bg-slate-50 transition flex items-center justify-center gap-1.5"
+  }, /* @__PURE__ */ React.createElement(Icon, { name: "RefreshCw", className: "w-3.5 h-3.5" }), lang === "zh" ? "強制清除快取並重新載入" : "Force clear cache & reload"), /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between pt-2 border-t border-sakura-50" }, /* @__PURE__ */ React.createElement("span", { className: "text-xs text-slate-600" }, t.autoCheckLabel), /* @__PURE__ */ React.createElement(
     "input",
     {
       type: "checkbox",
@@ -4839,200 +4997,154 @@ function CaseDetailView({ caseItem, logs, medicines, onBack, onOpenAddLog, onEdi
 }
 function MemberProfileModal({ member, onClose, onEditMember, onDeleteMember, t, lang }) {
   if (!member) return null;
-  return /* @__PURE__ */ React.createElement("div", { className: "fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 modal-backdrop" }, /* @__PURE__ */ React.createElement("div", { className: "bg-white rounded-t-3xl sm:rounded-2xl max-w-sm w-full shadow-2xl modal-sheet flex flex-col overflow-hidden" }, /* @__PURE__ */ React.createElement("div", { className: "shrink-0 flex items-center justify-between gap-3 px-5 py-4 bg-gradient-to-r from-sakura-100 via-[#FAF6F0] to-washi-50 border-b border-sakura-100/80" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center space-x-3 min-w-0" }, /* @__PURE__ */ React.createElement("div", { className: `w-11 h-11 rounded-xl ${member.avatarBg || "bg-sakura-300"} flex items-center justify-center shadow-sm text-xl leading-none shrink-0` }, member.avatarEmoji || "\u{1F9D1}"), /* @__PURE__ */ React.createElement("div", { className: "min-w-0" }, /* @__PURE__ */ React.createElement("h3", { className: "font-bold text-slate-900 text-base leading-snug break-words" }, member.name), /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-500" }, t.memberProfile))), /* @__PURE__ */ React.createElement("button", { type: "button", onClick: onClose, className: "text-slate-400 hover:text-slate-600 p-1 shrink-0" }, /* @__PURE__ */ React.createElement(Icon, { name: "X", className: "w-5 h-5" }))), /* @__PURE__ */ React.createElement("div", { className: "flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-5 space-y-3 text-xs" }, /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-3 gap-2 bg-slate-50 p-3 rounded-xl border border-sakura-100 text-center" }, /* @__PURE__ */ React.createElement("div", { className: "min-w-0" }, /* @__PURE__ */ React.createElement("span", { className: "text-slate-400 block text-[10px] uppercase font-bold" }, t.sex), /* @__PURE__ */ React.createElement("span", { className: "font-bold text-slate-800" }, member.sex === "Female" ? t.female : t.male)), /* @__PURE__ */ React.createElement("div", { className: "min-w-0" }, /* @__PURE__ */ React.createElement("span", { className: "text-slate-400 block text-[10px] uppercase font-bold" }, t.age), /* @__PURE__ */ React.createElement("span", { className: "font-bold text-slate-800" }, getMemberAge(member) != null ? getMemberAge(member) : "--"), member.dob && /* @__PURE__ */ React.createElement("span", { className: "block text-[10px] text-slate-400 mt-0.5" }, member.dob)), /* @__PURE__ */ React.createElement("div", { className: "min-w-0" }, /* @__PURE__ */ React.createElement("span", { className: "text-slate-400 block text-[10px] uppercase font-bold" }, t.bloodType), /* @__PURE__ */ React.createElement("span", { className: "font-bold text-slate-800 font-mono" }, member.bloodType || "N/A"))), /* @__PURE__ */ React.createElement("div", { className: "bg-sakura-50 border border-sakura-200 p-3 rounded-xl space-y-1" }, /* @__PURE__ */ React.createElement("span", { className: "font-bold text-sakura-700 text-[11px] block" }, t.allergies), /* @__PURE__ */ React.createElement("p", { className: "text-sakura-800 font-medium break-words" }, member.allergies || t.noAllergies)), /* @__PURE__ */ React.createElement("div", { className: "bg-blue-50 border border-blue-200 p-3 rounded-xl space-y-1" }, /* @__PURE__ */ React.createElement("span", { className: "font-bold text-blue-800 text-[11px] block" }, t.medicalHistory), /* @__PURE__ */ React.createElement("p", { className: "text-blue-900 font-medium break-words" }, member.medicalHistory || t.noMedicalHistory))), /* @__PURE__ */ React.createElement("div", { className: "shrink-0 flex items-center justify-between px-5 pt-3 border-t border-sakura-100 bg-white modal-footer-safe" }, /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => onDeleteMember(member.id), className: "bg-sakura-50 hover:bg-sakura-100 text-sakura-500 px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1 transition" }, /* @__PURE__ */ React.createElement(Icon, { name: "Trash2", className: "w-3.5 h-3.5" }), /* @__PURE__ */ React.createElement("span", null, t.deleteMember)), /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => onEditMember(member), className: "bg-[#5A4A4A] hover:bg-[#4A3A3A] text-white px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1 transition" }, /* @__PURE__ */ React.createElement(Icon, { name: "Edit3", className: "w-3.5 h-3.5" }), /* @__PURE__ */ React.createElement("span", null, t.editMember)))));
+  const age = typeof getMemberAge === "function" ? getMemberAge(member) : member.age;
+  const row = (label, value) => /* @__PURE__ */ React.createElement("div", { className: "flex items-start justify-between gap-3 py-3.5 border-b border-sakura-50 last:border-0" },
+    /* @__PURE__ */ React.createElement("span", { className: "text-[12px] font-semibold text-slate-400 shrink-0" }, label),
+    /* @__PURE__ */ React.createElement("span", { className: "text-[14px] font-medium text-slate-800 text-right break-words" }, value || "—")
+  );
+  return /* @__PURE__ */ React.createElement("div", {
+    className: "fixed inset-0 bg-slate-900/40 backdrop-blur-md z-[70] flex items-center justify-center p-3",
+    style: { paddingTop: "max(0.75rem, env(safe-area-inset-top))", paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }
+  }, /* @__PURE__ */ React.createElement("div", {
+    className: "bg-[#FAF6F0] rounded-[28px] max-w-sm w-full shadow-2xl border border-sakura-100 flex flex-col overflow-hidden",
+    style: { maxHeight: "min(90dvh, 90vh)" }
+  },
+    /* @__PURE__ */ React.createElement("div", { className: "shrink-0 flex items-center justify-between px-4 pt-4" },
+      /* @__PURE__ */ React.createElement("button", { type: "button", onClick: onClose, className: "w-10 h-10 rounded-full bg-white border border-sakura-100 flex items-center justify-center text-slate-500 shadow-sm" }, /* @__PURE__ */ React.createElement(Icon, { name: "ArrowLeft", className: "w-5 h-5" })),
+      /* @__PURE__ */ React.createElement("span", { className: "text-[13px] font-semibold text-slate-500" }, t.memberProfile || (lang === "zh" ? "成員資料" : "Profile")),
+      /* @__PURE__ */ React.createElement("div", { className: "w-10" })
+    ),
+    /* @__PURE__ */ React.createElement("div", { className: "flex-1 min-h-0 overflow-y-auto px-5 pb-5 pt-2" },
+      /* Hero */
+      /* @__PURE__ */ React.createElement("div", { className: "flex flex-col items-center text-center pt-2 pb-5" },
+        /* @__PURE__ */ React.createElement("div", { className: `w-28 h-28 rounded-[32px] ${member.avatarBg || "bg-sakura-300"} flex items-center justify-center text-6xl shadow-lg ring-4 ring-white border border-sakura-100` }, member.avatarEmoji || "\u{1F9D1}"),
+        /* @__PURE__ */ React.createElement("h3", { className: "mt-4 text-xl font-bold text-slate-900 tracking-tight" }, member.name),
+        /* @__PURE__ */ React.createElement("p", { className: "mt-1 text-[13px] text-slate-500 font-medium" }, member.relation || "", age != null && age !== "" ? ` · ${age}` : "")
+      ),
+      /* Details card */
+      /* @__PURE__ */ React.createElement("div", { className: "rounded-[22px] bg-white border border-sakura-100 px-4 shadow-sm" },
+        row(t.sex || (lang === "zh" ? "性別" : "Sex"), member.sex === "Female" ? (t.female || "Female") : (t.male || "Male")),
+        row(t.age || (lang === "zh" ? "年齡" : "Age"), age != null && age !== "" ? String(age) : "—"),
+        row(lang === "zh" ? "出生日期" : "Date of birth", member.dob || "—"),
+        row(t.bloodType || (lang === "zh" ? "血型" : "Blood type"), member.bloodType || "N/A"),
+        row(t.allergies || (lang === "zh" ? "過敏" : "Allergies"), member.allergies),
+        row(t.medicalHistory || (lang === "zh" ? "病史" : "History"), member.medicalHistory)
+      ),
+      /* Actions */
+      /* @__PURE__ */ React.createElement("div", { className: "mt-4 space-y-2.5" },
+        /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => onEditMember && onEditMember(member), className: "w-full min-h-[48px] rounded-2xl bg-sakura-400 hover:bg-sakura-500 text-white text-[14px] font-semibold shadow-sm" }, lang === "zh" ? "編輯資料" : "Edit profile"),
+        onDeleteMember && /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => onDeleteMember(member), className: "w-full min-h-[44px] rounded-2xl bg-white border border-rose-200 text-rose-600 text-[13px] font-semibold" }, lang === "zh" ? "刪除成員" : "Delete member")
+      )
+    )
+  ));
 }
+
+
 function AddEditMemberModal({ memberToEdit, onClose, onSave, t, lang }) {
+  const isEdit = !!memberToEdit;
   const [name, setName] = useState(memberToEdit ? memberToEdit.name : "");
-  const [relation, setRelation] = useState(memberToEdit ? memberToEdit.relation : t.relSon);
+  const [relation, setRelation] = useState(memberToEdit ? memberToEdit.relation : (lang === "zh" ? "兒子" : "Son"));
   const [sex, setSex] = useState(memberToEdit ? memberToEdit.sex || "Male" : "Male");
   const [dob, setDob] = useState(memberToEdit ? memberToEdit.dob || "" : "");
-  const [age, setAge] = useState(memberToEdit ? memberToEdit.age != null && memberToEdit.age !== "" ? String(memberToEdit.age) : "" : "");
+  const [age, setAge] = useState(memberToEdit && memberToEdit.age != null && memberToEdit.age !== "" ? String(memberToEdit.age) : "");
   const [bloodType, setBloodType] = useState(memberToEdit ? memberToEdit.bloodType || "N/A" : "N/A");
-  const ageFromDob = calcAgeFromDob(dob);
   const [allergies, setAllergies] = useState(memberToEdit ? memberToEdit.allergies || "" : "");
   const [medicalHistory, setMedicalHistory] = useState(memberToEdit ? memberToEdit.medicalHistory || "" : "");
   const [avatarBg, setAvatarBg] = useState(memberToEdit ? memberToEdit.avatarBg || "bg-sakura-300" : "bg-sakura-300");
   const [avatarEmoji, setAvatarEmoji] = useState(memberToEdit ? memberToEdit.avatarEmoji || "\u{1F9D1}" : "\u{1F9D1}");
   const [showCustomEmoji, setShowCustomEmoji] = useState(false);
   const [customEmojiInput, setCustomEmojiInput] = useState("");
+
   const PREDEFINED_AVATARS = [
-    { id: "a1", bg: "bg-sakura-300", label: "Sakura" },
-    { id: "a2", bg: "bg-sakura-400", label: "Rose" },
-    { id: "a3", bg: "bg-pink-200", label: "Blush" },
-    { id: "a4", bg: "bg-amber-100", label: "Warm" },
-    { id: "a5", bg: "bg-orange-100", label: "Peach" },
-    { id: "a6", bg: "bg-emerald-200", label: "Moss" },
-    { id: "a7", bg: "bg-sky-200", label: "Sky" },
-    { id: "a8", bg: "bg-violet-200", label: "Wisteria" },
-    { id: "a9", bg: "bg-teal-200", label: "Sea" },
-    { id: "a10", bg: "bg-stone-300", label: "Stone" }
+    { id: "a1", bg: "bg-sakura-300" }, { id: "a2", bg: "bg-sakura-400" }, { id: "a3", bg: "bg-pink-200" },
+    { id: "a4", bg: "bg-amber-100" }, { id: "a5", bg: "bg-orange-100" }, { id: "a6", bg: "bg-emerald-200" },
+    { id: "a7", bg: "bg-sky-200" }, { id: "a8", bg: "bg-violet-200" }, { id: "a9", bg: "bg-teal-200" },
+    { id: "a10", bg: "bg-stone-300" }
   ];
-  const ASIAN_FACE_EMOJIS = ["\u{1F989}", "\u{1F9D1}", "\u{1F468}", "\u{1F469}", "\u{1F466}", "\u{1F467}"];
-  const selectEmoji = (emoji) => {
-    setAvatarEmoji(emoji);
-    setShowCustomEmoji(false);
-  };
-  const selectColor = (bg) => {
-    setAvatarBg(bg);
-  };
-  const applyCustomEmoji = () => {
-    const em = customEmojiInput.trim();
-    if (em) {
-      setAvatarEmoji(em);
-      setShowCustomEmoji(false);
-      setCustomEmojiInput("");
-    }
-  };
+  const ASIAN_FACE_EMOJIS = ["\u{1F989}", "\u{1F9D1}", "\u{1F468}", "\u{1F469}", "\u{1F466}", "\u{1F467}", "\u{1F474}", "\u{1F475}"];
+  const relationOptions = lang === "zh"
+    ? ["本人", "父親", "母親", "兒子", "女兒", "配偶", "祖父", "祖母", "其他"]
+    : ["Self", "Father", "Mother", "Son", "Daughter", "Spouse", "Grandfather", "Grandmother", "Other"];
+
+  const fieldCls = "mt-1.5 w-full rounded-2xl border border-sakura-200/80 bg-[#FAF6F0]/50 px-4 py-3.5 text-[15px] text-slate-800 outline-none focus:ring-2 focus:ring-sakura-300 focus:border-sakura-300 placeholder:text-slate-400";
+  const labelCls = "text-[13px] font-semibold text-slate-600";
+
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!name.trim()) return;
-    const computedAge = ageFromDob != null ? ageFromDob : age !== "" ? parseInt(age, 10) : "";
+    const fromDob = calcAgeFromDob(dob);
+    const ageVal = fromDob != null ? fromDob : age ? parseInt(age, 10) : "";
     onSave({
-      id: memberToEdit ? memberToEdit.id : "f_" + Date.now(),
+      id: memberToEdit ? memberToEdit.id : "f_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5),
       name: name.trim(),
       relation,
       sex,
       dob: dob || "",
-      age: computedAge === "" || isNaN(computedAge) ? "" : computedAge,
+      age: ageVal === "" || isNaN(ageVal) ? "" : ageVal,
       bloodType,
       allergies: allergies.trim(),
       medicalHistory: medicalHistory.trim(),
       avatarBg,
       avatarEmoji: avatarEmoji || "\u{1F9D1}",
-      avatarImage: null
+      avatarImage: memberToEdit ? memberToEdit.avatarImage || null : null
     });
   };
-  return /* @__PURE__ */ React.createElement("div", { className: "fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 modal-backdrop" }, /* @__PURE__ */ React.createElement("div", { className: "bg-white rounded-t-3xl sm:rounded-2xl max-w-sm w-full shadow-2xl modal-sheet flex flex-col overflow-hidden border border-sakura-100" }, /* @__PURE__ */ React.createElement("div", { className: "shrink-0 flex items-center justify-between gap-3 px-5 py-4 bg-gradient-to-r from-sakura-100 via-[#FAF6F0] to-washi-50 border-b border-sakura-100/80" }, /* @__PURE__ */ React.createElement("h3", { className: "font-bold text-slate-900 text-base" }, memberToEdit ? t.editMember : t.addMember), /* @__PURE__ */ React.createElement("button", { type: "button", onClick: onClose, className: "text-slate-400 hover:text-slate-600 p-1" }, /* @__PURE__ */ React.createElement(Icon, { name: "X", className: "w-5 h-5" }))), /* @__PURE__ */ React.createElement("form", { id: "member-form", onSubmit: handleSubmit, className: "flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-5 space-y-3 text-xs" }, /* @__PURE__ */ React.createElement("div", { className: "space-y-3" }, /* @__PURE__ */ React.createElement("label", { className: "font-semibold text-slate-700 block" }, lang === "zh" ? "\u9078\u64C7\u982D\u50CF" : "Choose Avatar"), /* @__PURE__ */ React.createElement("div", { className: "flex justify-center mb-1" }, /* @__PURE__ */ React.createElement("div", { className: `w-16 h-16 rounded-2xl ${avatarBg} flex items-center justify-center shadow-md text-3xl` }, avatarEmoji || "\u{1F9D1}")), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("p", { className: "text-[10px] text-slate-500 mb-1.5 font-medium" }, lang === "zh" ? "\u80CC\u666F\u984F\u8272 (10\u8272)" : "Background (10 colours)"), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-5 gap-2" }, PREDEFINED_AVATARS.map((av) => /* @__PURE__ */ React.createElement(
-    "button",
-    {
-      key: av.id,
-      type: "button",
-      onClick: () => selectColor(av.bg),
-      className: `w-9 h-9 rounded-full ${av.bg} shadow-sm transition ring-offset-1 ${avatarBg === av.bg ? "ring-2 ring-sakura-400 scale-110" : "hover:scale-105"}`,
-      title: av.label
-    }
-  )))), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("p", { className: "text-[10px] text-slate-500 mb-1.5 font-medium" }, lang === "zh" ? "\u8868\u60C5 (\u4E9E\u6D32\u9762\u5B54)" : "Emoji (Asian faces)"), /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2 flex-wrap" }, ASIAN_FACE_EMOJIS.map((em) => /* @__PURE__ */ React.createElement(
-    "button",
-    {
-      key: em,
-      type: "button",
-      onClick: () => selectEmoji(em),
-      className: `w-11 h-11 rounded-xl flex items-center justify-center text-2xl transition shadow-sm ${avatarEmoji === em ? "bg-sakura-200 ring-2 ring-sakura-400 scale-105" : "bg-white border border-sakura-100 hover:bg-sakura-50"}`
-    },
-    em
-  )), /* @__PURE__ */ React.createElement(
-    "button",
-    {
-      type: "button",
-      onClick: () => setShowCustomEmoji(!showCustomEmoji),
-      className: `w-11 h-11 rounded-xl flex items-center justify-center text-lg font-bold transition shadow-sm ${showCustomEmoji || avatarEmoji && !ASIAN_FACE_EMOJIS.includes(avatarEmoji) ? "bg-sakura-300 text-white ring-2 ring-sakura-400" : "bg-white border border-dashed border-sakura-300 text-sakura-500 hover:bg-sakura-50"}`,
-      title: lang === "zh" ? "\u81EA\u8A02\u8868\u60C5" : "Custom emoji"
-    },
-    "+"
-  )), showCustomEmoji && /* @__PURE__ */ React.createElement("div", { className: "mt-2 flex gap-2 items-center" }, /* @__PURE__ */ React.createElement(
-    "input",
-    {
-      type: "text",
-      maxLength: 4,
-      placeholder: lang === "zh" ? "\u8CBC\u4E0A\u8868\u60C5\u7B26\u865F" : "Paste emoji",
-      value: customEmojiInput,
-      onChange: (e) => setCustomEmojiInput(e.target.value),
-      className: "flex-1 min-w-0 p-2 border border-sakura-200 rounded-xl text-center text-lg outline-none focus:ring-2 focus:ring-sakura-300"
-    }
-  ), /* @__PURE__ */ React.createElement(
-    "button",
-    {
-      type: "button",
-      onClick: applyCustomEmoji,
-      className: "px-3 py-2 bg-sakura-400 text-white rounded-xl text-xs font-semibold shrink-0"
-    },
-    lang === "zh" ? "\u4F7F\u7528" : "Use"
-  )))), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("label", { className: "font-semibold text-slate-700 block mb-1" }, lang === "zh" ? "\u59D3\u540D *" : "Name *"), /* @__PURE__ */ React.createElement(
-    "input",
-    {
-      type: "text",
-      required: true,
-      placeholder: t.phMemberName,
-      value: name,
-      onChange: (e) => setName(e.target.value),
-      className: "w-full p-2.5 border border-sakura-100 rounded-xl outline-none focus:ring-2 focus:ring-sakura-300"
-    }
-  )), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 gap-2" }, /* @__PURE__ */ React.createElement("div", { className: "min-w-0" }, /* @__PURE__ */ React.createElement("label", { className: "font-semibold text-slate-700 block mb-1" }, lang === "zh" ? "\u95DC\u4FC2" : "Relationship"), /* @__PURE__ */ React.createElement(
-    "select",
-    {
-      value: relation,
-      onChange: (e) => setRelation(e.target.value),
-      className: "w-full min-w-0 p-2.5 border border-sakura-100 rounded-xl bg-white min-h-[44px]"
-    },
-    /* @__PURE__ */ React.createElement("option", { value: t.relSon }, t.relSon),
-    /* @__PURE__ */ React.createElement("option", { value: t.relDaughter }, t.relDaughter),
-    /* @__PURE__ */ React.createElement("option", { value: t.relFather }, t.relFather),
-    /* @__PURE__ */ React.createElement("option", { value: t.relMother }, t.relMother),
-    /* @__PURE__ */ React.createElement("option", { value: t.relSpouse }, t.relSpouse),
-    /* @__PURE__ */ React.createElement("option", { value: t.relGrandparent }, t.relGrandparent),
-    /* @__PURE__ */ React.createElement("option", { value: t.relOther }, t.relOther)
-  )), /* @__PURE__ */ React.createElement("div", { className: "min-w-0" }, /* @__PURE__ */ React.createElement("label", { className: "font-semibold text-slate-700 block mb-1" }, t.sex), /* @__PURE__ */ React.createElement(
-    "select",
-    {
-      value: sex,
-      onChange: (e) => setSex(e.target.value),
-      className: "w-full min-w-0 p-2.5 border border-sakura-100 rounded-xl bg-white min-h-[44px]"
-    },
-    /* @__PURE__ */ React.createElement("option", { value: "Male" }, t.male),
-    /* @__PURE__ */ React.createElement("option", { value: "Female" }, t.female)
-  ))), /* @__PURE__ */ React.createElement("div", { className: "min-w-0" }, /* @__PURE__ */ React.createElement("label", { className: "font-semibold text-slate-700 block mb-1" }, t.dateOfBirth || (lang === "zh" ? "\u51FA\u751F\u5E74\u6708" : "Birth Year & Month")), /* @__PURE__ */ React.createElement(
-    "input",
-    {
-      type: "month",
-      value: dob ? dob.slice(0, 7) : "",
-      max: getLocalDateString().slice(0, 7),
-      onChange: (e) => {
-        const ym = e.target.value;
-        setDob(ym);
-        const a = calcAgeFromDob(ym);
-        if (a != null) setAge(String(a));
-      },
-      className: "w-full min-w-0 p-2.5 border border-sakura-100 rounded-xl outline-none focus:ring-2 focus:ring-sakura-300 min-h-[44px] bg-white"
-    }
-  )), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 gap-2" }, /* @__PURE__ */ React.createElement("div", { className: "min-w-0" }, /* @__PURE__ */ React.createElement("label", { className: "font-semibold text-slate-700 block mb-1" }, dob ? t.ageFromDob || t.age : t.age), /* @__PURE__ */ React.createElement(
-    "input",
-    {
-      type: "number",
-      inputMode: "numeric",
-      placeholder: lang === "zh" ? "\u4F8B\uFF1A8" : "e.g. 8",
-      value: dob && ageFromDob != null ? String(ageFromDob) : age,
-      onChange: (e) => setAge(e.target.value),
-      readOnly: !!dob && ageFromDob != null,
-      className: `w-full min-w-0 p-2.5 border border-sakura-100 rounded-xl outline-none focus:ring-2 focus:ring-sakura-300 ${dob && ageFromDob != null ? "bg-slate-50 text-slate-600" : ""}`
-    }
-  ), /* @__PURE__ */ React.createElement("p", { className: "text-[10px] text-slate-400 mt-1" }, t.ageManualHint || "")), /* @__PURE__ */ React.createElement("div", { className: "min-w-0" }, /* @__PURE__ */ React.createElement("label", { className: "font-semibold text-slate-700 block mb-1" }, t.bloodType), /* @__PURE__ */ React.createElement(
-    "select",
-    {
-      value: bloodType,
-      onChange: (e) => setBloodType(e.target.value),
-      className: "w-full min-w-0 p-2.5 border border-sakura-100 rounded-xl bg-white font-mono min-h-[44px]"
-    },
-    ["N/A", "A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"].map((b) => /* @__PURE__ */ React.createElement("option", { key: b, value: b }, b))
-  ))), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("label", { className: "font-semibold text-sakura-600 block mb-1" }, t.allergies), /* @__PURE__ */ React.createElement(
-    "input",
-    {
-      type: "text",
-      placeholder: t.phAllergies,
-      value: allergies,
-      onChange: (e) => setAllergies(e.target.value),
-      className: "w-full p-2.5 border border-sakura-200 bg-sakura-50/50 rounded-xl outline-none focus:ring-2 focus:ring-sakura-300"
-    }
-  )), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("label", { className: "font-semibold text-blue-700 block mb-1" }, t.medicalHistory), /* @__PURE__ */ React.createElement(
-    "textarea",
-    {
-      rows: 2,
-      placeholder: t.phMedicalHistory,
-      value: medicalHistory,
-      onChange: (e) => setMedicalHistory(e.target.value),
-      className: "w-full p-2.5 border border-blue-200 bg-blue-50/50 rounded-xl outline-none focus:ring-2 focus:ring-blue-400"
-    }
-  ))), /* @__PURE__ */ React.createElement("div", { className: "shrink-0 flex justify-end gap-2 px-5 pt-3 border-t border-sakura-100 bg-white modal-footer-safe" }, /* @__PURE__ */ React.createElement("button", { type: "button", onClick: onClose, className: "px-4 py-2.5 border border-sakura-100 rounded-xl font-semibold text-slate-600 text-xs" }, t.cancel), /* @__PURE__ */ React.createElement("button", { type: "submit", form: "member-form", className: "px-4 py-2.5 bg-sakura-400 text-white rounded-xl font-semibold hover:bg-sakura-500 shadow-sm text-xs" }, t.save))));
+
+  return /* @__PURE__ */ React.createElement("div", {
+    className: "fixed inset-0 bg-slate-900/40 backdrop-blur-md z-[75] flex items-center justify-center p-3",
+    style: { paddingTop: "max(0.75rem, env(safe-area-inset-top))", paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }
+  }, /* @__PURE__ */ React.createElement("div", {
+    className: "bg-[#FAF6F0] rounded-[28px] max-w-sm w-full shadow-2xl border border-sakura-100 flex flex-col overflow-hidden",
+    style: { maxHeight: "min(92dvh, 92vh)" }
+  },
+    /* @__PURE__ */ React.createElement("div", { className: "shrink-0 flex items-center justify-between px-4 pt-4" },
+      /* @__PURE__ */ React.createElement("button", { type: "button", onClick: onClose, className: "w-10 h-10 rounded-full bg-white border border-sakura-100 flex items-center justify-center text-slate-500 shadow-sm" }, /* @__PURE__ */ React.createElement(Icon, { name: "ArrowLeft", className: "w-5 h-5" })),
+      /* @__PURE__ */ React.createElement("span", { className: "text-[13px] font-semibold text-slate-500" }, isEdit ? (lang === "zh" ? "編輯成員" : "Edit member") : (lang === "zh" ? "新增成員" : "Add member")),
+      /* @__PURE__ */ React.createElement("div", { className: "w-10" })
+    ),
+    /* @__PURE__ */ React.createElement("form", { id: "member-form", onSubmit: handleSubmit, className: "flex-1 min-h-0 overflow-y-auto px-5 pb-5 pt-2 space-y-4" },
+      /* Hero avatar */
+      /* @__PURE__ */ React.createElement("div", { className: "flex flex-col items-center text-center pt-1 pb-2" },
+        /* @__PURE__ */ React.createElement("div", { className: `w-28 h-28 rounded-[32px] ${avatarBg} flex items-center justify-center text-6xl shadow-lg ring-4 ring-white border border-sakura-100` }, avatarEmoji),
+        /* @__PURE__ */ React.createElement("p", { className: "mt-3 text-[11px] font-bold uppercase tracking-wider text-slate-400" }, lang === "zh" ? "頭像" : "Avatar")
+      ),
+      /* @__PURE__ */ React.createElement("div", { className: "rounded-[22px] bg-white border border-sakura-100 p-4 space-y-3 shadow-sm" },
+        /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap justify-center gap-2" }, PREDEFINED_AVATARS.map((a) => /* @__PURE__ */ React.createElement("button", {
+          key: a.id, type: "button", onClick: () => setAvatarBg(a.bg),
+          className: `w-9 h-9 rounded-2xl ${a.bg} transition ${avatarBg === a.bg ? "ring-2 ring-offset-2 ring-sakura-400 scale-105" : "opacity-90"}`
+        }))),
+        /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap justify-center gap-1.5 pt-1" }, ASIAN_FACE_EMOJIS.map((em) => /* @__PURE__ */ React.createElement("button", {
+          key: em, type: "button", onClick: () => { setAvatarEmoji(em); setShowCustomEmoji(false); },
+          className: `w-11 h-11 rounded-2xl text-xl flex items-center justify-center border transition ${avatarEmoji === em ? "border-sakura-400 bg-sakura-50" : "border-slate-100 bg-white"}`
+        }, em)), /* @__PURE__ */ React.createElement("button", {
+          type: "button", onClick: () => setShowCustomEmoji(!showCustomEmoji),
+          className: "w-11 h-11 rounded-2xl border border-dashed border-sakura-300 text-sakura-500 text-lg font-bold"
+        }, "+")),
+        showCustomEmoji && /* @__PURE__ */ React.createElement("div", { className: "flex gap-2" },
+          /* @__PURE__ */ React.createElement("input", { type: "text", maxLength: 4, value: customEmojiInput, onChange: (e) => setCustomEmojiInput(e.target.value), className: fieldCls + " flex-1", placeholder: lang === "zh" ? "貼上表情" : "Paste emoji" }),
+          /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => { if (customEmojiInput.trim()) { setAvatarEmoji(customEmojiInput.trim()); setShowCustomEmoji(false); } }, className: "px-3 rounded-2xl bg-sakura-400 text-white text-xs font-semibold" }, lang === "zh" ? "使用" : "Use")
+        )
+      ),
+      /* @__PURE__ */ React.createElement("div", { className: "rounded-[22px] bg-white border border-sakura-100 p-4 space-y-3.5 shadow-sm" },
+        /* @__PURE__ */ React.createElement("label", { className: "block" }, /* @__PURE__ */ React.createElement("span", { className: labelCls }, lang === "zh" ? "姓名 *" : "Name *"), /* @__PURE__ */ React.createElement("input", { required: true, value: name, onChange: (e) => setName(e.target.value), className: fieldCls, placeholder: lang === "zh" ? "例如：小明" : "e.g. Alex" })),
+        /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 gap-3" },
+          /* @__PURE__ */ React.createElement("label", { className: "block" }, /* @__PURE__ */ React.createElement("span", { className: labelCls }, lang === "zh" ? "關係" : "Relationship"), /* @__PURE__ */ React.createElement("select", { value: relation, onChange: (e) => setRelation(e.target.value), className: fieldCls }, relationOptions.map((r) => /* @__PURE__ */ React.createElement("option", { key: r, value: r }, r)))),
+          /* @__PURE__ */ React.createElement("label", { className: "block" }, /* @__PURE__ */ React.createElement("span", { className: labelCls }, lang === "zh" ? "性別" : "Sex"), /* @__PURE__ */ React.createElement("select", { value: sex, onChange: (e) => setSex(e.target.value), className: fieldCls }, /* @__PURE__ */ React.createElement("option", { value: "Male" }, t.male || "Male"), /* @__PURE__ */ React.createElement("option", { value: "Female" }, t.female || "Female")))
+        ),
+        /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 gap-3" },
+          /* @__PURE__ */ React.createElement("label", { className: "block" }, /* @__PURE__ */ React.createElement("span", { className: labelCls }, lang === "zh" ? "出生日期" : "Date of birth"), /* @__PURE__ */ React.createElement("input", { type: "date", value: dob, onChange: (e) => setDob(e.target.value), className: fieldCls })),
+          /* @__PURE__ */ React.createElement("label", { className: "block" }, /* @__PURE__ */ React.createElement("span", { className: labelCls }, lang === "zh" ? "或年齡" : "Or age"), /* @__PURE__ */ React.createElement("input", { type: "number", min: "0", max: "120", value: age, onChange: (e) => setAge(e.target.value), className: fieldCls, placeholder: "0–120" }))
+        ),
+        /* @__PURE__ */ React.createElement("label", { className: "block" }, /* @__PURE__ */ React.createElement("span", { className: labelCls }, lang === "zh" ? "血型" : "Blood type"), /* @__PURE__ */ React.createElement("select", { value: bloodType, onChange: (e) => setBloodType(e.target.value), className: fieldCls }, ["N/A", "A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"].map((b) => /* @__PURE__ */ React.createElement("option", { key: b, value: b }, b)))),
+        /* @__PURE__ */ React.createElement("label", { className: "block" }, /* @__PURE__ */ React.createElement("span", { className: labelCls }, lang === "zh" ? "過敏" : "Allergies"), /* @__PURE__ */ React.createElement("input", { value: allergies, onChange: (e) => setAllergies(e.target.value), className: fieldCls, placeholder: lang === "zh" ? "例如：盤尼西林" : "e.g. Penicillin" })),
+        /* @__PURE__ */ React.createElement("label", { className: "block" }, /* @__PURE__ */ React.createElement("span", { className: labelCls }, lang === "zh" ? "已知病史" : "Medical history"), /* @__PURE__ */ React.createElement("input", { value: medicalHistory, onChange: (e) => setMedicalHistory(e.target.value), className: fieldCls, placeholder: lang === "zh" ? "例如：哮喘" : "e.g. Asthma" }))
+      ),
+      /* @__PURE__ */ React.createElement("button", { type: "submit", className: "w-full min-h-[52px] rounded-2xl bg-sakura-400 hover:bg-sakura-500 text-white text-[15px] font-semibold shadow-sm" }, isEdit ? (lang === "zh" ? "儲存變更" : "Save changes") : (lang === "zh" ? "新增成員" : "Add member"))
+    )
+  ));
 }
+
+
 function AddCaseModal({ member, caseToEdit, onClose, onSave, t, lang }) {
   const [title, setTitle] = useState(caseToEdit ? caseToEdit.title : "");
   const [startDate, setStartDate] = useState(caseToEdit ? caseToEdit.startDate : (() => getLocalDateString()));
@@ -5766,7 +5878,7 @@ function PinVerifyModal({ correctPin, onClose, onSuccess, t, lang }) {
       setEnteredPin("");
     }
   };
-  return /* @__PURE__ */ React.createElement("div", { className: "fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 modal-backdrop" }, /* @__PURE__ */ React.createElement("div", { className: "bg-white rounded-2xl max-w-xs w-full p-6 shadow-2xl space-y-4 text-center modal-sheet overflow-y-auto" }, /* @__PURE__ */ React.createElement("div", { className: "w-12 h-12 rounded-full bg-sakura-100 text-sakura-500 flex items-center justify-center mx-auto" }, /* @__PURE__ */ React.createElement(Icon, { name: "ShieldAlert", className: "w-6 h-6" })), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h3", { className: "font-bold text-slate-900 text-base" }, t.pinRequiredTitle), /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-500 mt-1" }, t.enterPinDesc)), /* @__PURE__ */ React.createElement("form", { onSubmit: handleSubmit, className: "space-y-3" }, /* @__PURE__ */ React.createElement(
+  return /* @__PURE__ */ React.createElement("div", { className: "fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4 modal-backdrop" }, /* @__PURE__ */ React.createElement("div", { className: "bg-white rounded-2xl max-w-xs w-full p-6 shadow-2xl space-y-4 text-center modal-sheet overflow-y-auto" }, /* @__PURE__ */ React.createElement("div", { className: "w-12 h-12 rounded-full bg-sakura-100 text-sakura-500 flex items-center justify-center mx-auto" }, /* @__PURE__ */ React.createElement(Icon, { name: "ShieldAlert", className: "w-6 h-6" })), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h3", { className: "font-bold text-slate-900 text-base" }, t.pinRequiredTitle), /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-500 mt-1" }, t.enterPinDesc)), /* @__PURE__ */ React.createElement("form", { onSubmit: handleSubmit, className: "space-y-3" }, /* @__PURE__ */ React.createElement(
     "input",
     {
       type: "password",
@@ -5823,11 +5935,10 @@ function OnboardingModal({
   securityPin,
   onStartAppTutorial
 }) {
-  const [showUpdates, setShowUpdates] = useState(false);
-  const [showLimits, setShowLimits] = useState(false);
+  const [showUpdates, setShowUpdates] = useState(true);
   const [confirmWipe, setConfirmWipe] = useState(false);
   const [wizName, setWizName] = useState("");
-  const [wizRelation, setWizRelation] = useState(t.relSon);
+  const [wizRelation, setWizRelation] = useState(lang === "zh" ? "本人" : "Self");
   const [wizSex, setWizSex] = useState("Male");
   const [wizDob, setWizDob] = useState("");
   const [wizAge, setWizAge] = useState("");
@@ -5841,9 +5952,14 @@ function OnboardingModal({
   const [wizConfirmPin, setWizConfirmPin] = useState("");
   const [wizPinError, setWizPinError] = useState("");
   const [wizPinSaved, setWizPinSaved] = useState(false);
+  const [accountSaved, setAccountSaved] = useState(false);
+
   useEffect(() => {
-    setWizRelation(t.relSon);
-  }, [lang]);
+    if (step === "wizard_account" && !accountSaved) {
+      setWizRelation(lang === "zh" ? "本人" : "Self");
+    }
+  }, [lang, step, accountSaved]);
+
   const PREDEFINED_AVATARS = [
     { id: "a1", bg: "bg-sakura-300" },
     { id: "a2", bg: "bg-sakura-400" },
@@ -5857,35 +5973,49 @@ function OnboardingModal({
     { id: "a10", bg: "bg-stone-300" }
   ];
   const WIZARD_EMOJIS = ["\u{1F989}", "\u{1F9D1}", "\u{1F468}", "\u{1F469}", "\u{1F466}", "\u{1F467}"];
+  const FLOW_STEPS = ["wizard_account", "wizard_pin", "wizard_member", "wizard_complete"];
+  const flowIndex = FLOW_STEPS.indexOf(step);
+  const showFlowProgress = flowIndex >= 0;
+  const flowLabels = lang === "zh" ? ["注意事項", "帳戶設定", "家庭成員", "完成"] : ["Notes", "Account", "Family", "Done"];
+
   const finishOnboard = (launchTutorial = false) => {
     idbSet("fam_health_onboarded", true);
     idbSet("fam_health_last_onboard_ver", APP_VERSION);
     onClose();
     if (launchTutorial && typeof onStartAppTutorial === "function") onStartAppTutorial();
   };
-  const startNewSetupFlow = async () => {
-    if (onWipeAndStartNew) await onWipeAndStartNew();
-    setCreatedMembers([]);
+
+  const resetWizardFields = (forMember = false) => {
     setWizName("");
     setWizAge("");
     setWizDob("");
     setWizAllergies("");
     setWizHistory("");
     setWizBlood("N/A");
+    setWizSex("Male");
+    setWizBg("bg-sakura-300");
+    setWizEmoji("\u{1F989}");
+    setWizRelation(forMember ? (t.relSon || (lang === "zh" ? "兒子" : "Son")) : (lang === "zh" ? "本人" : "Self"));
+  };
+
+  const startNewSetupFlow = async () => {
+    if (onWipeAndStartNew) await onWipeAndStartNew();
+    setCreatedMembers([]);
+    setAccountSaved(false);
     setWizPin("");
     setWizConfirmPin("");
     setWizPinError("");
     setWizPinSaved(false);
     setConfirmWipe(false);
-    setStep("wizard_member");
+    resetWizardFields(false);
+    setStep("limits");
   };
+
   const handleClickNewUser = () => {
-    if (hasExistingData) {
-      setConfirmWipe(true);
-    } else {
-      startNewSetupFlow();
-    }
+    if (hasExistingData) setConfirmWipe(true);
+    else startNewSetupFlow();
   };
+
   const buildCurrentMember = () => {
     const fromDob = calcAgeFromDob(wizDob);
     const ageVal = fromDob != null ? fromDob : wizAge ? parseInt(wizAge, 10) : "";
@@ -5904,279 +6034,289 @@ function OnboardingModal({
       avatarImage: null
     };
   };
-  const handleAddAnotherInWizard = () => {
+
+  const handleAccountSubmit = (e) => {
+    e.preventDefault();
+    if (!wizName.trim()) return;
+    const mem = buildCurrentMember();
+    if (onSaveWizardMember) onSaveWizardMember(mem);
+    setCreatedMembers([mem]);
+    setAccountSaved(true);
+    setWizPin("");
+    setWizConfirmPin("");
+    setWizPinError("");
+    setStep("wizard_pin");
+  };
+
+  const handlePinSubmit = (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    setWizPinError("");
+    if (wizPin) {
+      if (wizPin.length !== 6) {
+        setWizPinError(lang === "zh" ? "PIN 碼必須剛好為 6 位數字" : "PIN must be exactly 6 digits");
+        return;
+      }
+      if (wizPin !== wizConfirmPin) {
+        setWizPinError(lang === "zh" ? "兩次輸入的 PIN 碼不一致" : "PIN entries do not match");
+        return;
+      }
+      if (onSaveWizardPin) onSaveWizardPin(wizPin);
+      setWizPinSaved(true);
+    } else {
+      if (onSaveWizardPin) onSaveWizardPin("");
+      setWizPinSaved(false);
+    }
+    resetWizardFields(true);
+    setStep("wizard_member");
+  };
+
+  const skipPin = () => {
+    if (onSaveWizardPin) onSaveWizardPin("");
+    setWizPinSaved(false);
+    resetWizardFields(true);
+    setStep("wizard_member");
+  };
+
+  const handleAddAnotherMember = () => {
     if (!wizName.trim()) return;
     const mem = buildCurrentMember();
     if (onSaveWizardMember) onSaveWizardMember(mem);
     setCreatedMembers((prev) => [...prev, mem]);
-    setWizName("");
-    setWizAge("");
-    setWizAllergies("");
-    setWizHistory("");
-    setWizBlood("N/A");
+    resetWizardFields(true);
   };
-  const handleMemberNext = (e) => {
-    e.preventDefault();
+
+  const handleMemberContinue = (e) => {
+    if (e && e.preventDefault) e.preventDefault();
     if (wizName.trim()) {
       const mem = buildCurrentMember();
       if (onSaveWizardMember) onSaveWizardMember(mem);
       setCreatedMembers((prev) => [...prev, mem]);
-      setWizName("");
-      setWizAge("");
-      setWizAllergies("");
-      setWizHistory("");
-      setWizBlood("N/A");
-      setStep("wizard_pin");
-      return;
+      resetWizardFields(true);
     }
-    if (createdMembers.length > 0) {
-      setStep("wizard_pin");
-    }
-  };
-  const handlePinNext = (e) => {
-    e.preventDefault();
-    setWizPinError("");
-    if (!wizPin) {
-      if (onSaveWizardPin) onSaveWizardPin("");
-      setWizPinSaved(false);
-      setStep("wizard_complete");
-      return;
-    }
-    if (wizPin.length !== 6) {
-      setWizPinError(lang === "zh" ? "PIN \u78BC\u5FC5\u9808\u6B63\u597D\u70BA 6 \u4F4D\u6578\u5B57" : "PIN must be exactly 6 digits");
-      return;
-    }
-    if (wizPin !== wizConfirmPin) {
-      setWizPinError(lang === "zh" ? "\u5169\u6B21\u8F38\u5165\u7684 PIN \u78BC\u4E0D\u4E00\u81F4" : "PIN entries do not match");
-      return;
-    }
-    if (onSaveWizardPin) onSaveWizardPin(wizPin);
-    setWizPinSaved(true);
     setStep("wizard_complete");
   };
-  const isWizardProgress = step === "wizard_member" || step === "wizard_pin" || step === "wizard_complete";
-  const wizStepNum = step === "wizard_member" ? 1 : step === "wizard_pin" ? 2 : 3;
-  return /* @__PURE__ */ React.createElement("div", { className: "fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4 modal-backdrop" }, /* @__PURE__ */ React.createElement("div", { className: "bg-white rounded-t-3xl sm:rounded-3xl max-w-md w-full shadow-2xl modal-sheet flex flex-col overflow-hidden border border-sakura-100" }, /* @__PURE__ */ React.createElement("div", { className: "shrink-0 mx-3 mt-3 mb-0 px-4 py-3.5 rounded-2xl bg-gradient-to-r from-sakura-100 via-[#FAF6F0] to-washi-50 flex items-center gap-3 shadow-sm border border-sakura-100/70" }, /* @__PURE__ */ React.createElement(AppLogo, { className: "w-11 h-11 rounded-2xl shadow-sm shrink-0" }), /* @__PURE__ */ React.createElement("div", { className: "flex-1 min-w-0" }, /* @__PURE__ */ React.createElement("h2", { className: "font-bold text-slate-800 text-sm leading-tight" }, t.onboardWelcome), /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-slate-500 mt-0.5 leading-snug" }, t.onboardSubtitle))), isWizardProgress && /* @__PURE__ */ React.createElement("div", { className: "shrink-0 px-5 pt-3" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2" }, [1, 2, 3].map((n) => /* @__PURE__ */ React.createElement("div", { key: n, className: `h-1.5 flex-1 rounded-full transition-all ${n <= wizStepNum ? "bg-sakura-400" : "bg-sakura-100"}` }))), /* @__PURE__ */ React.createElement("p", { className: "text-[10px] font-bold text-sakura-600 mt-1.5" }, wizStepNum === 1 && (lang === "zh" ? "\u6B65\u9A5F 1 / 3\uFF1A\u5EFA\u7ACB\u5BB6\u5EAD\u6210\u54E1" : "Step 1 of 3: Create Family Member(s)"), wizStepNum === 2 && (lang === "zh" ? "\u6B65\u9A5F 2 / 3\uFF1A\u8A2D\u5B9A\u5B89\u5168 PIN \u78BC\uFF08\u53EF\u9078\uFF09" : "Step 2 of 3: Security PIN (Optional)"), wizStepNum === 3 && (lang === "zh" ? "\u6B65\u9A5F 3 / 3\uFF1A\u8A2D\u5B9A\u5B8C\u6210" : "Step 3 of 3: Setup Complete"))), /* @__PURE__ */ React.createElement("div", { className: "flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-5 space-y-4 modal-footer-safe" }, step === "welcome" && /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between bg-sakura-50/70 rounded-2xl px-3 py-2.5 border border-sakura-100" }, /* @__PURE__ */ React.createElement("span", { className: "text-xs font-semibold text-slate-600" }, t.onboardLang), /* @__PURE__ */ React.createElement("div", { className: "flex gap-1 bg-white rounded-xl p-0.5 border border-sakura-100" }, /* @__PURE__ */ React.createElement(
-    "button",
-    {
-      type: "button",
-      onClick: () => setLang("en"),
-      className: `px-3 py-1 rounded-lg text-xs font-bold transition ${lang === "en" ? "bg-sakura-400 text-white" : "text-slate-500"}`
+
+  const relationOptions = lang === "zh"
+    ? ["本人", "父親", "母親", "兒子", "女兒", "配偶", "祖父", "祖母", "其他"]
+    : ["Self", "Father", "Mother", "Son", "Daughter", "Spouse", "Grandfather", "Grandmother", "Other"];
+
+  const fieldCls = "mt-1.5 w-full rounded-2xl border border-sakura-200/80 bg-[#FAF6F0]/40 px-4 py-3.5 text-[15px] text-slate-800 outline-none focus:ring-2 focus:ring-sakura-300 focus:border-sakura-300 placeholder:text-slate-400 transition";
+  const labelCls = "text-[13px] font-semibold text-slate-600 tracking-tight";
+  const sectionTitle = "text-[11px] font-bold uppercase tracking-wider text-slate-400";
+
+  const avatarPicker = /* @__PURE__ */ React.createElement("div", { className: "space-y-4" },
+    /* @__PURE__ */ React.createElement("div", { className: "flex justify-center" },
+      /* @__PURE__ */ React.createElement("div", { className: `w-24 h-24 rounded-[28px] ${wizBg} flex items-center justify-center text-5xl shadow-md border border-white ring-4 ring-sakura-100` }, wizEmoji)
+    ),
+    /* @__PURE__ */ React.createElement("div", null,
+      /* @__PURE__ */ React.createElement("p", { className: sectionTitle + " mb-2 text-center" }, lang === "zh" ? "顏色" : "Colour"),
+      /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap justify-center gap-2.5" }, PREDEFINED_AVATARS.map((a) => /* @__PURE__ */ React.createElement("button", {
+        key: a.id, type: "button", onClick: () => setWizBg(a.bg),
+        className: `w-9 h-9 rounded-2xl ${a.bg} transition shadow-sm ${wizBg === a.bg ? "ring-2 ring-offset-2 ring-sakura-400 scale-105" : "opacity-90 hover:opacity-100"}`
+      })))
+    ),
+    /* @__PURE__ */ React.createElement("div", null,
+      /* @__PURE__ */ React.createElement("p", { className: sectionTitle + " mb-2 text-center" }, lang === "zh" ? "表情" : "Emoji"),
+      /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap justify-center gap-2" }, WIZARD_EMOJIS.map((em) => /* @__PURE__ */ React.createElement("button", {
+        key: em, type: "button", onClick: () => setWizEmoji(em),
+        className: `w-12 h-12 rounded-2xl text-2xl flex items-center justify-center border transition ${wizEmoji === em ? "border-sakura-400 bg-sakura-50 shadow-sm scale-105" : "border-slate-100 bg-white hover:bg-sakura-50"}`
+      }, em)))
+    )
+  );
+
+  const memberFields = () => /* @__PURE__ */ React.createElement(React.Fragment, null,
+    avatarPicker,
+    /* @__PURE__ */ React.createElement("label", { className: "block" }, /* @__PURE__ */ React.createElement("span", { className: labelCls }, lang === "zh" ? "姓名 *" : "Name *"), /* @__PURE__ */ React.createElement("input", { required: true, value: wizName, onChange: (e) => setWizName(e.target.value), className: fieldCls, placeholder: lang === "zh" ? "例如：小明" : "e.g. Alex" })),
+    /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 gap-3" },
+      /* @__PURE__ */ React.createElement("label", { className: "block" }, /* @__PURE__ */ React.createElement("span", { className: labelCls }, lang === "zh" ? "關係" : "Relationship"), /* @__PURE__ */ React.createElement("select", { value: wizRelation, onChange: (e) => setWizRelation(e.target.value), className: fieldCls }, relationOptions.map((r) => /* @__PURE__ */ React.createElement("option", { key: r, value: r }, r)))),
+      /* @__PURE__ */ React.createElement("label", { className: "block" }, /* @__PURE__ */ React.createElement("span", { className: labelCls }, lang === "zh" ? "性別" : "Sex"), /* @__PURE__ */ React.createElement("select", { value: wizSex, onChange: (e) => setWizSex(e.target.value), className: fieldCls }, /* @__PURE__ */ React.createElement("option", { value: "Male" }, t.male || "Male"), /* @__PURE__ */ React.createElement("option", { value: "Female" }, t.female || "Female")))
+    ),
+    /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 gap-3" },
+      /* @__PURE__ */ React.createElement("label", { className: "block" }, /* @__PURE__ */ React.createElement("span", { className: labelCls }, lang === "zh" ? "出生日期" : "Date of birth"), /* @__PURE__ */ React.createElement("input", { type: "date", value: wizDob, onChange: (e) => setWizDob(e.target.value), className: fieldCls })),
+      /* @__PURE__ */ React.createElement("label", { className: "block" }, /* @__PURE__ */ React.createElement("span", { className: labelCls }, lang === "zh" ? "或年齡" : "Or age"), /* @__PURE__ */ React.createElement("input", { type: "number", min: "0", max: "120", value: wizAge, onChange: (e) => setWizAge(e.target.value), className: fieldCls, placeholder: "0–120" }))
+    ),
+    /* @__PURE__ */ React.createElement("label", { className: "block" }, /* @__PURE__ */ React.createElement("span", { className: labelCls }, lang === "zh" ? "血型" : "Blood type"), /* @__PURE__ */ React.createElement("select", { value: wizBlood, onChange: (e) => setWizBlood(e.target.value), className: fieldCls }, ["N/A", "A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"].map((b) => /* @__PURE__ */ React.createElement("option", { key: b, value: b }, b)))),
+    /* @__PURE__ */ React.createElement("label", { className: "block" }, /* @__PURE__ */ React.createElement("span", { className: labelCls }, lang === "zh" ? "過敏" : "Allergies"), /* @__PURE__ */ React.createElement("input", { value: wizAllergies, onChange: (e) => setWizAllergies(e.target.value), className: fieldCls, placeholder: lang === "zh" ? "例如：盤尼西林" : "e.g. Penicillin" })),
+    /* @__PURE__ */ React.createElement("label", { className: "block" }, /* @__PURE__ */ React.createElement("span", { className: labelCls }, lang === "zh" ? "已知病史" : "Medical history"), /* @__PURE__ */ React.createElement("input", { value: wizHistory, onChange: (e) => setWizHistory(e.target.value), className: fieldCls, placeholder: lang === "zh" ? "例如：哮喘" : "e.g. Asthma" }))
+  );
+
+  const backBtn = (to) => /* @__PURE__ */ React.createElement("button", {
+    type: "button", onClick: () => setStep(to),
+    className: "inline-flex items-center gap-1.5 text-[13px] font-semibold text-slate-500 hover:text-sakura-600 transition"
+  }, /* @__PURE__ */ React.createElement(Icon, { name: "ArrowLeft", className: "w-4 h-4" }), lang === "zh" ? "返回" : "Back");
+
+  const primaryBtn = (label, opts = {}) => /* @__PURE__ */ React.createElement("button", {
+    type: opts.type || "button", onClick: opts.onClick, disabled: opts.disabled,
+    className: "w-full min-h-[52px] rounded-2xl bg-sakura-400 hover:bg-sakura-500 active:bg-sakura-600 text-white text-[15px] font-semibold shadow-sm transition disabled:opacity-50"
+  }, label);
+
+  return /* @__PURE__ */ React.createElement("div", {
+    className: "fixed inset-0 bg-slate-900/40 backdrop-blur-md z-[80] flex items-center justify-center p-3",
+    style: { paddingTop: "max(0.75rem, env(safe-area-inset-top))", paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }
+  }, /* @__PURE__ */ React.createElement("div", {
+    className: "bg-[#FAF6F0] rounded-[28px] max-w-md w-full shadow-2xl border border-sakura-100/80 flex flex-col overflow-hidden",
+    style: { maxHeight: "min(92dvh, 92vh)" }
+  },
+    /* Header card */
+    /* @__PURE__ */ React.createElement("div", { className: "shrink-0 px-5 pt-5 pb-2" },
+      /* @__PURE__ */ React.createElement("div", { className: "rounded-[22px] bg-white border border-sakura-100 px-4 py-3.5 flex items-center gap-3 shadow-sm" },
+        /* @__PURE__ */ React.createElement(AppLogo, { className: "w-12 h-12 rounded-2xl shadow-sm shrink-0" }),
+        /* @__PURE__ */ React.createElement("div", { className: "min-w-0" },
+          /* @__PURE__ */ React.createElement("h2", { className: "font-bold text-slate-800 text-[15px] tracking-tight" }, t.onboardWelcome),
+          /* @__PURE__ */ React.createElement("p", { className: "text-[12px] text-slate-500 mt-0.5" }, t.onboardSubtitle)
+        )
+      )
+    ),
+
+    showFlowProgress && /* @__PURE__ */ React.createElement("div", { className: "shrink-0 px-6 pt-3 pb-1" },
+      /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-1.5" }, FLOW_STEPS.map((s, idx) => /* @__PURE__ */ React.createElement("div", {
+        key: s, className: `h-1 flex-1 rounded-full transition-all duration-300 ${idx <= flowIndex ? "bg-sakura-400" : "bg-sakura-100"}`
+      }))),
+      /* @__PURE__ */ React.createElement("div", { className: "flex justify-between mt-1.5 px-0.5" }, flowLabels.map((lab, idx) => /* @__PURE__ */ React.createElement("span", {
+        key: lab, className: `text-[9px] font-bold tracking-wide ${idx === flowIndex ? "text-sakura-600" : idx < flowIndex ? "text-sakura-400" : "text-slate-300"}`
+      }, lab))),
+      /* @__PURE__ */ React.createElement("p", { className: "text-[13px] font-semibold text-slate-700 mt-2.5" },
+        lang === "zh" ? `步驟 ${flowIndex + 1} / ${FLOW_STEPS.length}` : `Step ${flowIndex + 1} of ${FLOW_STEPS.length}`,
+        " · ", flowLabels[flowIndex]
+      )
+    ),
+
+    /* @__PURE__ */ React.createElement("div", {
+      className: "flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 pt-2 pb-6 space-y-4",
+      style: { WebkitOverflowScrolling: "touch" }
     },
-    "EN"
-  ), /* @__PURE__ */ React.createElement(
-    "button",
-    {
-      type: "button",
-      onClick: () => setLang("zh"),
-      className: `px-3 py-1 rounded-lg text-xs font-bold transition ${lang === "zh" ? "bg-sakura-400 text-white" : "text-slate-500"}`
-    },
-    "\u4E2D"
-  ))), step === "welcome" && !confirmWipe && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "border border-sakura-100 rounded-2xl overflow-hidden" }, /* @__PURE__ */ React.createElement(
-    "button",
-    {
-      type: "button",
-      onClick: () => setShowUpdates(!showUpdates),
-      className: "w-full flex items-center justify-between px-4 py-3 text-left bg-sakura-50/50 hover:bg-sakura-50 transition"
-    },
-    /* @__PURE__ */ React.createElement("span", { className: "text-xs font-semibold text-slate-700" }, t.onboardUpdates),
-    /* @__PURE__ */ React.createElement(Icon, { name: "ChevronRight", className: `w-4 h-4 text-slate-400 transition ${showUpdates ? "rotate-90" : ""}` })
-  ), showUpdates && /* @__PURE__ */ React.createElement("div", { className: "px-4 py-3 text-[11px] text-slate-600 space-y-1.5 border-t border-sakura-100 bg-white" }, lang === "zh" ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("p", null, "\u2022 ", /* @__PURE__ */ React.createElement("b", null, "\u5B30\u5152\u7167\u9867\uFF08v4\uFF09"), "\uFF1A0\u20135 \u6B72\u6210\u54E1\u53EF\u8A18\u9304\u9935\u98DF\u3001\u63DB\u7247\u3001\u7761\u7720\u8207\u751F\u9577\uFF1B\u62B9\u8336\u98A8\u65E5\u66C6\u6642\u9593\u8EF8"), /* @__PURE__ */ React.createElement("p", null, "\u2022 \u63DB\u7247\u72C0\u614B\u6A19\u7C64\uFF08\u542B\u81EA\u8A02\uFF09\u3001\u5FEB\u901F\u65B0\u589E\u6A21\u677F\u3001\u751F\u9577\u8868\u683C\u8207\u9AD4\u91CD\u8DA8\u52E2"), /* @__PURE__ */ React.createElement("p", null, "\u2022 \u85E5\u7269\u6539\u70BA\u300C\u6BCF\u5291\u300D\u8FFD\u8E64\uFF08\u65E5\u671F\uFF0B\u6642\u9593\uFF09\uFF0C\u670D\u85E5\uFF0F\u7565\u904E\uFF0F\u64A4\u92B7\u5BEB\u5165\u6642\u9593\u8EF8"), /* @__PURE__ */ React.createElement("p", null, "\u2022 \u51FA\u751F\u65E5\u671F\u81EA\u52D5\u8A08\u7B97\u5E74\u9F61\uFF1B\u5BB6\u5EAD\u7E3D\u89BD\u8207\u4ECA\u65E5\u7167\u9867\u986F\u793A\u5B30\u5152\u7167\u9867\u6458\u8981"), /* @__PURE__ */ React.createElement("p", null, "\u2022 \u96E2\u7DDA PWA\u3001JSON \u5099\u4EFD\u9084\u539F\u30016 \u4F4D PIN \u8207\u8A2D\u5B9A\u7CBE\u9748")) : /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("p", null, "\u2022 ", /* @__PURE__ */ React.createElement("b", null, "Baby care (v4)"), ": for ages 0\u20135 \u2014 log feeds, nappies, sleep & growth on a matcha day timeline"), /* @__PURE__ */ React.createElement("p", null, "\u2022 Nappy status tags (with custom), quick templates, growth table & weight trend"), /* @__PURE__ */ React.createElement("p", null, "\u2022 Dose-level medicine tracking (date + time); take / skip / undo on the care timeline"), /* @__PURE__ */ React.createElement("p", null, "\u2022 Date of birth auto-calculates age; family & Today\u2019s Care show baby-care summaries"), /* @__PURE__ */ React.createElement("p", null, "\u2022 Offline PWA, JSON backup/restore, 6-digit PIN & setup wizard")))), /* @__PURE__ */ React.createElement("div", { className: "border border-sakura-100 rounded-2xl overflow-hidden" }, /* @__PURE__ */ React.createElement(
-    "button",
-    {
-      type: "button",
-      onClick: () => setShowLimits(!showLimits),
-      className: "w-full flex items-center justify-between px-4 py-3 text-left bg-sakura-50/50 hover:bg-sakura-50 transition"
-    },
-    /* @__PURE__ */ React.createElement("span", { className: "text-xs font-semibold text-slate-700" }, t.onboardLimits),
-    /* @__PURE__ */ React.createElement(Icon, { name: "ChevronRight", className: `w-4 h-4 text-slate-400 transition ${showLimits ? "rotate-90" : ""}` })
-  ), showLimits && /* @__PURE__ */ React.createElement("div", { className: "px-4 py-3 text-[11px] text-slate-600 space-y-1.5 border-t border-sakura-100 bg-white" }, lang === "zh" ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("p", { className: "font-semibold text-slate-800" }, "\u7528\u9014\u8207\u9650\u5236"), /* @__PURE__ */ React.createElement("p", null, "\u2022 \u50C5\u4F9B\u500B\u4EBA\u975E\u5546\u696D\u7528\u9014\u7684\u75C5\u60C5\uFF0F\u7167\u8B77\u7D00\u9304\u8207\u8FFD\u8E64\uFF0C\u7981\u6B62\u4F5C\u70BA\u5546\u696D\u7522\u54C1\u6216\u670D\u52D9"), /* @__PURE__ */ React.createElement("p", null, "\u2022 \u975E\u91AB\u7642\u5668\u6750\u3001\u975E\u5065\u5EB7\u7522\u54C1\u3001\u4E0D\u63D0\u4F9B\u8A3A\u65B7\u6216\u6CBB\u7642\u5EFA\u8B70\uFF0C\u4E0D\u80FD\u53D6\u4EE3\u5C08\u696D\u91AB\u7642\u610F\u898B"), /* @__PURE__ */ React.createElement("p", null, "\u2022 \u7D14\u96E2\u7DDA\u904B\u4F5C \u2014 \u4E0D\u63D0\u4F9B\u80CC\u666F\u81EA\u52D5\u63A8\u64AD\uFF0F\u7CFB\u7D71\u9B27\u9418\u63D0\u9192"), /* @__PURE__ */ React.createElement("p", null, "\u2022 \u6240\u6709\u8CC7\u6599\u50C5\u5132\u5B58\u65BC\u672C\u6A5F\u88DD\u7F6E\uFF0C\u4E0D\u6703\u4E0A\u50B3\u96F2\u7AEF\uFF1B\u8ACB\u5B9A\u671F\u5C0E\u51FA JSON \u5099\u4EFD"), /* @__PURE__ */ React.createElement("p", null, "\u2022 \u7248\u6B0A \u00A9 2026 Mr H\uFF1B\u7B2C\u4E09\u65B9\u958B\u6E90\u5143\u4EF6\uFF08React\u3001React DOM\u3001Tailwind\uFF09\u70BA MIT \u6388\u6B0A"), /* @__PURE__ */ React.createElement("p", null, "\u2022 \u8A2D\u8A08\u8005\u5C0D\u56E0\u4F7F\u7528\u6216\u4F9D\u8CF4\u672C\u61C9\u7528\u6240\u4F5C\u6C7A\u5B9A\u4E0D\u627F\u64D4\u6CD5\u5F8B\u8CAC\u4EFB")) : /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("p", { className: "font-semibold text-slate-800" }, "Purpose & limits"), /* @__PURE__ */ React.createElement("p", null, "\u2022 Personal non-commercial record-keeping only \u2014 not for sale or commercial products/services"), /* @__PURE__ */ React.createElement("p", null, "\u2022 Not a medical device or health product; not medical advice; does not replace professional care"), /* @__PURE__ */ React.createElement("p", null, "\u2022 Offline only \u2014 no background push or system alarm reminders"), /* @__PURE__ */ React.createElement("p", null, "\u2022 All data stays on this device (no cloud upload); export JSON backups regularly"), /* @__PURE__ */ React.createElement("p", null, "\u2022 Copyright \u00A9 2026 Mr H; third-party libraries (React, React DOM, Tailwind) are MIT-licensed"), /* @__PURE__ */ React.createElement("p", null, "\u2022 The designer accepts no liability for decisions made using this app"))), /* @__PURE__ */ React.createElement("div", { className: "space-y-2.5 pt-1" }, /* @__PURE__ */ React.createElement(
-    "button",
-    {
-      type: "button",
-      onClick: handleClickNewUser,
-      className: "w-full bg-sakura-400 hover:bg-sakura-500 text-white font-semibold py-3 rounded-2xl text-sm shadow-sm transition"
-    },
-    t.onboardNewUser
-  ), /* @__PURE__ */ React.createElement(
-    "button",
-    {
-      type: "button",
-      onClick: () => setStep("returning"),
-      className: "w-full bg-white hover:bg-sakura-50 text-slate-700 border border-sakura-200 font-semibold py-3 rounded-2xl text-sm transition"
-    },
-    t.onboardReturning
-  ), /* @__PURE__ */ React.createElement(
-    "button",
-    {
-      type: "button",
-      onClick: () => {
-        onStartTrial();
-        finishOnboard(true);
-      },
-      className: "w-full bg-gradient-to-r from-sakura-100 to-washi-100 hover:from-sakura-200 text-sakura-800 border border-sakura-200 font-semibold py-3 rounded-2xl text-sm transition flex items-center justify-center gap-2"
-    },
-    /* @__PURE__ */ React.createElement("span", null, "\u{1F989}"),
-    " ",
-    t.onboardTrial
-  ), hasExistingData && /* @__PURE__ */ React.createElement(
-    "button",
-    {
-      type: "button",
-      onClick: () => finishOnboard(false),
-      className: "w-full text-xs font-semibold text-slate-600 hover:text-sakura-700 py-2.5 underline underline-offset-2"
-    },
-    t.onboardContinue
-  ))), step === "welcome" && confirmWipe && /* @__PURE__ */ React.createElement("div", { className: "space-y-4 text-center py-2" }, /* @__PURE__ */ React.createElement("div", { className: "w-14 h-14 rounded-2xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center mx-auto" }, /* @__PURE__ */ React.createElement(Icon, { name: "AlertTriangle", className: "w-7 h-7" })), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h3", { className: "font-bold text-slate-900 text-base" }, lang === "zh" ? "\u6E05\u7A7A\u73FE\u6709\u8CC7\u6599\u4E26\u958B\u59CB\u5168\u65B0\u8A2D\u5B9A\uFF1F" : "Wipe existing data & start fresh?"), /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-600 mt-1.5 leading-relaxed" }, lang === "zh" ? "\u9078\u64C7\u5168\u65B0\u8A2D\u5B9A\u6703\u6E05\u9664\u76EE\u524D\u6240\u6709\u7684\u6210\u54E1\u3001\u60A3\u75C5\u500B\u6848\u3001\u7528\u85E5\u7D00\u9304\u8207 PIN \u8A2D\u5B9A\uFF0C\u4E26\u5728\u7CBE\u9748\u8996\u7A97\u5167\u5F15\u5C0E\u60A8\u91CD\u65B0\u5EFA\u7ACB\u3002" : "Starting a new setup will erase all existing members, cases, medicines, and PIN settings, then guide you step-by-step right here.")), /* @__PURE__ */ React.createElement("div", { className: "flex gap-2 pt-2" }, /* @__PURE__ */ React.createElement(
-    "button",
-    {
-      type: "button",
-      onClick: () => setConfirmWipe(false),
-      className: "flex-1 py-2.5 border border-sakura-200 text-slate-600 rounded-xl text-xs font-semibold"
-    },
-    t.cancel
-  ), /* @__PURE__ */ React.createElement(
-    "button",
-    {
-      type: "button",
-      onClick: startNewSetupFlow,
-      className: "flex-1 py-2.5 bg-sakura-400 hover:bg-sakura-500 text-white rounded-xl text-xs font-semibold shadow-sm"
-    },
-    lang === "zh" ? "\u78BA\u8A8D\u6E05\u7A7A\u4E26\u958B\u59CB" : "Wipe & Start Setup"
-  ))), step === "wizard_member" && /* @__PURE__ */ React.createElement("form", { onSubmit: handleMemberNext, className: "space-y-3 text-xs" }, createdMembers.length > 0 && /* @__PURE__ */ React.createElement("div", { className: "bg-emerald-50 border border-emerald-200 rounded-2xl p-3 space-y-1.5" }, /* @__PURE__ */ React.createElement("p", { className: "text-[11px] font-bold text-emerald-800" }, lang === "zh" ? `\u5DF2\u5EFA\u7ACB\u6210\u54E1 (${createdMembers.length})` : `Added members (${createdMembers.length})`), /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap gap-1.5" }, createdMembers.map((m) => /* @__PURE__ */ React.createElement("span", { key: m.id, className: "inline-flex items-center gap-1.5 bg-white border border-emerald-200 px-2.5 py-1 rounded-full text-[11px] font-semibold text-slate-700" }, /* @__PURE__ */ React.createElement("span", { className: `w-5 h-5 rounded-full ${m.avatarBg} flex items-center justify-center text-xs` }, m.avatarEmoji), m.name)))), /* @__PURE__ */ React.createElement("div", { className: "space-y-2" }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-center" }, /* @__PURE__ */ React.createElement("div", { className: `w-14 h-14 rounded-2xl ${wizBg} flex items-center justify-center shadow-md text-3xl` }, wizEmoji)), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-5 gap-1.5 justify-items-center" }, PREDEFINED_AVATARS.map((av) => /* @__PURE__ */ React.createElement(
-    "button",
-    {
-      key: av.id,
-      type: "button",
-      onClick: () => setWizBg(av.bg),
-      className: `w-8 h-8 rounded-full ${av.bg} shadow-sm transition ring-offset-1 ${wizBg === av.bg ? "ring-2 ring-sakura-400 scale-110" : ""}`
-    }
-  ))), /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-center gap-1.5 flex-wrap pt-1" }, WIZARD_EMOJIS.map((em) => /* @__PURE__ */ React.createElement(
-    "button",
-    {
-      key: em,
-      type: "button",
-      onClick: () => setWizEmoji(em),
-      className: `w-10 h-10 rounded-xl flex items-center justify-center text-xl transition ${wizEmoji === em ? "bg-sakura-200 ring-2 ring-sakura-400 scale-105" : "bg-slate-50 border border-sakura-100"}`
-    },
-    em
-  )))), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("label", { className: "font-semibold text-slate-700 block mb-1" }, lang === "zh" ? "\u59D3\u540D *" : "Name *"), /* @__PURE__ */ React.createElement(
-    "input",
-    {
-      type: "text",
-      required: createdMembers.length === 0,
-      placeholder: t.phMemberName,
-      value: wizName,
-      onChange: (e) => setWizName(e.target.value),
-      className: "w-full p-2.5 border border-sakura-100 rounded-xl outline-none focus:ring-2 focus:ring-sakura-300"
-    }
-  )), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 gap-2" }, /* @__PURE__ */ React.createElement("div", { className: "min-w-0" }, /* @__PURE__ */ React.createElement("label", { className: "font-semibold text-slate-700 block mb-1" }, lang === "zh" ? "\u95DC\u4FC2" : "Relationship"), /* @__PURE__ */ React.createElement("select", { value: wizRelation, onChange: (e) => setWizRelation(e.target.value), className: "w-full min-w-0 p-2.5 border border-sakura-100 rounded-xl bg-white min-h-[44px]" }, /* @__PURE__ */ React.createElement("option", { value: t.relSon }, t.relSon), /* @__PURE__ */ React.createElement("option", { value: t.relDaughter }, t.relDaughter), /* @__PURE__ */ React.createElement("option", { value: t.relFather }, t.relFather), /* @__PURE__ */ React.createElement("option", { value: t.relMother }, t.relMother), /* @__PURE__ */ React.createElement("option", { value: t.relSpouse }, t.relSpouse), /* @__PURE__ */ React.createElement("option", { value: t.relGrandparent }, t.relGrandparent), /* @__PURE__ */ React.createElement("option", { value: t.relOther }, t.relOther))), /* @__PURE__ */ React.createElement("div", { className: "min-w-0" }, /* @__PURE__ */ React.createElement("label", { className: "font-semibold text-slate-700 block mb-1" }, t.sex), /* @__PURE__ */ React.createElement("select", { value: wizSex, onChange: (e) => setWizSex(e.target.value), className: "w-full min-w-0 p-2.5 border border-sakura-100 rounded-xl bg-white min-h-[44px]" }, /* @__PURE__ */ React.createElement("option", { value: "Male" }, t.male), /* @__PURE__ */ React.createElement("option", { value: "Female" }, t.female)))), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 gap-2" }, /* @__PURE__ */ React.createElement("div", { className: "min-w-0" }, /* @__PURE__ */ React.createElement("label", { className: "font-semibold text-slate-700 block mb-1" }, t.dateOfBirth || t.age), /* @__PURE__ */ React.createElement("input", { type: "date", value: wizDob, max: getLocalDateString(), onChange: (e) => {
-    setWizDob(e.target.value);
-    const a = calcAgeFromDob(e.target.value);
-    if (a != null) setWizAge(String(a));
-  }, className: "w-full min-w-0 p-2.5 border border-sakura-100 rounded-xl outline-none focus:ring-2 focus:ring-sakura-300 min-h-[44px]" }), wizDob && calcAgeFromDob(wizDob) != null && /* @__PURE__ */ React.createElement("p", { className: "text-[10px] text-slate-500 mt-1" }, t.age, ": ", calcAgeFromDob(wizDob), lang === "zh" ? " \u6B72" : " yrs"), !wizDob && /* @__PURE__ */ React.createElement("input", { type: "number", inputMode: "numeric", placeholder: lang === "zh" ? "\u6216\u586B\u5E74\u9F61" : "Or enter age", value: wizAge, onChange: (e) => setWizAge(e.target.value), className: "w-full min-w-0 p-2.5 border border-sakura-100 rounded-xl outline-none focus:ring-2 focus:ring-sakura-300 mt-1" })), /* @__PURE__ */ React.createElement("div", { className: "min-w-0" }, /* @__PURE__ */ React.createElement("label", { className: "font-semibold text-slate-700 block mb-1" }, t.bloodType), /* @__PURE__ */ React.createElement("select", { value: wizBlood, onChange: (e) => setWizBlood(e.target.value), className: "w-full min-w-0 p-2.5 border border-sakura-100 rounded-xl bg-white font-mono min-h-[44px]" }, ["N/A", "A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"].map((b) => /* @__PURE__ */ React.createElement("option", { key: b, value: b }, b))))), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("label", { className: "font-semibold text-sakura-600 block mb-1" }, t.allergies), /* @__PURE__ */ React.createElement("input", { type: "text", placeholder: t.phAllergies, value: wizAllergies, onChange: (e) => setWizAllergies(e.target.value), className: "w-full p-2.5 border border-sakura-200 bg-sakura-50/40 rounded-xl outline-none focus:ring-2 focus:ring-sakura-300" })), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("label", { className: "font-semibold text-blue-700 block mb-1" }, t.medicalHistory), /* @__PURE__ */ React.createElement("input", { type: "text", placeholder: t.phMedicalHistory, value: wizHistory, onChange: (e) => setWizHistory(e.target.value), className: "w-full p-2.5 border border-blue-200 bg-blue-50/40 rounded-xl outline-none focus:ring-2 focus:ring-blue-400" })), /* @__PURE__ */ React.createElement("div", { className: "space-y-2 pt-2" }, wizName.trim() && /* @__PURE__ */ React.createElement(
-    "button",
-    {
-      type: "button",
-      onClick: handleAddAnotherInWizard,
-      className: "w-full py-2.5 bg-sakura-50 hover:bg-sakura-100 text-sakura-700 border border-sakura-200 font-semibold rounded-xl transition"
-    },
-    "+ ",
-    lang === "zh" ? "\u5132\u5B58\u4E26\u7E7C\u7E8C\u65B0\u589E\u4E0B\u4E00\u4F4D\u6210\u54E1" : "Save & Add Another Member"
-  ), /* @__PURE__ */ React.createElement(
-    "button",
-    {
-      type: "submit",
-      className: "w-full py-3 bg-sakura-400 hover:bg-sakura-500 text-white font-semibold rounded-2xl text-sm shadow-sm transition"
-    },
-    lang === "zh" ? "\u4E0B\u4E00\u6B65\uFF1A\u5B89\u5168 PIN \u78BC\u8A2D\u5B9A \u2192" : "Next: Security PIN \u2192"
-  ))), step === "wizard_pin" && /* @__PURE__ */ React.createElement("form", { onSubmit: handlePinNext, className: "space-y-4 text-xs" }, /* @__PURE__ */ React.createElement("p", { className: "text-slate-600 leading-relaxed" }, lang === "zh" ? "\u60A8\u53EF\u4EE5\u8A2D\u5B9A\u4E00\u7D44 6 \u4F4D\u6578\u5B89\u5168 PIN \u78BC\u4F86\u4FDD\u8B77\u5BB6\u5EAD\u5065\u5EB7\u8CC7\u6599\u3002\u82E5\u66AB\u6642\u4E0D\u9700\u8981\uFF0C\u76F4\u63A5\u7565\u904E\u5373\u53EF\uFF0C\u65E5\u5F8C\u96A8\u6642\u53EF\u5728\u8A2D\u5B9A\u9801\u555F\u7528\u3002" : "Optionally set a 6-digit PIN to protect your family health records. You can skip this now and enable it anytime in Settings."), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("label", { className: "font-semibold text-slate-700 block mb-1" }, lang === "zh" ? "\u8A2D\u5B9A 6 \u4F4D\u6578 PIN \u78BC\uFF08\u53EF\u7559\u7A7A\u7565\u904E\uFF09" : "6-Digit PIN (leave blank to skip)"), /* @__PURE__ */ React.createElement(
-    "input",
-    {
-      type: "password",
-      inputMode: "numeric",
-      maxLength: 6,
-      placeholder: "\u2022\u2022\u2022\u2022\u2022\u2022",
-      value: wizPin,
-      onChange: (e) => {
-        setWizPin(e.target.value.replace(/\D/g, ""));
-        setWizPinError("");
-      },
-      className: "w-full p-3 border border-sakura-100 rounded-xl text-center font-mono text-xl font-bold tracking-widest outline-none focus:ring-2 focus:ring-sakura-300"
-    }
-  )), wizPin.length > 0 && /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("label", { className: "font-semibold text-slate-700 block mb-1" }, lang === "zh" ? "\u78BA\u8A8D 6 \u4F4D\u6578 PIN \u78BC" : "Confirm 6-Digit PIN"), /* @__PURE__ */ React.createElement(
-    "input",
-    {
-      type: "password",
-      inputMode: "numeric",
-      maxLength: 6,
-      placeholder: "\u2022\u2022\u2022\u2022\u2022\u2022",
-      value: wizConfirmPin,
-      onChange: (e) => {
-        setWizConfirmPin(e.target.value.replace(/\D/g, ""));
-        setWizPinError("");
-      },
-      className: "w-full p-3 border border-sakura-100 rounded-xl text-center font-mono text-xl font-bold tracking-widest outline-none focus:ring-2 focus:ring-sakura-300"
-    }
-  )), wizPinError && /* @__PURE__ */ React.createElement("p", { className: "text-sakura-600 text-xs text-center font-semibold" }, wizPinError), /* @__PURE__ */ React.createElement("div", { className: "space-y-2 pt-1" }, /* @__PURE__ */ React.createElement(
-    "button",
-    {
-      type: "submit",
-      className: "w-full py-3 bg-sakura-400 hover:bg-sakura-500 text-white font-semibold rounded-2xl text-sm shadow-sm transition"
-    },
-    wizPin ? lang === "zh" ? "\u5132\u5B58 PIN \u78BC\u4E26\u5B8C\u6210\u8A2D\u5B9A \u2192" : "Save PIN & Continue \u2192" : lang === "zh" ? "\u7565\u904E PIN \u78BC\u4E26\u5B8C\u6210 \u2192" : "Skip PIN & Continue \u2192"
-  ), /* @__PURE__ */ React.createElement(
-    "button",
-    {
-      type: "button",
-      onClick: () => setStep("wizard_member"),
-      className: "w-full py-2 text-slate-500 text-xs"
-    },
-    "\u2190 ",
-    lang === "zh" ? "\u8FD4\u56DE\u65B0\u589E\u66F4\u591A\u6210\u54E1" : "Back to Member Setup"
-  ))), step === "wizard_complete" && /* @__PURE__ */ React.createElement("div", { className: "space-y-4 text-center py-2" }, /* @__PURE__ */ React.createElement("div", { className: "w-16 h-16 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mx-auto shadow-xs" }, /* @__PURE__ */ React.createElement(Icon, { name: "CheckCircle2", className: "w-9 h-9" })), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h3", { className: "font-bold text-slate-900 text-base" }, lang === "zh" ? "\u8A2D\u5B9A\u5B8C\u6210\uFF01\u6B61\u8FCE\u4F7F\u7528 FamCare" : "Setup Complete! Welcome to FamCare"), /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-500 mt-1 leading-relaxed" }, lang === "zh" ? "\u5BB6\u5EAD\u5065\u5EB7\u6A94\u6848\u5DF2\u6E96\u5099\u5C31\u7DD2\uFF0C\u73FE\u5728\u53EF\u4EE5\u958B\u59CB\u8A18\u9304\u9AD4\u6EAB\u3001\u75C7\u72C0\u8207\u7528\u85E5\u5B89\u6392\u3002" : "Your family health profiles are ready. You can now start tracking vitals, symptoms, and medicines.")), /* @__PURE__ */ React.createElement("div", { className: "bg-sakura-50/70 border border-sakura-200 rounded-2xl p-3.5 text-left space-y-2" }, /* @__PURE__ */ React.createElement("p", { className: "text-[11px] font-bold text-sakura-700" }, lang === "zh" ? `\u5DF2\u5EFA\u7ACB ${createdMembers.length} \u4F4D\u5BB6\u5EAD\u6210\u54E1` : `${createdMembers.length} Family Member(s) Created`), /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap gap-1.5" }, createdMembers.map((m) => /* @__PURE__ */ React.createElement("span", { key: m.id, className: "inline-flex items-center gap-1.5 bg-white border border-sakura-200 px-2.5 py-1 rounded-full text-xs font-semibold text-slate-800" }, /* @__PURE__ */ React.createElement("span", { className: `w-5 h-5 rounded-full ${m.avatarBg} flex items-center justify-center text-xs` }, m.avatarEmoji), m.name))), /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-slate-600 pt-1 border-t border-sakura-100" }, wizPinSaved ? lang === "zh" ? "\u{1F512} \u5DF2\u555F\u7528 6 \u4F4D\u6578\u5B89\u5168 PIN \u78BC\u9632\u8B77" : "\u{1F512} 6-digit Security PIN enabled" : lang === "zh" ? "\u{1F513} \u672A\u8A2D\u5B9A PIN \u78BC\uFF08\u96A8\u6642\u53EF\u5728\u8A2D\u5B9A\u9801\u555F\u7528\uFF09" : "\u{1F513} No PIN set (can be enabled anytime in Settings)")), /* @__PURE__ */ React.createElement(
-    "button",
-    {
-      type: "button",
-      onClick: () => finishOnboard(true),
-      className: "w-full py-3.5 bg-sakura-400 hover:bg-sakura-500 text-white font-semibold rounded-2xl text-sm shadow-sm transition"
-    },
-    t.onboardDone
-  )), step === "returning" && /* @__PURE__ */ React.createElement("div", { className: "space-y-3" }, /* @__PURE__ */ React.createElement(
-    "button",
-    {
-      type: "button",
-      onClick: () => {
-        onOpenImport();
-        finishOnboard(false);
-      },
-      className: "w-full bg-sakura-400 hover:bg-sakura-500 text-white font-semibold py-3 rounded-2xl text-sm shadow-sm flex items-center justify-center gap-2"
-    },
-    /* @__PURE__ */ React.createElement(Icon, { name: "Upload", className: "w-4 h-4" }),
-    t.onboardRecover
-  ), securityPin && /* @__PURE__ */ React.createElement(
-    "button",
-    {
-      type: "button",
-      onClick: () => {
-        onClearPin();
-      },
-      className: "w-full bg-white border border-sakura-200 text-slate-700 font-semibold py-3 rounded-2xl text-sm"
-    },
-    t.onboardForgotPin
-  ), /* @__PURE__ */ React.createElement(
-    "button",
-    {
-      type: "button",
-      onClick: () => {
-        onStartFresh();
-        finishOnboard(false);
-      },
-      className: "w-full bg-white border border-rose-200 text-rose-600 font-semibold py-3 rounded-2xl text-sm"
-    },
-    t.onboardStartFresh
-  ), /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => setStep("welcome"), className: "w-full text-xs text-slate-500 py-2" }, "\u2190 ", lang === "zh" ? "\u8FD4\u56DE" : "Back"))))));
+
+      step === "welcome" && !confirmWipe && /* @__PURE__ */ React.createElement(React.Fragment, null,
+        /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between bg-white rounded-2xl px-4 py-3 border border-sakura-100 shadow-sm" },
+          /* @__PURE__ */ React.createElement("span", { className: "text-[13px] font-semibold text-slate-600" }, t.onboardLang),
+          /* @__PURE__ */ React.createElement("div", { className: "flex gap-1 bg-[#FAF6F0] rounded-xl p-1 border border-sakura-100" },
+            /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => setLang("en"), className: `px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${lang === "en" ? "bg-sakura-400 text-white shadow-sm" : "text-slate-500"}` }, "EN"),
+            /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => setLang("zh"), className: `px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${lang === "zh" ? "bg-sakura-400 text-white shadow-sm" : "text-slate-500"}` }, "中")
+          )
+        ),
+        /* @__PURE__ */ React.createElement("div", { className: "rounded-[22px] border border-sakura-100 overflow-hidden bg-white shadow-sm" },
+          /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => setShowUpdates(!showUpdates), className: "w-full flex items-center justify-between px-4 py-3.5 text-left" },
+            /* @__PURE__ */ React.createElement("span", { className: "text-[13px] font-semibold text-slate-700" }, t.onboardUpdates),
+            /* @__PURE__ */ React.createElement(Icon, { name: "ChevronRight", className: `w-4 h-4 text-slate-400 transition ${showUpdates ? "rotate-90" : ""}` })
+          ),
+          showUpdates && /* @__PURE__ */ React.createElement("div", { className: "px-4 pb-4 text-[12px] text-slate-600 space-y-1.5 border-t border-sakura-50" },
+            lang === "zh"
+              ? /* @__PURE__ */ React.createElement(React.Fragment, null,
+                  /* @__PURE__ */ React.createElement("p", null, "• 嬰幼兒照顧、藥物按劑追蹤"),
+                  /* @__PURE__ */ React.createElement("p", null, "• 離線 PWA、JSON 備份、6 位 PIN"),
+                  /* @__PURE__ */ React.createElement("p", null, "• 桃粉 × 檜木溫暖色調")
+                )
+              : /* @__PURE__ */ React.createElement(React.Fragment, null,
+                  /* @__PURE__ */ React.createElement("p", null, "• Childcare & dose-level medicines"),
+                  /* @__PURE__ */ React.createElement("p", null, "• Offline PWA, JSON backup, 6-digit PIN"),
+                  /* @__PURE__ */ React.createElement("p", null, "• Peach & hinoki warm palette")
+                )
+          )
+        ),
+        /* @__PURE__ */ React.createElement("div", { className: "space-y-2.5 pt-1" },
+          primaryBtn(t.onboardNewUser, { onClick: handleClickNewUser }),
+          /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => setStep("returning"), className: "w-full min-h-[48px] rounded-2xl bg-white border border-sakura-200 text-slate-700 text-[14px] font-semibold shadow-sm" }, t.onboardReturning),
+          /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => { onStartTrial(); finishOnboard(true); }, className: "w-full min-h-[48px] rounded-2xl bg-white border border-emerald-200 text-emerald-700 text-[14px] font-semibold" }, t.onboardTrial)
+        ),
+        hasExistingData && /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => finishOnboard(false), className: "w-full text-[12px] text-slate-500 py-2 underline" }, t.onboardContinue)
+      ),
+
+      step === "welcome" && confirmWipe && /* @__PURE__ */ React.createElement("div", { className: "space-y-4 text-center py-4" },
+        /* @__PURE__ */ React.createElement("div", { className: "w-16 h-16 rounded-3xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center mx-auto" }, /* @__PURE__ */ React.createElement(Icon, { name: "AlertTriangle", className: "w-8 h-8" })),
+        /* @__PURE__ */ React.createElement("h3", { className: "font-bold text-slate-900 text-lg" }, lang === "zh" ? "清除現有資料？" : "Wipe existing data?"),
+        /* @__PURE__ */ React.createElement("p", { className: "text-[13px] text-slate-600 leading-relaxed px-2" }, lang === "zh" ? "將清除所有成員、個案、用藥與 PIN，並重新開始設定。" : "This erases all members, cases, medicines, and PIN, then restarts setup."),
+        /* @__PURE__ */ React.createElement("div", { className: "flex gap-2.5" },
+          /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => setConfirmWipe(false), className: "flex-1 min-h-[48px] rounded-2xl border border-slate-200 text-[13px] font-semibold text-slate-600 bg-white" }, lang === "zh" ? "取消" : "Cancel"),
+          /* @__PURE__ */ React.createElement("button", { type: "button", onClick: startNewSetupFlow, className: "flex-1 min-h-[48px] rounded-2xl bg-sakura-400 text-white text-[13px] font-semibold" }, lang === "zh" ? "確認清除" : "Wipe & continue")
+        )
+      ),
+
+      step === "limits" && /* @__PURE__ */ React.createElement("div", { className: "space-y-4" },
+        backBtn("welcome"),
+        /* @__PURE__ */ React.createElement("div", { className: "rounded-[22px] border border-amber-200/80 bg-amber-50/70 p-4 space-y-2.5" },
+          /* @__PURE__ */ React.createElement("h3", { className: "text-[15px] font-bold text-amber-950 flex items-center gap-2" }, /* @__PURE__ */ React.createElement(Icon, { name: "AlertCircle", className: "w-5 h-5" }), t.onboardLimits),
+          /* @__PURE__ */ React.createElement("ul", { className: "text-[12px] text-amber-950/80 space-y-2 list-disc pl-4 leading-relaxed" },
+            /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "僅供個人／家庭非商業紀錄，並非醫療器材或健康產品。" : "Personal / family non-commercial logging only. Not a medical device."),
+            /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "不可用於診斷或臨床決策；有需要請尋求專業意見。" : "Not for diagnosis or clinical decisions. Seek professional care when needed."),
+            /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "資料主要存於本機；請定期匯出 JSON 備份。" : "Data stays on device; export JSON backups regularly."),
+            /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "設計者（Mr H）不對使用後果承擔責任。" : "Designer (Mr H) is not liable for outcomes from use.")
+          )
+        ),
+        /* @__PURE__ */ React.createElement("div", { className: "flex gap-2.5 pt-1" },
+          /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => setStep("welcome"), className: "flex-1 min-h-[52px] rounded-2xl border border-slate-200 bg-white text-slate-600 text-[13px] font-semibold" }, lang === "zh" ? "不同意" : "Disagree"),
+          primaryBtn(lang === "zh" ? "我了解，繼續" : "I understand", { onClick: () => setStep("wizard_account") })
+        )
+      ),
+
+      step === "wizard_account" && /* @__PURE__ */ React.createElement("form", { onSubmit: handleAccountSubmit, className: "space-y-4" },
+        backBtn("limits"),
+        /* @__PURE__ */ React.createElement("div", { className: "rounded-2xl bg-white border border-sakura-100 px-4 py-3 shadow-sm" },
+          /* @__PURE__ */ React.createElement("p", { className: "text-[13px] font-semibold text-sakura-800" }, lang === "zh" ? "必填：建立您的帳戶（第一位成員）" : "Required: create your account (first member)"),
+          /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-slate-500 mt-1" }, lang === "zh" ? "建議以「本人」作為主要使用者。" : "Use “Self” as the primary user.")
+        ),
+        /* @__PURE__ */ React.createElement("div", { className: "rounded-[22px] bg-white border border-sakura-100 p-4 space-y-4 shadow-sm" }, memberFields()),
+        primaryBtn(lang === "zh" ? "儲存並繼續" : "Save & continue", { type: "submit" })
+      ),
+
+      
+      step === "wizard_pin" && /* @__PURE__ */ React.createElement("form", { onSubmit: handlePinSubmit, className: "space-y-4" },
+        backBtn("wizard_account"),
+        /* @__PURE__ */ React.createElement("div", { className: "rounded-2xl bg-white border border-sakura-100 px-4 py-3 shadow-sm" },
+          /* @__PURE__ */ React.createElement("p", { className: "text-[13px] font-semibold text-slate-800" }, lang === "zh" ? "安全 PIN（可選）" : "Security PIN (optional)"),
+          /* @__PURE__ */ React.createElement("p", { className: "text-[12px] text-slate-500 mt-1 leading-relaxed" }, lang === "zh" ? "設定 6 位數字 PIN 以保護開啟應用與敏感操作。可略過，稍後在設定啟用。" : "Set a 6-digit PIN to protect app open and sensitive actions. Skip and enable later in Settings.")
+        ),
+        /* @__PURE__ */ React.createElement("div", { className: "rounded-[22px] bg-white border border-sakura-100 p-5 space-y-3 shadow-sm" },
+          /* @__PURE__ */ React.createElement("div", { className: "w-16 h-16 rounded-3xl bg-sakura-100 text-sakura-600 flex items-center justify-center mx-auto mb-1" }, /* @__PURE__ */ React.createElement(Icon, { name: "Lock", className: "w-7 h-7" })),
+          /* @__PURE__ */ React.createElement("input", { type: "password", inputMode: "numeric", maxLength: 6, placeholder: "••••••", value: wizPin, onChange: (e) => setWizPin(e.target.value.replace(/\D/g, "").slice(0, 6)), className: fieldCls + " text-center text-lg tracking-[0.4em]" }),
+          wizPin ? /* @__PURE__ */ React.createElement("input", { type: "password", inputMode: "numeric", maxLength: 6, placeholder: lang === "zh" ? "再次確認 PIN" : "Confirm PIN", value: wizConfirmPin, onChange: (e) => setWizConfirmPin(e.target.value.replace(/\D/g, "").slice(0, 6)), className: fieldCls + " text-center text-lg tracking-[0.4em]" }) : null,
+          wizPinError && /* @__PURE__ */ React.createElement("p", { className: "text-[12px] text-rose-600 font-semibold text-center" }, wizPinError)
+        ),
+        primaryBtn(lang === "zh" ? (wizPin ? "儲存 PIN 並繼續" : "繼續") : (wizPin ? "Save PIN & continue" : "Continue"), { type: "submit" }),
+        /* @__PURE__ */ React.createElement("button", { type: "button", onClick: skipPin, className: "w-full text-[12px] text-slate-500 py-2 underline" }, lang === "zh" ? "略過 PIN 設定" : "Skip PIN setup")
+      ),
+
+step === "wizard_member" && /* @__PURE__ */ React.createElement("form", { onSubmit: handleMemberContinue, className: "space-y-4" },
+        backBtn("wizard_pin"),
+        /* @__PURE__ */ React.createElement("div", { className: "rounded-2xl bg-emerald-50 border border-emerald-100 px-4 py-3" },
+          /* @__PURE__ */ React.createElement("p", { className: "text-[13px] font-semibold text-emerald-800" }, lang === "zh" ? "可選：新增其他家庭成員" : "Optional: add other family members"),
+          /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-slate-500 mt-1" }, lang === "zh" ? "可略過，稍後在設定新增。可連續新增多位。" : "Skip anytime. You can add multiple members here.")
+        ),
+        createdMembers.length > 0 && /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap gap-2" }, createdMembers.map((m) => /* @__PURE__ */ React.createElement("span", { key: m.id, className: "inline-flex items-center gap-2 bg-white border border-sakura-200 pl-1.5 pr-3 py-1.5 rounded-full text-[12px] font-semibold shadow-sm" }, /* @__PURE__ */ React.createElement("span", { className: `w-8 h-8 rounded-xl ${m.avatarBg} flex items-center justify-center text-base` }, m.avatarEmoji), m.name))),
+        /* @__PURE__ */ React.createElement("div", { className: "rounded-[22px] bg-white border border-sakura-100 p-4 space-y-4 shadow-sm" }, memberFields()),
+        /* @__PURE__ */ React.createElement("div", { className: "space-y-2.5" },
+          wizName.trim() && /* @__PURE__ */ React.createElement("button", { type: "button", onClick: handleAddAnotherMember, className: "w-full min-h-[48px] rounded-2xl border border-sakura-200 bg-white text-sakura-700 text-[13px] font-semibold" }, lang === "zh" ? "＋ 儲存並再新增一位" : "+ Save & add another"),
+          primaryBtn(lang === "zh" ? (wizName.trim() ? "儲存並完成" : "完成設定") : (wizName.trim() ? "Save & finish" : "Finish setup"), { type: "submit" }),
+          /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => setStep("wizard_complete"), className: "w-full text-[12px] text-slate-500 py-2 underline" }, lang === "zh" ? "略過，稍後再新增" : "Skip — add later")
+        )
+      ),
+
+      step === "wizard_complete" && /* @__PURE__ */ React.createElement("div", { className: "space-y-5 text-center py-4" },
+        /* @__PURE__ */ React.createElement("div", { className: "w-20 h-20 rounded-[28px] bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mx-auto text-4xl shadow-sm" }, "✓"),
+        /* @__PURE__ */ React.createElement("div", null,
+          /* @__PURE__ */ React.createElement("h3", { className: "font-bold text-slate-900 text-xl tracking-tight" }, lang === "zh" ? "設定完成" : "You're all set"),
+          /* @__PURE__ */ React.createElement("p", { className: "text-[13px] text-slate-600 mt-2 leading-relaxed px-2" }, lang === "zh" ? "家庭健康檔案已準備好。可以開始記錄體溫、症狀與用藥。" : "Your family profiles are ready. Start logging vitals, symptoms, and medicines.")
+        ),
+        /* @__PURE__ */ React.createElement("div", { className: "rounded-[22px] bg-white border border-sakura-100 p-4 text-left space-y-3 shadow-sm" },
+          /* @__PURE__ */ React.createElement("p", { className: "text-[12px] font-bold text-sakura-700" }, lang === "zh" ? `已建立 ${createdMembers.length} 位成員` : `${createdMembers.length} member(s) created`),
+          /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap gap-2" }, createdMembers.map((m) => /* @__PURE__ */ React.createElement("span", { key: m.id, className: "inline-flex items-center gap-2 bg-[#FAF6F0] border border-sakura-100 pl-1.5 pr-3 py-1.5 rounded-full text-[12px] font-semibold" }, /* @__PURE__ */ React.createElement("span", { className: `w-8 h-8 rounded-xl ${m.avatarBg} flex items-center justify-center text-base` }, m.avatarEmoji), m.name))),
+          /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-slate-500 pt-1 border-t border-sakura-50" }, wizPinSaved ? (lang === "zh" ? "🔒 已啟用 6 位 PIN" : "🔒 6-digit PIN enabled") : (lang === "zh" ? "🔓 未設定 PIN" : "🔓 No PIN set"))
+        ),
+        primaryBtn(lang === "zh" ? "開始使用並觀看導覽" : "Start with tutorial", { onClick: () => finishOnboard(true) }),
+        /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => finishOnboard(false), className: "w-full text-[12px] text-slate-500 py-2 underline" }, lang === "zh" ? "略過導覽，進入主頁" : "Skip tutorial — go to dashboard")
+      ),
+
+      step === "returning" && /* @__PURE__ */ React.createElement("div", { className: "space-y-3" },
+        backBtn("welcome"),
+        /* @__PURE__ */ React.createElement("p", { className: "text-[13px] text-slate-600 leading-relaxed" }, lang === "zh" ? "從 JSON 備份還原，或重設應用。" : "Restore from a JSON backup, or reset the app."),
+        primaryBtn(t.onboardRecover, { onClick: () => onOpenImport && onOpenImport() }),
+        securityPin && /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => onClearPin && onClearPin(), className: "w-full min-h-[48px] rounded-2xl bg-white border border-sakura-200 text-slate-700 text-[14px] font-semibold" }, t.onboardForgotPin),
+        /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => { onStartFresh && onStartFresh(); finishOnboard(false); }, className: "w-full min-h-[48px] rounded-2xl bg-white border border-rose-200 text-rose-600 text-[14px] font-semibold" }, t.onboardStartFresh)
+      )
+    )
+  ));
 }
+
+
 class ErrorBoundary extends Component {
   constructor(props) {
     super(props);
