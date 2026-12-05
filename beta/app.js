@@ -796,6 +796,13 @@ const TRANSLATIONS = {
     babyAddSleep: "Log sleep",
     babyGrowth: "Growth",
     babyAddGrowth: "Log growth",
+    babyQuickImport: "Quick Import (JSON)",
+    babyImportSuccess: "Imported {n} events",
+    babyImportFail: "Could not import file",
+    babyImportPreview: "Preview",
+    babyImportConfirm: "Import these events",
+    babyImportEmpty: "No valid events found in the file",
+    babyImportHint: "JSON array of feed / nappy / sleep events",
     babySleepStart: "Fell asleep",
     babySleepEnd: "Woke up",
     babyWeightKg: "Weight (kg)",
@@ -1095,6 +1102,13 @@ const TRANSLATIONS = {
     babyAddSleep: "\u8A18\u9304\u7761\u7720",
     babyGrowth: "\u751F\u9577",
     babyAddGrowth: "\u8A18\u9304\u751F\u9577",
+    babyQuickImport: "\u5FEB\u901F\u532F\u5165 (JSON)",
+    babyImportSuccess: "\u5DF2\u532F\u5165 {n} \u7B46\u7D00\u9304",
+    babyImportFail: "\u7121\u6CD5\u532F\u5165\u6A94\u6848",
+    babyImportPreview: "\u9810\u89BD",
+    babyImportConfirm: "\u78BA\u8A8D\u532F\u5165",
+    babyImportEmpty: "\u6A94\u6848\u4E2D\u6C92\u6709\u6709\u6548\u7D00\u9304",
+    babyImportHint: "JSON \u9663\u5217\uFF1A\u9935\u98DF / \u63DB\u7247 / \u7761\u7720",
     babySleepStart: "\u5165\u7761\u6642\u9593",
     babySleepEnd: "\u9192\u4F86\u6642\u9593",
     babyWeightKg: "\u9AD4\u91CD (kg)",
@@ -2712,6 +2726,7 @@ toastMessage && /* @__PURE__ */ React.createElement(
         setEditingMember(null);
         setIsAddMemberOpen(true);
       },
+      onOpenBabyCare: (id) => openBabyCare(id),
       onRecordIntake: handleToggleIntake,
       onSkipMed: handleSkipMed,
       onDoseAction: handleDoseAction,
@@ -3693,6 +3708,8 @@ function BabyCareView({
   const [editing, setEditing] = useState(null);
   const [detail, setDetail] = useState(null);
   const [monthCursor, setMonthCursor] = useState(() => dayStr.slice(0, 7));
+  const [importPreview, setImportPreview] = useState(null);
+  const importFileRef = React.useRef(null);
   const memberAge = getMemberAge(member);
   const isOlder = memberAge != null && memberAge >= 4;
   const memberEvents = useMemo(() => (events || []).filter((e) => e.memberId === member.id), [events, member.id]);
@@ -3856,6 +3873,113 @@ function BabyCareView({
     }
     setDayStr(getLocalDateString());
   };
+
+  const parseChildcareJsonImport = (raw) => {
+    const errors = [];
+    let list = [];
+    try {
+      const data = typeof raw === "string" ? JSON.parse(raw) : raw;
+      if (Array.isArray(data)) list = data;
+      else if (data && Array.isArray(data.babyEvents)) list = data.babyEvents;
+      else if (data && Array.isArray(data.events)) list = data.events;
+      else {
+        errors.push(lang === "zh" ? "JSON 必須是陣列或含 babyEvents 的物件" : "JSON must be an array or an object with babyEvents");
+        return { events: [], errors };
+      }
+    } catch (e) {
+      errors.push((lang === "zh" ? "JSON 解析失敗: " : "JSON parse error: ") + (e && e.message || String(e)));
+      return { events: [], errors };
+    }
+    const out = [];
+    list.forEach((row, idx) => {
+      if (!row || typeof row !== "object") {
+        errors.push("Row " + (idx + 1) + ": not an object");
+        return;
+      }
+      const type = String(row.type || "").toLowerCase().trim();
+      if (!["feed", "nappy", "sleep", "growth"].includes(type)) {
+        errors.push("Row " + (idx + 1) + ": invalid type '" + row.type + "'");
+        return;
+      }
+      const ev = {
+        memberId: row.memberId || member.id,
+        type,
+        notes: row.notes || row.note || ""
+      };
+      // timestamps
+      const toIso = (v) => {
+        if (!v) return null;
+        if (typeof v === "number") return new Date(v).toISOString();
+        const d = new Date(v);
+        return isNaN(d.getTime()) ? null : d.toISOString();
+      };
+      if (type === "sleep") {
+        const ss = toIso(row.sleepStart || row.start);
+        const se = toIso(row.sleepEnd || row.end);
+        if (!ss || !se) {
+          errors.push("Row " + (idx + 1) + ": sleep needs sleepStart & sleepEnd");
+          return;
+        }
+        ev.sleepStart = ss;
+        ev.sleepEnd = se;
+        ev.at = se;
+      } else {
+        const at = toIso(row.at || row.time || row.datetime || row.date);
+        if (!at) {
+          errors.push("Row " + (idx + 1) + ": missing at/time");
+          return;
+        }
+        ev.at = at;
+      }
+      if (type === "feed") {
+        ev.feedKind = row.feedKind || row.kind || "formula";
+        if (row.amountMl != null) ev.amountMl = Number(row.amountMl);
+        if (row.durationMin != null) ev.durationMin = Number(row.durationMin);
+        if (row.side) ev.side = row.side;
+        if (row.calories != null) ev.calories = Number(row.calories);
+        if (row.foodNote) ev.foodNote = row.foodNote;
+      } else if (type === "nappy") {
+        ev.wet = !!(row.wet === true || row.wet === "true" || row.wet === 1 || row.wet === "1");
+        ev.dirty = !!(row.dirty === true || row.dirty === "true" || row.dirty === 1 || row.dirty === "1");
+      } else if (type === "growth") {
+        if (row.weightKg != null) ev.weightKg = Number(row.weightKg);
+        if (row.heightCm != null) ev.heightCm = Number(row.heightCm);
+        if (row.headCm != null) ev.headCm = Number(row.headCm);
+      }
+      if (row.id) ev.id = String(row.id);
+      out.push(ev);
+    });
+    return { events: out, errors };
+  };
+
+  const handleImportFile = (file) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const text = e.target && e.target.result;
+      const result = parseChildcareJsonImport(text);
+      if (!result.events.length) {
+        setImportPreview({ events: [], errors: result.errors.length ? result.errors : [t.babyImportEmpty || "No valid events"] });
+        return;
+      }
+      setImportPreview(result);
+    };
+    reader.onerror = () => setImportPreview({ events: [], errors: [t.babyImportFail || "Could not read file"] });
+    reader.readAsText(file);
+  };
+
+  const confirmImport = () => {
+    if (!importPreview || !importPreview.events.length) return;
+    importPreview.events.forEach((ev) => onSave(ev));
+    const n = importPreview.events.length;
+    setImportPreview(null);
+    setDayStr(getLocalDateString());
+    // toast via parent if available — simple alert fallback
+    try {
+      // parent showToast is not passed; rely on onSave toasts
+    } catch (_) {}
+  };
+
   const previewText = feedCount || nappyCount || sleepCount ? lang === "zh" ? `${feedCount} ${isOlder ? "\u98F2\u98DF" : "\u9935\u54FA"} \xB7 ${nappyCount} ${isOlder ? "\u6392\u6CC4" : "\u63DB\u7247"}` + (sleepCount ? ` \xB7 ${sleepCount} \u7761\u7720` : "") : `${feedCount} ${isOlder ? "meals" : "feeds"} \xB7 ${nappyCount} ${isOlder ? "excretion" : "nappies"}` + (sleepCount ? ` \xB7 ${sleepCount} sleep` : "") : lang === "zh" ? "\u4ECA\u65E5\u5C1A\u7121\u7D00\u9304" : "No events today";
   const dateLabel = (() => {
     try {
@@ -3959,7 +4083,50 @@ function BabyCareView({
       className: "text-[11px] font-semibold px-2.5 py-1.5 rounded-full bg-white border border-[#C5D4A8] text-[#4A5730] hover:bg-[#E8EFD9] transition"
     },
     lab
-  )))), /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap gap-2 text-[10px] font-semibold text-slate-600" }, /* @__PURE__ */ React.createElement("span", { className: "inline-flex items-center gap-1" }, /* @__PURE__ */ React.createElement("span", { className: "w-2.5 h-2.5 rounded-full bg-[#8B9E6B]" }), t.babyLegendFeed), /* @__PURE__ */ React.createElement("span", { className: "inline-flex items-center gap-1" }, /* @__PURE__ */ React.createElement("span", { className: "w-2.5 h-2.5 rounded-full bg-sky-400" }), t.babyLegendWet), /* @__PURE__ */ React.createElement("span", { className: "inline-flex items-center gap-1" }, /* @__PURE__ */ React.createElement("span", { className: "w-2.5 h-2.5 rounded-full bg-amber-400" }), t.babyLegendDirty), /* @__PURE__ */ React.createElement("span", { className: "inline-flex items-center gap-1" }, /* @__PURE__ */ React.createElement("span", { className: "w-2.5 h-2.5 rounded-full bg-violet-400" }), t.babyLegendBoth), /* @__PURE__ */ React.createElement("span", { className: "inline-flex items-center gap-1" }, /* @__PURE__ */ React.createElement("span", { className: "w-2.5 h-2.5 rounded-full bg-indigo-400" }), t.babyLegendSleep), /* @__PURE__ */ React.createElement("span", { className: "inline-flex items-center gap-1" }, /* @__PURE__ */ React.createElement("span", { className: "w-2.5 h-2.5 rounded-full bg-emerald-500" }), t.babyLegendGrowth)), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 gap-2" }, /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => openCreate("feed"), className: "min-h-[44px] bg-[#A8C686] hover:bg-[#8B9E6B] text-[#3D4828] font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm border border-[#8B9E6B]" }, /* @__PURE__ */ React.createElement(Icon, { name: "Plus", className: "w-4 h-4" }), isOlder ? t.babyAddFeed : t.babyAddFeedBaby || t.babyAddFeed), /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => openCreate("nappy"), className: "min-h-[44px] bg-[#B8D4E8] hover:bg-[#9BBFD9] text-[#2F4A5C] font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm border border-[#8FB4CC]" }, /* @__PURE__ */ React.createElement(Icon, { name: "Plus", className: "w-4 h-4" }), isOlder ? t.babyAddNappy : t.babyAddNappyBaby || t.babyAddNappy), /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => openCreate("sleep"), className: "min-h-[44px] bg-[#C5B8E0] hover:bg-[#B0A0D4] text-[#3D3560] font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm border border-[#A898C8]" }, /* @__PURE__ */ React.createElement(Icon, { name: "Plus", className: "w-4 h-4" }), t.babyAddSleep), /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => openCreate("growth"), className: "min-h-[44px] bg-[#E8C9A0] hover:bg-[#D4B48A] text-[#5C4520] font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm border border-[#C9A87A]" }, /* @__PURE__ */ React.createElement(Icon, { name: "Plus", className: "w-4 h-4" }), t.babyAddGrowth)), /* @__PURE__ */ React.createElement("div", { className: "bg-white rounded-2xl border border-[#C5D4A8] p-4 shadow-sm" }, /* @__PURE__ */ React.createElement("h3", { className: "text-sm font-bold text-slate-800 mb-3 flex items-center gap-2" }, /* @__PURE__ */ React.createElement(Icon, { name: "Activity", className: "w-4 h-4 text-[#8B9E6B]" }), lang === "zh" ? "\u7576\u65E5\u6642\u9593\u8EF8" : "Day timeline", " (", dayEvents.length, ")"), /* @__PURE__ */ React.createElement(
+  )))), /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap gap-2 text-[10px] font-semibold text-slate-600" }, /* @__PURE__ */ React.createElement("span", { className: "inline-flex items-center gap-1" }, /* @__PURE__ */ React.createElement("span", { className: "w-2.5 h-2.5 rounded-full bg-[#8B9E6B]" }), t.babyLegendFeed), /* @__PURE__ */ React.createElement("span", { className: "inline-flex items-center gap-1" }, /* @__PURE__ */ React.createElement("span", { className: "w-2.5 h-2.5 rounded-full bg-sky-400" }), t.babyLegendWet), /* @__PURE__ */ React.createElement("span", { className: "inline-flex items-center gap-1" }, /* @__PURE__ */ React.createElement("span", { className: "w-2.5 h-2.5 rounded-full bg-amber-400" }), t.babyLegendDirty), /* @__PURE__ */ React.createElement("span", { className: "inline-flex items-center gap-1" }, /* @__PURE__ */ React.createElement("span", { className: "w-2.5 h-2.5 rounded-full bg-violet-400" }), t.babyLegendBoth), /* @__PURE__ */ React.createElement("span", { className: "inline-flex items-center gap-1" }, /* @__PURE__ */ React.createElement("span", { className: "w-2.5 h-2.5 rounded-full bg-indigo-400" }), t.babyLegendSleep), /* @__PURE__ */ React.createElement("span", { className: "inline-flex items-center gap-1" }, /* @__PURE__ */ React.createElement("span", { className: "w-2.5 h-2.5 rounded-full bg-emerald-500" }), t.babyLegendGrowth)), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 gap-2" }, /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => openCreate("feed"), className: "min-h-[44px] bg-[#A8C686] hover:bg-[#8B9E6B] text-[#3D4828] font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm border border-[#8B9E6B]" }, /* @__PURE__ */ React.createElement(Icon, { name: "Plus", className: "w-4 h-4" }), isOlder ? t.babyAddFeed : t.babyAddFeedBaby || t.babyAddFeed), /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => openCreate("nappy"), className: "min-h-[44px] bg-[#B8D4E8] hover:bg-[#9BBFD9] text-[#2F4A5C] font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm border border-[#8FB4CC]" }, /* @__PURE__ */ React.createElement(Icon, { name: "Plus", className: "w-4 h-4" }), isOlder ? t.babyAddNappy : t.babyAddNappyBaby || t.babyAddNappy), /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => openCreate("sleep"), className: "min-h-[44px] bg-[#C5B8E0] hover:bg-[#B0A0D4] text-[#3D3560] font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm border border-[#A898C8]" }, /* @__PURE__ */ React.createElement(Icon, { name: "Plus", className: "w-4 h-4" }), t.babyAddSleep), /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => openCreate("growth"), className: "min-h-[44px] bg-[#E8C9A0] hover:bg-[#D4B48A] text-[#5C4520] font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm border border-[#C9A87A]" }, /* @__PURE__ */ React.createElement(Icon, { name: "Plus", className: "w-4 h-4" }), t.babyAddGrowth)), /* @__PURE__ */ React.createElement("div", { className: "flex flex-col gap-2" },
+    /* @__PURE__ */ React.createElement("input", {
+      ref: importFileRef,
+      type: "file",
+      accept: "application/json,.json",
+      className: "hidden",
+      onChange: (e) => {
+        const f = e.target.files && e.target.files[0];
+        if (f) handleImportFile(f);
+        e.target.value = "";
+      }
+    }),
+    /* @__PURE__ */ React.createElement("button", {
+      type: "button",
+      onClick: () => importFileRef.current && importFileRef.current.click(),
+      className: "min-h-[40px] w-full bg-white hover:bg-[#F3F6EB] text-[#3D4828] font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm border border-[#C5D4A8]"
+    }, /* @__PURE__ */ React.createElement(Icon, { name: "Download", className: "w-4 h-4" }), t.babyQuickImport || "Quick Import (JSON)"),
+    /* @__PURE__ */ React.createElement("p", { className: "text-[10px] text-center text-slate-400" }, t.babyImportHint || "JSON array of feed / nappy / sleep events")
+  ), importPreview && /* @__PURE__ */ React.createElement("div", { className: "fixed inset-0 z-[80] bg-slate-900/50 flex items-end sm:items-center justify-center p-4", onClick: () => setImportPreview(null) },
+    /* @__PURE__ */ React.createElement("div", { className: "bg-white rounded-2xl shadow-xl max-w-md w-full p-4 space-y-3 max-h-[80vh] overflow-y-auto", onClick: (e) => e.stopPropagation() },
+      /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between" },
+        /* @__PURE__ */ React.createElement("h3", { className: "font-bold text-slate-800 text-sm" }, t.babyImportPreview || "Preview"),
+        /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => setImportPreview(null), className: "p-1 text-slate-400" }, /* @__PURE__ */ React.createElement(Icon, { name: "X", className: "w-4 h-4" }))
+      ),
+      importPreview.errors && importPreview.errors.length > 0 && /* @__PURE__ */ React.createElement("div", { className: "rounded-xl bg-amber-50 border border-amber-200 p-2 text-[11px] text-amber-800 space-y-0.5" },
+        importPreview.errors.slice(0, 8).map((err, i) => /* @__PURE__ */ React.createElement("p", { key: i }, err))
+      ),
+      importPreview.events.length === 0
+        ? /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-500 text-center py-4" }, t.babyImportEmpty || "No valid events")
+        : /* @__PURE__ */ React.createElement("div", { className: "space-y-1.5" },
+            /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-600" }, (t.babyImportSuccess || "Imported {n} events").replace("{n}", String(importPreview.events.length)).replace("Imported", "Will import")),
+            importPreview.events.slice(0, 12).map((ev, i) => /* @__PURE__ */ React.createElement("div", { key: i, className: "text-[11px] flex justify-between gap-2 rounded-lg bg-[#F3F6EB] px-2 py-1.5" },
+              /* @__PURE__ */ React.createElement("span", { className: "font-semibold text-[#3D4828]" }, ev.type),
+              /* @__PURE__ */ React.createElement("span", { className: "text-slate-500 truncate" }, ev.type === "sleep" ? (ev.sleepStart || "").slice(0, 16) + " → " + (ev.sleepEnd || "").slice(11, 16) : (ev.at || "").slice(0, 16))
+            )),
+            importPreview.events.length > 12 && /* @__PURE__ */ React.createElement("p", { className: "text-[10px] text-slate-400 text-center" }, "+", importPreview.events.length - 12, " more")
+          ),
+      importPreview.events.length > 0 && /* @__PURE__ */ React.createElement("button", {
+        type: "button",
+        onClick: confirmImport,
+        className: "w-full min-h-[44px] bg-[#7A8F58] hover:bg-[#5C6B3A] text-white font-semibold text-sm rounded-xl"
+      }, t.babyImportConfirm || "Import these events")
+    )
+  ), /* @__PURE__ */ React.createElement("div", { className: "bg-white rounded-2xl border border-[#C5D4A8] p-4 shadow-sm" }, /* @__PURE__ */ React.createElement("h3", { className: "text-sm font-bold text-slate-800 mb-3 flex items-center gap-2" }, /* @__PURE__ */ React.createElement(Icon, { name: "Activity", className: "w-4 h-4 text-[#8B9E6B]" }), lang === "zh" ? "\u7576\u65E5\u6642\u9593\u8EF8" : "Day timeline", " (", dayEvents.length, ")"), /* @__PURE__ */ React.createElement(
     TimelineList,
     {
       theme: "matcha",
@@ -4211,7 +4378,7 @@ function BabyEventForm({ type, memberId, memberAge, initial, onClose, onSave, t,
     }
   ), /* @__PURE__ */ React.createElement("button", { type: "button", onClick: addCustomTag, className: "min-h-[40px] px-3 rounded-xl bg-[#E8EFD9] text-[#5C6B3A] border border-[#C5D4A8] text-xs font-semibold" }, t.babyAddTag)))), type === "sleep" && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("label", { className: "block text-xs font-semibold text-slate-600" }, t.babySleepStart, /* @__PURE__ */ React.createElement("input", { type: "datetime-local", value: sleepStart, onChange: (e) => setSleepStart(e.target.value), className: "mt-1 w-full border border-[#C5D4A8] rounded-xl px-3 py-2 text-sm", required: true })), /* @__PURE__ */ React.createElement("label", { className: "block text-xs font-semibold text-slate-600" }, t.babySleepEnd, /* @__PURE__ */ React.createElement("input", { type: "datetime-local", value: sleepEnd, onChange: (e) => setSleepEnd(e.target.value), className: "mt-1 w-full border border-[#C5D4A8] rounded-xl px-3 py-2 text-sm", required: true }))), type === "growth" && /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-1 gap-2" }, /* @__PURE__ */ React.createElement("label", { className: "block text-xs font-semibold text-slate-600" }, t.babyWeightKg, /* @__PURE__ */ React.createElement("input", { type: "number", min: "0", step: "0.01", value: weightKg, onChange: (e) => setWeightKg(e.target.value), className: "mt-1 w-full border border-[#C5D4A8] rounded-xl px-3 py-2 text-sm", placeholder: "e.g. 24.5" })), /* @__PURE__ */ React.createElement("label", { className: "block text-xs font-semibold text-slate-600" }, t.babyHeightCm, /* @__PURE__ */ React.createElement("input", { type: "number", min: "0", step: "0.1", value: heightCm, onChange: (e) => setHeightCm(e.target.value), className: "mt-1 w-full border border-[#C5D4A8] rounded-xl px-3 py-2 text-sm", placeholder: "e.g. 125" })), !isOlder && /* @__PURE__ */ React.createElement("label", { className: "block text-xs font-semibold text-slate-600" }, t.babyHeadCm, /* @__PURE__ */ React.createElement("input", { type: "number", min: "0", step: "0.1", value: headCm, onChange: (e) => setHeadCm(e.target.value), className: "mt-1 w-full border border-[#C5D4A8] rounded-xl px-3 py-2 text-sm", placeholder: "e.g. 48" }))), /* @__PURE__ */ React.createElement("label", { className: "block text-xs font-semibold text-slate-600" }, lang === "zh" ? "\u5099\u8A3B" : "Notes", /* @__PURE__ */ React.createElement("input", { type: "text", value: notes, onChange: (e) => setNotes(e.target.value), className: "mt-1 w-full border border-[#C5D4A8] rounded-xl px-3 py-2 text-sm" })), /* @__PURE__ */ React.createElement("button", { type: "submit", className: "w-full min-h-[44px] bg-[#7A8F58] hover:bg-[#5C6B3A] text-white font-semibold text-sm rounded-xl" }, t.babySaveEvent)));
 }
-function FamilyOverview({ family, cases, medicines, logs, babyEvents, lastDataModified, onOpenMember, onOpenAddMember, onRecordIntake, onSkipMed, onDoseAction, formatTemp, t, lang }) {
+function FamilyOverview({ family, cases, medicines, logs, babyEvents, lastDataModified, onOpenMember, onOpenAddMember, onOpenBabyCare, onRecordIntake, onSkipMed, onDoseAction, formatTemp, t, lang }) {
   const todayStr = getLocalDateString();
   if (!family || family.length === 0) {
     return /* @__PURE__ */ React.createElement("div", { className: "bg-white rounded-3xl p-10 border border-sakura-100 text-center space-y-5 shadow-sm my-6" }, /* @__PURE__ */ React.createElement("div", { className: "w-20 h-20 bg-sakura-50 text-sakura-400 rounded-full flex items-center justify-center mx-auto shadow-inner text-3xl" }, "\u{1F468}\u200D\u{1F469}\u200D\u{1F467}"), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h3", { className: "font-bold text-slate-800 text-lg" }, t.noMembersYet), /* @__PURE__ */ React.createElement("p", { className: "text-sm text-slate-500 max-w-sm mx-auto mt-2" }, t.noMembersDesc)), /* @__PURE__ */ React.createElement("button", { onClick: onOpenAddMember, className: "bg-sakura-400 hover:bg-sakura-500 text-white font-semibold px-5 py-3 rounded-2xl text-sm inline-flex items-center gap-2 shadow-sm" }, /* @__PURE__ */ React.createElement(Icon, { name: "Plus", className: "w-4 h-4" }), t.addMember));
@@ -4296,7 +4463,7 @@ function FamilyOverview({ family, cases, medicines, logs, babyEvents, lastDataMo
       /* @__PURE__ */ React.createElement("div", { className: "flex-1 min-h-[3.25rem] flex flex-col justify-start" }, isChildcareMember(mem, babyEvents) ? (() => {
         const sum = getChildcareTodaySummary(mem, babyEvents, lang);
         const lastG = (babyEvents || []).filter((e) => e.memberId === mem.id && e.type === "growth").sort((a, b) => new Date(b.at) - new Date(a.at))[0];
-        return /* @__PURE__ */ React.createElement("div", { className: "rounded-2xl p-3 border border-[#C5D4A8] bg-gradient-to-r from-[#E8EFD9] to-[#F3F6EB] space-y-1" }, /* @__PURE__ */ React.createElement("p", { className: "text-[10px] font-bold uppercase tracking-wide text-[#6B7D4A] flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("span", null, sum.isOlder ? "\u{1F37D}\uFE0F" : "\u{1F37C}"), t.babyCare, /* @__PURE__ */ React.createElement("span", { className: "font-semibold normal-case tracking-normal text-[#8B9E6B]" }, sum.isOlder ? lang === "zh" ? "4\u201319 \u6B72" : "4\u201319" : lang === "zh" ? "0\u20133 \u6B72" : "0\u20133")), /* @__PURE__ */ React.createElement("p", { className: "text-xs font-semibold text-[#3D4828]" }, sum.text), lastG && /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-[#5C6B3A]" }, lang === "zh" ? "\u6700\u8FD1\u751F\u9577" : "Latest growth", ":", " ", [lastG.weightKg != null ? lastG.weightKg + " kg" : null, lastG.heightCm != null ? lastG.heightCm + " cm" : null].filter(Boolean).join(" \xB7 ") || "\u2014"));
+        return /* @__PURE__ */ React.createElement("button", { type: "button", onClick: (e) => { e.stopPropagation(); if (onOpenBabyCare) onOpenBabyCare(mem.id); }, className: "w-full text-left rounded-2xl p-3 border border-[#C5D4A8] bg-gradient-to-r from-[#E8EFD9] to-[#F3F6EB] space-y-1 hover:ring-2 hover:ring-[#8B9E6B]/50 transition tap-scale" }, /* @__PURE__ */ React.createElement("p", { className: "text-[10px] font-bold uppercase tracking-wide text-[#6B7D4A] flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("span", null, sum.isOlder ? "\u{1F37D}\uFE0F" : "\u{1F37C}"), t.babyCare, /* @__PURE__ */ React.createElement("span", { className: "font-semibold normal-case tracking-normal text-[#8B9E6B]" }, sum.isOlder ? lang === "zh" ? "4\u201319 \u6B72" : "4\u201319" : lang === "zh" ? "0\u20133 \u6B72" : "0\u20133")), /* @__PURE__ */ React.createElement("p", { className: "text-xs font-semibold text-[#3D4828]" }, sum.text), lastG && /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-[#5C6B3A]" }, lang === "zh" ? "\u6700\u8FD1\u751F\u9577" : "Latest growth", ":", " ", [lastG.weightKg != null ? lastG.weightKg + " kg" : null, lastG.heightCm != null ? lastG.heightCm + " cm" : null].filter(Boolean).join(" \xB7 ") || "\u2014"));
       })() : /* @__PURE__ */ React.createElement("div", { className: "rounded-2xl p-3 border border-transparent min-h-[3.25rem]", "aria-hidden": true })),
       /* @__PURE__ */ React.createElement("div", { className: `mt-auto shrink-0 rounded-2xl p-3 space-y-1.5 border ${dueMeds.length ? "bg-sakura-100/80 border-sakura-300" : "bg-sakura-50/60 border-sakura-100"}` }, /* @__PURE__ */ React.createElement("p", { className: "text-[10px] font-bold uppercase tracking-wide text-sakura-600" }, lang === "zh" ? "\u4E0B\u4E00\u6B21\u670D\u85E5" : "Next medicine"), nextMed ? /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-700 font-medium" }, nextMed.name, nextMed.dosage ? /* @__PURE__ */ React.createElement("span", { className: "text-slate-400" }, " \xB7 ", nextMed.dosage) : null, nextMed.time ? /* @__PURE__ */ React.createElement("span", { className: "text-sakura-600 font-mono ml-1" }, nextMed.time) : null, nextMed.isLate ? /* @__PURE__ */ React.createElement("span", { className: "ml-1 text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded-full bg-amber-500 text-white" }, lang === "zh" ? "\u9072\u5230" : "Late") : null, dueMeds.length > 1 ? /* @__PURE__ */ React.createElement("span", { className: "block text-[10px] text-slate-400 mt-0.5" }, lang === "zh" ? `\u4ECA\u65E5\u5C1A\u9918 ${dueMeds.length} \u5291` : `${dueMeds.length} doses left today`) : null) : /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-400 italic" }, lang === "zh" ? "\u4ECA\u65E5\u7121\u9700\u670D\u85E5" : "No medicine due today")),
       active.length > 0 && /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap gap-1" }, active.slice(0, 3).map((c) => /* @__PURE__ */ React.createElement("span", { key: c.id, className: "text-[10px] bg-amber-50 text-amber-800 border border-amber-100 px-2 py-0.5 rounded-xl break-words leading-snug max-w-full" }, c.title)))
