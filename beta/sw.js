@@ -1,5 +1,5 @@
-/* FamCare Service Worker v4.15.0 — network-first shell, reliable updates */
-const CACHE = 'famcare-v4.15.0';
+/* FamCare Service Worker v4.13.0 — network-first shell, reliable updates */
+const CACHE = 'famcare-v4.13.0';
 const LOCAL_CORE = [
   './',
   './index.html',
