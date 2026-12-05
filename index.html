@@ -91,7 +91,8 @@
       -webkit-backdrop-filter: blur(10px);
     }
     .safe-pb {
-      padding-bottom: calc(7.5rem + env(safe-area-inset-bottom, 0px)) !important;
+      /* Room for floating nav pill + home indicator */
+      padding-bottom: calc(6.75rem + env(safe-area-inset-bottom, 0px)) !important;
     }
     @media (min-width: 1024px) {
       .safe-pb { padding-bottom: 2rem !important; }
@@ -99,6 +100,50 @@
     .safe-nav {
       padding-bottom: max(0.65rem, env(safe-area-inset-bottom, 0px));
       z-index: 45;
+    }
+    /* Floating bottom navigation */
+    .fam-float-nav {
+      pointer-events: none; /* let outer nav not block; re-enable on bar */
+    }
+    .fam-float-nav > * {
+      pointer-events: auto;
+    }
+    .fam-float-nav button {
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+    @supports ((-webkit-backdrop-filter: blur(20px)) or (backdrop-filter: blur(20px))) {
+      .fam-float-nav > div {
+        -webkit-backdrop-filter: saturate(1.4) blur(20px);
+        backdrop-filter: saturate(1.4) blur(20px);
+      }
+    }
+    /* Floating vertical nav — tablet / PC */
+    .fam-float-nav-v {
+      pointer-events: none;
+    }
+    .fam-float-nav-v > * {
+      pointer-events: auto;
+    }
+    .fam-float-nav-v button {
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+    @supports ((-webkit-backdrop-filter: blur(20px)) or (backdrop-filter: blur(20px))) {
+      .fam-float-nav-v > div {
+        -webkit-backdrop-filter: saturate(1.4) blur(20px);
+        backdrop-filter: saturate(1.4) blur(20px);
+      }
+    }
+    @media (min-width: 1024px) {
+      .safe-pb { padding-bottom: 2rem !important; }
+    }
+    /* line-clamp utility for clinical history on cards */
+    .line-clamp-2 {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
     }
     .modal-backdrop {
       padding-top: calc(env(safe-area-inset-top, 0px) + 0.75rem);
@@ -160,6 +205,6 @@
 <body class="bg-sakura-50 text-slate-800 antialiased">
   <div id="root"></div>
   <!-- Precompiled app (no Babel in browser) -->
-  <script src="./app.js?v=4.10.3"></script>
+  <script src="./app.js?v=4.13.0"></script>
 </body>
 </html>
