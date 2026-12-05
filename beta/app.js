@@ -1,8 +1,8 @@
 const { useState, useEffect, useMemo, Component, useRef } = React;
-const APP_VERSION = "v4.14.0";
+const APP_VERSION = "v4.15.0";
 const BUG_REPORT_FORM_URL = "";
 const APP_RELEASE_DATE = "2026-12-05";
-const APP_BUILD_ID = "bld-20261205-v4140";
+const APP_BUILD_ID = "bld-20261205-v4150";
 function hasValidTemp(val) {
   return val !== null && val !== void 0 && val !== "" && !isNaN(Number(val));
 }
@@ -708,7 +708,7 @@ async function migrateLocalStorageToIDB() {
 const SW_VERSION = "famcare-v4.4.3";
 function registerFamCareServiceWorker() {
   if (!("serviceWorker" in navigator)) return;
-  navigator.serviceWorker.register("./sw.js?v=4.14.0", { scope: "./" }).then((reg) => {
+  navigator.serviceWorker.register("./sw.js?v=4.15.0", { scope: "./" }).then((reg) => {
     console.log("FamCare SW registered", reg.scope);
     try { reg.update(); } catch (_) {}
   }).catch((err) => {
@@ -1598,7 +1598,12 @@ function App() {
   const [isAddMedOpen, setIsAddMedOpen] = useState(false);
   const [addMedCaseId, setAddMedCaseId] = useState(null);
   const [editingMed, setEditingMed] = useState(null);
-  const [viewingMed, setViewingMed] = useState(null);
+  const [viewingMedId, setViewingMedId] = useState(null);
+  const viewingMed = useMemo(() => {
+    if (!viewingMedId) return null;
+    const m = medicines.find((x) => x.id === viewingMedId);
+    return m ? ensureMedOutcomes(m) : null;
+  }, [viewingMedId, medicines]);
   const didAutoCheckRef = useRef(false);
   const [isAddMemberOpen, setIsAddMemberOpen] = useState(false);
   const [editingMember, setEditingMember] = useState(null);
@@ -1706,11 +1711,10 @@ function App() {
     idbSet("fam_health_last_modified", nowIso);
   }, [dbReady, dataHydrated, family, cases, logs, medicines, babyEvents]);
   useEffect(() => {
-    if (!viewingMed) return;
-    const latest = medicines.find((m) => m.id === viewingMed.id);
-    if (!latest) setViewingMed(null);
-    else if (latest !== viewingMed) setViewingMed(ensureMedOutcomes(latest));
-  }, [medicines, viewingMed]);
+    if (viewingMedId && !medicines.some((m) => m.id === viewingMedId)) {
+      setViewingMedId(null);
+    }
+  }, [medicines, viewingMedId]);
   useEffect(() => {
     if (!dbReady || !dataHydrated) return;
     idbSet("fam_health_autobackup", autoBackupEnabled);
@@ -2545,6 +2549,7 @@ ${c.doctorComments}
       onClick: () => {
         setActiveTab(item.id);
         setSelectedCaseId(null);
+        setViewingMedId(null);
         setShowBabyCare(false);
         setBabyCareMemberId(null);
         if (item.id === "dashboard") setDashboardFocus(null);
@@ -2656,7 +2661,7 @@ toastMessage && /* @__PURE__ */ React.createElement(
     },
     /* @__PURE__ */ React.createElement(Icon, { name: "CheckCircle2", className: "w-4 h-4 text-emerald-400 shrink-0" }),
     /* @__PURE__ */ React.createElement("span", { className: "leading-snug" }, toastMessage)
-  ), previewImage && /* @__PURE__ */ React.createElement("div", { className: "fixed inset-0 bg-slate-950/90 z-[70] flex items-center justify-center p-4", onClick: () => setPreviewImage(null) }, /* @__PURE__ */ React.createElement("div", { className: "relative max-w-3xl max-h-[90vh] overflow-hidden rounded-2xl" }, /* @__PURE__ */ React.createElement("img", { src: previewImage, alt: "Enlarged medical document", className: "max-w-full max-h-[85vh] object-contain rounded-xl" }), /* @__PURE__ */ React.createElement("button", { onClick: () => setPreviewImage(null), className: "absolute top-3 right-3 bg-slate-900/80 text-white p-2 rounded-full hover:bg-slate-800" }, /* @__PURE__ */ React.createElement(Icon, { name: "X", className: "w-5 h-5" })))), /* @__PURE__ */ React.createElement("main", { className: "w-full max-w-6xl lg:max-w-7xl mx-auto px-4 sm:px-6 py-6 pb-28 flex-1" }, !showBabyCare && activeTab === "dashboard" && showDashboardTip && /* @__PURE__ */ React.createElement("div", { className: "rounded-2xl border border-sakura-200 bg-gradient-to-r from-sakura-50 via-white to-sakura-50/70 p-3.5 flex items-start gap-3 shadow-sm mb-4" }, /* @__PURE__ */ React.createElement("div", { className: "w-10 h-10 rounded-xl bg-sakura-100 text-sakura-600 flex items-center justify-center shrink-0 text-lg" }, "\u{1F4A1}"), /* @__PURE__ */ React.createElement("div", { className: "flex-1 min-w-0" }, /* @__PURE__ */ React.createElement("p", { className: "text-xs font-semibold text-slate-800" }, lang === "zh" ? "\u4F7F\u7528\u63D0\u793A\u8207\u5C0E\u89BD" : "User Guide & Tips"), /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-slate-500 mt-0.5 leading-relaxed" }, lang === "zh" ? "\u60F3\u4E86\u89E3\u65B0\u529F\u80FD\u6216\u64CD\u4F5C\u6280\u5DE7\uFF1F\u53EF\u96A8\u6642\u524D\u5F80\u300C\u7CFB\u7D71\u8A2D\u5B9A\u300D\u4E2D\u7684\u4F7F\u7528\u8AAA\u660E\u67E5\u770B\u5B8C\u6574\u5C0E\u89BD\u6559\u5B78\u3002" : "Looking for a walkthrough of features and updates? Check out the user manual and guides in Settings."), /* @__PURE__ */ React.createElement(
+  ), previewImage && /* @__PURE__ */ React.createElement("div", { className: "fixed inset-0 bg-slate-950/90 z-[70] flex items-center justify-center p-4", onClick: () => setPreviewImage(null) }, /* @__PURE__ */ React.createElement("div", { className: "relative max-w-3xl max-h-[90vh] overflow-hidden rounded-2xl" }, /* @__PURE__ */ React.createElement("img", { src: previewImage, alt: "Enlarged medical document", className: "max-w-full max-h-[85vh] object-contain rounded-xl" }), /* @__PURE__ */ React.createElement("button", { onClick: () => setPreviewImage(null), className: "absolute top-3 right-3 bg-slate-900/80 text-white p-2 rounded-full hover:bg-slate-800" }, /* @__PURE__ */ React.createElement(Icon, { name: "X", className: "w-5 h-5" })))), /* @__PURE__ */ React.createElement("main", { className: "w-full max-w-6xl lg:max-w-[90rem] mx-auto px-4 sm:px-6 py-6 pb-28 flex-1" }, !showBabyCare && activeTab === "dashboard" && showDashboardTip && /* @__PURE__ */ React.createElement("div", { className: "rounded-2xl border border-sakura-200 bg-gradient-to-r from-sakura-50 via-white to-sakura-50/70 p-3.5 flex items-start gap-3 shadow-sm mb-4" }, /* @__PURE__ */ React.createElement("div", { className: "w-10 h-10 rounded-xl bg-sakura-100 text-sakura-600 flex items-center justify-center shrink-0 text-lg" }, "\u{1F4A1}"), /* @__PURE__ */ React.createElement("div", { className: "flex-1 min-w-0" }, /* @__PURE__ */ React.createElement("p", { className: "text-xs font-semibold text-slate-800" }, lang === "zh" ? "\u4F7F\u7528\u63D0\u793A\u8207\u5C0E\u89BD" : "User Guide & Tips"), /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-slate-500 mt-0.5 leading-relaxed" }, lang === "zh" ? "\u60F3\u4E86\u89E3\u65B0\u529F\u80FD\u6216\u64CD\u4F5C\u6280\u5DE7\uFF1F\u53EF\u96A8\u6642\u524D\u5F80\u300C\u7CFB\u7D71\u8A2D\u5B9A\u300D\u4E2D\u7684\u4F7F\u7528\u8AAA\u660E\u67E5\u770B\u5B8C\u6574\u5C0E\u89BD\u6559\u5B78\u3002" : "Looking for a walkthrough of features and updates? Check out the user manual and guides in Settings."), /* @__PURE__ */ React.createElement(
     "button",
     {
       type: "button",
@@ -2678,7 +2683,44 @@ toastMessage && /* @__PURE__ */ React.createElement(
       "aria-label": "Dismiss"
     },
     /* @__PURE__ */ React.createElement(Icon, { name: "X", className: "w-4 h-4" })
-  )), selectedCaseId && currentCase ? /* @__PURE__ */ React.createElement(
+  )), selectedCaseId && currentCase ? /* @__PURE__ */ React.createElement("div", { className: "lg:grid lg:grid-cols-12 lg:gap-5 lg:items-start" },
+    /* @__PURE__ */ React.createElement("div", { className: "hidden lg:block lg:col-span-5 min-w-0" }, /* @__PURE__ */ React.createElement(
+    CasesListView,
+    {
+      member: currentMember,
+      cases: memberCases,
+      logs,
+      medicines: memberMeds,
+      onSelectCase: setSelectedCaseId,
+      onTogglePinCase: (caseId) => {
+        setCases((prev) => {
+          const target = prev.find((c) => c.id === caseId);
+          if (!target) return prev;
+          if (!target.pinned && !canPinMoreCases(prev, caseId)) {
+            showToast(lang === "zh" ? "最多只能釘選 3 個個案" : "You can pin up to 3 cases only");
+            return prev;
+          }
+          return prev.map((c) => c.id === caseId ? { ...c, pinned: !c.pinned, pinnedAt: !c.pinned ? Date.now() : null } : c);
+        });
+      },
+      onOpenCreateCase: () => {
+        if (!currentMember) {
+          setEditingMember(null);
+          setIsAddMemberOpen(true);
+        } else {
+          setEditingCase(null);
+          setIsAddCaseOpen(true);
+        }
+      },
+      onOpenAddMember: () => {
+        setEditingMember(null);
+        setIsAddMemberOpen(true);
+      },
+      formatTemp,
+      t,
+      lang
+    }
+  )), /* @__PURE__ */ React.createElement("div", { className: "lg:col-span-7 min-w-0 lg:sticky lg:top-4" }, /* @__PURE__ */ React.createElement(
     CaseDetailView,
     {
       caseItem: currentCase,
@@ -2787,7 +2829,7 @@ toastMessage && /* @__PURE__ */ React.createElement(
       t,
       lang
     }
-  ) : /* @__PURE__ */ React.createElement(React.Fragment, null, showBabyCare && babyCareMemberId && /* @__PURE__ */ React.createElement(
+  )) ) : /* @__PURE__ */ React.createElement(React.Fragment, null, showBabyCare && babyCareMemberId && /* @__PURE__ */ React.createElement(
     BabyCareView,
     {
       member: family.find((f) => f.id === babyCareMemberId) || currentMember,
@@ -2905,14 +2947,16 @@ toastMessage && /* @__PURE__ */ React.createElement(
       t,
       lang
     }
-  ), !showBabyCare && activeTab === "reminders" && !viewingMed && /* @__PURE__ */ React.createElement(
+  ), !showBabyCare && activeTab === "reminders" && /* @__PURE__ */ React.createElement("div", { className: viewingMed ? "lg:grid lg:grid-cols-12 lg:gap-5 lg:items-start" : "" },
+  /* @__PURE__ */ React.createElement("div", { className: viewingMed ? "hidden lg:block lg:col-span-5 min-w-0" : "" },
+  /* @__PURE__ */ React.createElement(
     RemindersView,
     {
       member: currentMember,
       memberMeds,
       cases: memberCases,
       family,
-      onOpenMedDetail: (med) => setViewingMed(med),
+      onOpenMedDetail: (med) => setViewingMedId(med && med.id ? med.id : null),
       onRecordIntake: handleToggleIntake,
       onSkipMed: handleSkipMed,
       onDoseAction: handleDoseAction,
@@ -2953,29 +2997,29 @@ toastMessage && /* @__PURE__ */ React.createElement(
       t,
       lang
     }
-  ), !showBabyCare && activeTab === "reminders" && viewingMed && /* @__PURE__ */ React.createElement(
+  )), viewingMed ? /* @__PURE__ */ React.createElement("div", { className: "lg:col-span-7 min-w-0 lg:sticky lg:top-4" }, /* @__PURE__ */ React.createElement(
     MedDetailView,
     {
       med: viewingMed,
       caseItem: cases.find((c) => c.id === viewingMed.caseId) || null,
       member: currentMember,
-      onBack: () => setViewingMed(null),
+      onBack: () => setViewingMedId(null),
       onEditMed: (m) => { setEditingMed(m); setIsAddMedOpen(true); },
       onDoseAction: handleDoseAction,
       onToggleArchive: (med) => {
         setMedicines((prev) => prev.map((m) => m.id === med.id ? { ...m, archived: !m.archived } : m));
-        setViewingMed((v) => v && v.id === med.id ? { ...v, archived: !v.archived } : v);
         showToast(med.archived ? (lang === "zh" ? "已還原為進行中" : "Restored to active") : (lang === "zh" ? "已標記為已結束" : "Marked as archived"));
       },
       onDeleteMed: (med) => {
-        setMedicines((prev) => prev.filter((m) => m.id !== med.id));
-        setViewingMed(null);
+        const id = med && med.id ? med.id : med;
+        setMedicines((prev) => prev.filter((m) => m.id !== id));
+        setViewingMedId(null);
         showToast(lang === "zh" ? "已刪除藥物" : "Medicine deleted");
       },
       t,
       lang
     }
-  ), !showBabyCare && activeTab === "config" && /* @__PURE__ */ React.createElement(
+  )) : null), !showBabyCare && activeTab === "config" && /* @__PURE__ */ React.createElement(
     ConfigView,
     {
       family,
@@ -3056,6 +3100,7 @@ toastMessage && /* @__PURE__ */ React.createElement(
       onClick: () => {
         setActiveTab("dashboard");
         setSelectedCaseId(null);
+        setViewingMedId(null);
         setDashboardFocus(null);
         setShowBabyCare(false);
         setBabyCareMemberId(null);
@@ -3071,6 +3116,7 @@ toastMessage && /* @__PURE__ */ React.createElement(
       onClick: () => {
         setActiveTab("cases");
         setSelectedCaseId(null);
+        setViewingMedId(null);
         setShowBabyCare(false);
         setBabyCareMemberId(null);
       },
@@ -3085,6 +3131,7 @@ toastMessage && /* @__PURE__ */ React.createElement(
       onClick: () => {
         setActiveTab("reminders");
         setSelectedCaseId(null);
+        setViewingMedId(null);
         setShowBabyCare(false);
         setBabyCareMemberId(null);
       },
@@ -3099,6 +3146,7 @@ toastMessage && /* @__PURE__ */ React.createElement(
       onClick: () => {
         setActiveTab("config");
         setSelectedCaseId(null);
+        setViewingMedId(null);
         setShowBabyCare(false);
         setBabyCareMemberId(null);
       },
@@ -4573,7 +4621,6 @@ function CasesListView({ member, cases, logs, medicines, onSelectCase, onOpenCre
     const caseMeds = (medicines || []).filter((m) => m.caseId === c.id && !m.archived);
     const openMedCount = caseMeds.length;
     const dayLabel = daysOpenLabel(c.startDate, lang);
-    const tempTrend = caseLogs.filter((l) => hasValidTemp(l.tempC)).slice(0, 8).reverse().map((l) => Number(l.tempC));
     return /* @__PURE__ */ React.createElement(
       "button",
       {
@@ -4585,8 +4632,7 @@ function CasesListView({ member, cases, logs, medicines, onSelectCase, onOpenCre
       /* @__PURE__ */ React.createElement("span", { className: `absolute top-3 right-3 text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full shadow-sm ${isActive ? "bg-sakura-400 text-white" : "bg-emerald-500 text-white"}` }, isActive ? lang === "zh" ? "\u9032\u884C\u4E2D" : "Active" : lang === "zh" ? "\u5DF2\u5EB7\u5FA9" : "Recovered"), /* @__PURE__ */ React.createElement("button", { type: "button", title: c.pinned ? (lang === "zh" ? "取消釘選" : "Unpin") : (lang === "zh" ? "釘選" : "Pin"), onClick: (e) => { e.stopPropagation(); if (typeof onTogglePinCase === "function") onTogglePinCase(c.id); }, className: `absolute top-3 left-3 text-[11px] font-bold px-2 py-0.5 rounded-full border shadow-sm ${c.pinned ? "bg-amber-100 text-amber-800 border-amber-200" : "bg-white/90 text-slate-500 border-slate-200"}` }, c.pinned ? "📌" : "📍"),
       /* @__PURE__ */ React.createElement("div", { className: "space-y-3 w-full" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-start gap-3 pr-16" }, /* @__PURE__ */ React.createElement("div", { className: `w-12 h-12 rounded-2xl flex items-center justify-center shadow-sm shrink-0 ${isActive ? "bg-sakura-100 text-sakura-600" : "bg-emerald-50 text-emerald-600"}` }, /* @__PURE__ */ React.createElement(Icon, { name: isActive ? "Activity" : "CheckCircle2", className: "w-6 h-6" })), /* @__PURE__ */ React.createElement("div", { className: "min-w-0 flex-1" }, /* @__PURE__ */ React.createElement("h3", { className: "font-bold text-slate-800 text-sm leading-snug break-words" }, c.title), /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-slate-500 mt-0.5" }, t.onset, ": ", c.startDate, dayLabel ? " · " + dayLabel : ""), /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap items-center gap-1.5 mt-1" },
       /* @__PURE__ */ React.createElement("span", { className: `inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full ${isActive ? "bg-sakura-100 text-sakura-700" : "bg-slate-100 text-slate-600"}` }, lang === "zh" ? `${caseLogs.length} \u7B46\u7D00\u9304${visitCount ? ` \xB7 ${visitCount} \u6B21\u8A3A\u75C7` : ""}` : `${caseLogs.length} log(s)${visitCount ? ` · ${visitCount} visit(s)` : ""}`),
-      openMedCount > 0 && /* @__PURE__ */ React.createElement("span", { className: "inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100" }, lang === "zh" ? `${openMedCount} \u7A2E\u85E5` : `${openMedCount} med(s)`),
-      tempTrend.length >= 2 && /* @__PURE__ */ React.createElement("span", { className: "inline-flex items-center ml-auto", title: lang === "zh" ? "\u9AD4\u6EAB\u8DA8\u52E2" : "Temp trend" }, /* @__PURE__ */ React.createElement(Sparkline, { values: tempTrend, width: 72, height: 22, stroke: "#C99278", fill: "rgba(232,181,155,0.2)" }))
+      openMedCount > 0 && /* @__PURE__ */ React.createElement("span", { className: "inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100" }, lang === "zh" ? `${openMedCount} \u7A2E\u85E5` : `${openMedCount} med(s)`)
     ))), /* @__PURE__ */ React.createElement("div", { className: `rounded-2xl p-3 space-y-1 border ${isActive ? "bg-sakura-100/70 border-sakura-200" : "bg-sakura-50/60 border-sakura-100"}` }, /* @__PURE__ */ React.createElement("p", { className: "text-[10px] font-bold uppercase tracking-wide text-sakura-600" }, latestTempLog ? t.latestTempLabel || (lang === "zh" ? "\u6700\u65B0\u9AD4\u6EAB" : "Latest temp") : latestAnyLog ? lang === "zh" ? "\u6700\u65B0\u7D00\u9304" : "Latest log" : t.diagnosis || (lang === "zh" ? "\u8A3A\u65B7" : "Diagnosis")), latestTempLog ? /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-700 font-medium flex items-center justify-between gap-2" }, /* @__PURE__ */ React.createElement("span", { className: `font-bold ${Number(latestTempLog.tempC) >= 38 ? "text-sakura-600" : "text-emerald-700"}` }, formatTemp(latestTempLog.tempC)), /* @__PURE__ */ React.createElement("span", { className: "text-[10px] text-slate-400 shrink-0" }, new Date(latestTempLog.timestamp).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }))) : latestAnyLog ? /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-700 font-medium break-words" }, [(latestAnyLog.symptoms || []).slice(0, 2).join(lang === "zh" ? "\u3001" : ", "), latestAnyLog.notes].filter(Boolean).join(" \xB7 ") || (lang === "zh" ? "\u89C0\u5BDF\u7D00\u9304" : "Symptom check-in")) : c.diagnosis ? /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-700 font-medium break-words" }, c.diagnosis) : /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-400 italic" }, lang === "zh" ? "\u5C1A\u672A\u6709\u75C7\u72C0\u6216\u9AD4\u6EAB\u7D00\u9304" : "No logs recorded yet"))),
       /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between gap-2 w-full pt-0.5" }, /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap gap-1 min-w-0" }, c.symptoms && c.symptoms.length > 0 ? c.symptoms.slice(0, 3).map((s, idx) => /* @__PURE__ */ React.createElement("span", { key: idx, className: "text-[10px] bg-amber-50 text-amber-800 border border-amber-100 px-2 py-0.5 rounded-full break-words" }, s)) : /* @__PURE__ */ React.createElement("span", { className: "text-[10px] text-slate-400 break-words" }, c.doctorName || (lang === "zh" ? "\u9EDE\u64CA\u67E5\u770B\u6B77\u7A0B" : "Tap to open"))), /* @__PURE__ */ React.createElement(Icon, { name: "ChevronRight", className: "w-4 h-4 text-sakura-400 shrink-0" }))
     );
