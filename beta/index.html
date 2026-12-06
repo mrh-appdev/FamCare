@@ -358,20 +358,37 @@
     }
     /* Standard surface across app */
     .neo-card {
-      background: var(--neo-card);
-      border-radius: 1.35rem;
-      border: 1px solid rgba(255,255,255,0.65);
+      background: #f7f8fb;
+      border-radius: 1.5rem;
+      border: 1px solid rgba(255,255,255,0.85);
       box-shadow:
-        8px 8px 18px var(--neo-shadow-dark),
-        -6px -6px 14px var(--neo-shadow-light);
+        6px 8px 20px rgba(163, 177, 198, 0.28),
+        -4px -4px 14px rgba(255, 255, 255, 0.95),
+        inset 0 1px 0 rgba(255,255,255,0.8);
     }
     .neo-card-sm {
-      background: var(--neo-card);
-      border-radius: 1rem;
-      border: 1px solid rgba(255,255,255,0.6);
+      background: #f7f8fb;
+      border-radius: 1.15rem;
+      border: 1px solid rgba(255,255,255,0.8);
       box-shadow:
-        5px 5px 12px var(--neo-shadow-dark),
-        -4px -4px 10px var(--neo-shadow-light);
+        4px 5px 14px rgba(163, 177, 198, 0.22),
+        -3px -3px 10px rgba(255, 255, 255, 0.9);
+    }
+    /* Shortcut-style cards (ref image 2) */
+    .neo-tile {
+      background: #f3f5f9;
+      border-radius: 1.35rem;
+      border: 1px solid rgba(255,255,255,0.9);
+      box-shadow:
+        5px 6px 16px rgba(163, 177, 198, 0.25),
+        -3px -3px 12px rgba(255, 255, 255, 0.95);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .neo-tile:active {
+      transform: scale(0.98);
+      box-shadow:
+        inset 3px 3px 8px rgba(163, 177, 198, 0.25),
+        inset -2px -2px 6px rgba(255, 255, 255, 0.85);
     }
     .neo-inset {
       background: #e8ecf2;
@@ -561,15 +578,15 @@
     .care-switcher {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 0.4rem;
-      padding: 0.35rem;
-      border-radius: 1rem;
-      background: #e8ecf2;
-      box-shadow: inset 3px 3px 6px rgba(163,177,198,0.3), inset -2px -2px 5px rgba(255,255,255,0.8);
+      gap: 0.35rem;
+      padding: 0.3rem;
+      border-radius: 1.25rem;
+      background: #e9edf3;
+      box-shadow: inset 2px 2px 5px rgba(163,177,198,0.28), inset -2px -2px 5px rgba(255,255,255,0.85);
     }
     .care-switcher button {
-      min-height: 44px;
-      border-radius: 0.75rem;
+      min-height: 48px;
+      border-radius: 1rem;
       font-size: 0.7rem;
       font-weight: 700;
       color: #64748b;
@@ -578,11 +595,12 @@
       align-items: center;
       justify-content: center;
       gap: 0.15rem;
+      transition: box-shadow 0.15s ease, color 0.15s ease, background 0.15s ease;
     }
     .care-switcher button.is-active {
-      background: #f4f6fa;
+      background: #f7f8fb;
       color: #B07A62;
-      box-shadow: 3px 3px 8px rgba(163,177,198,0.35), -2px -2px 6px rgba(255,255,255,0.9);
+      box-shadow: 4px 5px 12px rgba(163,177,198,0.28), -2px -2px 8px rgba(255,255,255,0.95);
     }
     /* Toast with undo */
     .toast-undo {
@@ -631,6 +649,6 @@
 <body class="bg-sakura-50 text-slate-800 antialiased">
   <div id="root"></div>
   <!-- Precompiled app (no Babel in browser) -->
-  <script src="./app.js?v=5.3.1"></script>
+  <script src="./app.js?v=5.4.0"></script>
 </body>
 </html>

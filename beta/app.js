@@ -1,8 +1,8 @@
 const { useState, useEffect, useMemo, Component, useRef } = React;
-const APP_VERSION = "v5.3.1";
+const APP_VERSION = "v5.4.0";
 const BUG_REPORT_FORM_URL = "";
 const APP_RELEASE_DATE = "2026-12-06";
-const APP_BUILD_ID = "bld-20261206-v531";
+const APP_BUILD_ID = "bld-20261206-v540";
 function hasValidTemp(val) {
   return val !== null && val !== void 0 && val !== "" && !isNaN(Number(val));
 }
@@ -674,7 +674,7 @@ async function migrateLocalStorageToIDB() {
 const SW_VERSION = "famcare-v4.4.3";
 function registerFamCareServiceWorker() {
   if (!("serviceWorker" in navigator)) return;
-  navigator.serviceWorker.register("./sw.js?v=5.3.1", { scope: "./" }).then((reg) => {
+  navigator.serviceWorker.register("./sw.js?v=5.4.0", { scope: "./" }).then((reg) => {
     console.log("FamCare SW registered", reg.scope);
     try { reg.update(); } catch (_) {}
   }).catch((err) => {
@@ -2911,6 +2911,8 @@ toastMessage && /* @__PURE__ */ React.createElement(
       },
       onOpenMemberProfile: (mem) => setViewingProfileMember(mem),
       onOpenBabyCare: () => openBabyCare(dashboardFocus),
+      onSaveBabyEvent: handleSaveBabyEvent,
+      onDeleteBabyEvent: handleDeleteBabyEvent,
       onRecordIntake: handleToggleIntake,
       onSkipMed: handleSkipMed,
       onDoseAction: handleDoseAction,
@@ -4751,7 +4753,9 @@ function FamilyOverview({ family, cases, medicines, logs, babyEvents, lastDataMo
     );
   })));
 }
-function DashboardView({ member, memberCases, activeCases, memberMeds, cases, logs, babyEvents, onBackToFamily, onSelectCase, onOpenCreateCase, onOpenAddMember, onOpenMemberProfile, onOpenBabyCare, onRecordIntake, onSkipMed, onDoseAction, formatTemp, t, lang }) {
+function DashboardView({ member, memberCases, activeCases, memberMeds, cases, logs, babyEvents, onBackToFamily, onSelectCase, onOpenCreateCase, onOpenAddMember, onOpenMemberProfile, onOpenBabyCare, onSaveBabyEvent, onDeleteBabyEvent, onRecordIntake, onSkipMed, onDoseAction, formatTemp, t, lang }) {
+  const [memberTab, setMemberTab] = useState("illness");
+  const canChildcare = isChildcareMember(member, babyEvents);
   if (!member) {
     return /* @__PURE__ */ React.createElement("div", { className: "neo-card p-10 text-center space-y-5 my-6" }, /* @__PURE__ */ React.createElement("div", { className: "w-20 h-20 bg-sakura-50 text-sakura-400 rounded-full flex items-center justify-center mx-auto shadow-inner" }, /* @__PURE__ */ React.createElement(Icon, { name: "User", className: "w-10 h-10" })), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h3", { className: "font-bold text-slate-800 text-lg" }, t.noMembersYet), /* @__PURE__ */ React.createElement("p", { className: "text-sm text-slate-500 max-w-sm mx-auto mt-2 leading-relaxed" }, t.noMembersDesc)), /* @__PURE__ */ React.createElement(
       "button",
@@ -4826,19 +4830,29 @@ function DashboardView({ member, memberCases, activeCases, memberMeds, cases, lo
         )
       ), /* @__PURE__ */ React.createElement("div", { className: "mt-3 flex items-center gap-3 flex-wrap" }, /* @__PURE__ */ React.createElement("div", { className: `flex items-center gap-1.5 bg-white/80 border rounded-xl px-3 py-1.5 shadow-sm ${latestLog ? getTempLevel(latestLog.tempC).border : "border-sakura-100"}` }, /* @__PURE__ */ React.createElement(Icon, { name: "Thermometer", className: `w-4 h-4 ${latestLog ? getTempLevel(latestLog.tempC).text : "text-sakura-400"}` }), /* @__PURE__ */ React.createElement("span", { className: "text-xs text-slate-500" }, t.latestTempLabel), /* @__PURE__ */ React.createElement("span", { className: `font-bold text-sm ${latestLog ? getTempTextClass(latestLog.tempC) : "text-slate-400"}` }, latestLog ? formatTemp(latestLog.tempC) : "--")), latestLog && /* @__PURE__ */ React.createElement("span", { className: "text-[11px] text-slate-400" }, new Date(latestLog.timestamp).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }))))), /* @__PURE__ */ React.createElement("p", { className: "mt-4 text-sm text-slate-600 leading-relaxed" }, isHealthy ? t.warmHealthyMsg : t.activeIllnessCount.replace("{count}", activeCases.length)),
   /* @__PURE__ */ React.createElement("div", { className: "care-switcher my-3" },
-    /* @__PURE__ */ React.createElement("button", { type: "button", className: "is-active" }, /* @__PURE__ */ React.createElement(Icon, { name: "Activity", className: "w-4 h-4" }), /* @__PURE__ */ React.createElement("span", null, lang === "zh" ? "病歷" : "Illness")),
-    isChildcareMember(member, babyEvents) && onOpenBabyCare ? /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => onOpenBabyCare(member) }, /* @__PURE__ */ React.createElement(Icon, { name: "HeartPulse", className: "w-4 h-4" }), /* @__PURE__ */ React.createElement("span", null, lang === "zh" ? "照護" : "Childcare")) : /* @__PURE__ */ React.createElement("button", { type: "button", disabled: true, className: "opacity-40" }, /* @__PURE__ */ React.createElement(Icon, { name: "HeartPulse", className: "w-4 h-4" }), /* @__PURE__ */ React.createElement("span", null, lang === "zh" ? "照護" : "Childcare")),
-    /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => { const el = document.querySelector("[data-care-meds]"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); } }, /* @__PURE__ */ React.createElement(Icon, { name: "Pill", className: "w-4 h-4" }), /* @__PURE__ */ React.createElement("span", null, lang === "zh" ? "藥物" : "Meds"))
+    /* @__PURE__ */ React.createElement("button", { type: "button", className: memberTab === "illness" ? "is-active" : "", onClick: () => setMemberTab("illness") }, /* @__PURE__ */ React.createElement(Icon, { name: "Activity", className: "w-4 h-4" }), /* @__PURE__ */ React.createElement("span", null, lang === "zh" ? "病歷" : "Illness")),
+    /* @__PURE__ */ React.createElement("button", { type: "button", className: (memberTab === "childcare" ? "is-active" : "") + (canChildcare ? "" : " opacity-40"), disabled: !canChildcare, onClick: () => canChildcare && setMemberTab("childcare") }, /* @__PURE__ */ React.createElement(Icon, { name: "HeartPulse", className: "w-4 h-4" }), /* @__PURE__ */ React.createElement("span", null, lang === "zh" ? "照護" : "Childcare")),
+    /* @__PURE__ */ React.createElement("button", { type: "button", className: memberTab === "meds" ? "is-active" : "", onClick: () => setMemberTab("meds") }, /* @__PURE__ */ React.createElement(Icon, { name: "Pill", className: "w-4 h-4" }), /* @__PURE__ */ React.createElement("span", null, lang === "zh" ? "藥物" : "Meds"))
   ),
-  isChildcareMember(member, babyEvents) && onOpenBabyCare && /* @__PURE__ */ React.createElement(
-    "button",
-    {
-      type: "button",
-      onClick: onOpenBabyCare,
-      className: "mt-4 w-full text-left rounded-2xl border border-[#C5D4A8] bg-gradient-to-r from-[#E8EFD9] via-[#F3F6EB] to-white p-4 shadow-sm hover:border-[#8B9E6B] hover:shadow-md transition"
-    },
-    /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-3" }, /* @__PURE__ */ React.createElement("div", { className: "w-11 h-11 rounded-2xl bg-[#D4E0B8] text-[#5C6B3A] flex items-center justify-center shrink-0" }, /* @__PURE__ */ React.createElement(Icon, { name: "Baby", className: "w-5 h-5" })), /* @__PURE__ */ React.createElement("div", { className: "min-w-0 flex-1" }, /* @__PURE__ */ React.createElement("p", { className: "text-sm font-bold text-[#3D4828]" }, t.babyCare), /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-[#6B7D4A]" }, t.babyCareSub)), /* @__PURE__ */ React.createElement("span", { className: "text-[11px] font-semibold text-[#5C6B3A] bg-white border border-[#C5D4A8] px-2.5 py-1 rounded-full shrink-0" }, t.babyCareOpen))
-  ), /* @__PURE__ */ React.createElement("div", { className: "mt-4 flex flex-wrap gap-2" }, /* @__PURE__ */ React.createElement(
+  memberTab === "childcare" && canChildcare ? /* @__PURE__ */ React.createElement(BabyCareView, {
+    member,
+    events: babyEvents,
+    family: [],
+    showChildcareTip: false,
+    onDismissChildcareTip: () => {},
+    onGoToSettings: () => {},
+    onSelectMember: () => {},
+    onBack: () => setMemberTab("illness"),
+    onSave: onSaveBabyEvent || (() => {}),
+    onDelete: onDeleteBabyEvent || (() => {}),
+    logs,
+    cases,
+    formatTemp,
+    t,
+    lang
+  }) : null,
+
+  /* @__PURE__ */ React.createElement("div", { className: memberTab === "childcare" ? "hidden" : "contents" }, /* @__PURE__ */ React.createElement("div", { className: "mt-4 flex flex-wrap gap-2" }, /* @__PURE__ */ React.createElement(
     "button",
     {
       onClick: onOpenCreateCase,
@@ -4862,13 +4876,13 @@ function DashboardView({ member, memberCases, activeCases, memberMeds, cases, lo
     },
     /* @__PURE__ */ React.createElement(Icon, { name: "Activity", className: "w-3.5 h-3.5 text-sakura-400" }),
     t.viewTimeline
-  )))), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-1 lg:grid-cols-5 gap-5" }, /* @__PURE__ */ React.createElement("div", { className: "lg:col-span-2 space-y-5" }, /* @__PURE__ */ React.createElement("div", { className: "neo-card p-5 space-y-4", "data-care-meds": "1" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between" }, /* @__PURE__ */ React.createElement("h3", { className: "font-bold text-slate-800 text-sm flex items-center gap-2" }, /* @__PURE__ */ React.createElement("div", { className: "w-7 h-7 rounded-lg bg-sakura-100 flex items-center justify-center" }, /* @__PURE__ */ React.createElement(Icon, { name: "Pill", className: "w-4 h-4 text-sakura-500" })), t.todaysCare), dueMeds.length > 0 && /* @__PURE__ */ React.createElement("span", { className: "text-[11px] font-semibold bg-sakura-100 text-sakura-700 px-2 py-0.5 rounded-full" }, dueMeds.length)), isChildcareMember(member, babyEvents) && (() => {
+  ))), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-1 lg:grid-cols-5 gap-5" }, /* @__PURE__ */ React.createElement("div", { className: "lg:col-span-2 space-y-5" }, /* @__PURE__ */ React.createElement("div", { className: "neo-card p-5 space-y-4", "data-care-meds": "1" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between" }, /* @__PURE__ */ React.createElement("h3", { className: "font-bold text-slate-800 text-sm flex items-center gap-2" }, /* @__PURE__ */ React.createElement("div", { className: "w-7 h-7 rounded-lg bg-sakura-100 flex items-center justify-center" }, /* @__PURE__ */ React.createElement(Icon, { name: "Pill", className: "w-4 h-4 text-sakura-500" })), t.todaysCare), dueMeds.length > 0 && /* @__PURE__ */ React.createElement("span", { className: "text-[11px] font-semibold bg-sakura-100 text-sakura-700 px-2 py-0.5 rounded-full" }, dueMeds.length)), isChildcareMember(member, babyEvents) && (() => {
     const sum = getChildcareTodaySummary(member, babyEvents, lang);
     return /* @__PURE__ */ React.createElement(
       "button",
       {
         type: "button",
-        onClick: () => onOpenBabyCare && onOpenBabyCare(),
+        onClick: () => setMemberTab("childcare"),
         className: "w-full text-left rounded-2xl border border-[#C5D4A8] bg-gradient-to-r from-[#E8EFD9] via-[#F3F6EB] to-white p-3.5 hover:border-[#8B9E6B] hover:shadow-sm transition tap-scale"
       },
       /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between gap-2 mb-1.5" }, /* @__PURE__ */ React.createElement("p", { className: "text-[10px] font-bold uppercase tracking-wide text-[#6B7D4A] flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("span", null, sum.isOlder ? "\u{1F37D}\uFE0F" : "\u{1F37C}"), t.babyCare, /* @__PURE__ */ React.createElement("span", { className: "font-semibold normal-case tracking-normal text-[#8B9E6B]" }, sum.isOlder ? lang === "zh" ? "4\u201319 \u6B72" : "4\u201319" : lang === "zh" ? "0\u20133 \u6B72" : "0\u20133")), /* @__PURE__ */ React.createElement("span", { className: "text-[10px] font-semibold text-[#5C6B3A] bg-white border border-[#C5D4A8] px-2 py-0.5 rounded-full" }, lang === "zh" ? "\u8A73\u60C5" : "Details")),
@@ -4915,7 +4929,7 @@ function DashboardView({ member, memberCases, activeCases, memberMeds, cases, lo
         t.startCare
       ))
     }
-  )))));
+  )))))));
 }
 function CasesListView({ member, cases, logs, onSelectCase, onOpenCreateCase, onTogglePinCase, onOpenAddMember, formatTemp, t, lang }) {
   const [filterStatus, setFilterStatus] = useState("Active");
@@ -4996,7 +5010,7 @@ function CasesListView({ member, cases, logs, onSelectCase, onOpenCreateCase, on
         key: c.id,
         type: "button",
         onClick: () => onSelectCase(c.id),
-        className: `text-left neo-card p-5 transition space-y-3 relative overflow-hidden flex flex-col justify-between ${isActive ? "ring-2 ring-sakura-300/70 border-sakura-200" : "opacity-95"}`
+        className: `text-left neo-tile p-5 transition space-y-3 relative overflow-hidden flex flex-col justify-between ${isActive ? "ring-2 ring-sakura-300/60" : ""}`
       },
       /* @__PURE__ */ React.createElement("span", { className: `absolute top-3 right-3 text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full shadow-sm ${isActive ? "bg-sakura-400 text-white" : "bg-emerald-500 text-white"}` }, isActive ? lang === "zh" ? "\u9032\u884C\u4E2D" : "Active" : lang === "zh" ? "\u5DF2\u5EB7\u5FA9" : "Recovered"), /* @__PURE__ */ React.createElement("button", { type: "button", title: c.pinned ? (lang === "zh" ? "取消釘選" : "Unpin") : (lang === "zh" ? "釘選" : "Pin"), onClick: (e) => { e.stopPropagation(); if (typeof onTogglePinCase === "function") onTogglePinCase(c.id); }, className: `absolute top-3 left-3 text-[11px] font-bold px-2 py-0.5 rounded-full border shadow-sm ${c.pinned ? "bg-amber-100 text-amber-800 border-amber-200" : "bg-white/90 text-slate-500 border-slate-200"}` }, c.pinned ? "📌" : "📍"),
       /* @__PURE__ */ React.createElement("div", { className: "space-y-3 w-full" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-start gap-3 pr-16" }, /* @__PURE__ */ React.createElement("div", { className: `w-12 h-12 rounded-2xl flex items-center justify-center shadow-sm shrink-0 ${isActive ? "bg-sakura-100 text-sakura-600" : "bg-emerald-50 text-emerald-600"}` }, /* @__PURE__ */ React.createElement(Icon, { name: isActive ? "Activity" : "CheckCircle2", className: "w-6 h-6" })), /* @__PURE__ */ React.createElement("div", { className: "min-w-0 flex-1" }, /* @__PURE__ */ React.createElement("h3", { className: "font-bold text-slate-800 text-sm leading-snug break-words" }, c.title), /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-slate-500 mt-0.5" }, t.onset, ": ", c.startDate), /* @__PURE__ */ React.createElement("span", { className: `inline-block mt-1 text-[10px] font-semibold px-2 py-0.5 rounded-full ${isActive ? "bg-sakura-100 text-sakura-700" : "bg-slate-100 text-slate-600"}` }, lang === "zh" ? `${caseLogs.length} \u7B46\u7D00\u9304${visitCount ? ` \xB7 ${visitCount} \u6B21\u8A3A\u75C7` : ""}` : `${caseLogs.length} log(s)${visitCount ? ` \xB7 ${visitCount} visit(s)` : ""}`))), /* @__PURE__ */ React.createElement("div", { className: `rounded-2xl p-3 space-y-1 border ${isActive ? "bg-sakura-100/70 border-sakura-200" : "bg-sakura-50/60 border-sakura-100"}` }, /* @__PURE__ */ React.createElement("p", { className: "text-[10px] font-bold uppercase tracking-wide text-sakura-600" }, latestTempLog ? t.latestTempLabel || (lang === "zh" ? "\u6700\u65B0\u9AD4\u6EAB" : "Latest temp") : latestAnyLog ? lang === "zh" ? "\u6700\u65B0\u7D00\u9304" : "Latest log" : t.diagnosis || (lang === "zh" ? "\u8A3A\u65B7" : "Diagnosis")), latestTempLog ? /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-700 font-medium flex items-center justify-between gap-2" }, /* @__PURE__ */ React.createElement("span", { className: `font-bold ${getTempTextClass(latestTempLog.tempC)}` }, formatTemp(latestTempLog.tempC)), /* @__PURE__ */ React.createElement("span", { className: "text-[10px] text-slate-400 shrink-0" }, new Date(latestTempLog.timestamp).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }))) : latestAnyLog ? /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-700 font-medium break-words" }, [(latestAnyLog.symptoms || []).slice(0, 2).join(lang === "zh" ? "\u3001" : ", "), latestAnyLog.notes].filter(Boolean).join(" \xB7 ") || (lang === "zh" ? "\u89C0\u5BDF\u7D00\u9304" : "Symptom check-in")) : c.diagnosis ? /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-700 font-medium break-words" }, c.diagnosis) : /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-400 italic" }, lang === "zh" ? "\u5C1A\u672A\u6709\u75C7\u72C0\u6216\u9AD4\u6EAB\u7D00\u9304" : "No logs recorded yet"))),
@@ -5164,7 +5178,7 @@ function RemindersView({ member, memberMeds, cases, family, onRecordIntake, onSk
     const parentCase = cases.find((c) => c.id === m.caseId);
     const statusLabel = isArchived ? lang === "zh" ? "\u5DF2\u7D50\u675F" : "Archived" : isTakenToday ? lang === "zh" ? "\u5DF2\u670D\u85E5" : "Taken" : isSkippedToday ? lang === "zh" ? "\u5DF2\u7565\u904E" : "Skipped" : isLate ? lang === "zh" ? "\u9072\u5230" : "Late" : lang === "zh" ? "\u5F85\u670D\u85E5" : "Med due";
     const statusCls = isArchived ? "bg-slate-400 text-white" : isTakenToday ? "bg-emerald-500 text-white" : isSkippedToday ? "bg-slate-500 text-white" : isLate ? "bg-amber-500 text-white" : "bg-sakura-400 text-white";
-    const cardCls = isArchived ? "neo-card opacity-90" : isDue && isLate ? "neo-card ring-2 ring-amber-300/80 border-amber-200" : isDue ? "neo-card ring-2 ring-sakura-300/70 border-sakura-200" : "neo-card";
+    const cardCls = isArchived ? "neo-tile opacity-90" : isDue && isLate ? "neo-tile ring-2 ring-amber-300/70" : isDue ? "neo-tile ring-2 ring-sakura-300/60" : "neo-tile";
     return /* @__PURE__ */ React.createElement(
       "div",
       {
