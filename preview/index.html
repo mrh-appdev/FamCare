@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>FamCare - 家庭健康與照護日誌</title>
+
+  <!-- PWA & Apple Meta Tags -->
+  <meta name="theme-color" content="#FAF7F2">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="FamCare">
+  <meta name="application-name" content="FamCare">
+  <meta name="description" content="100% W3C HTML5/CSS/JavaScript 標準家庭健康照護日誌，零商業庫，本地離線安全保護。">
+
+  <!-- Manifest -->
+  <link rel="manifest" href="./manifest.json">
+
+  <!-- Pure W3C CSS (Zero external libraries, zero Tailwind runtime) -->
+  <link rel="stylesheet" href="./css/tokens.css">
+  <link rel="stylesheet" href="./css/app.css">
+</head>
+<body>
+  <!-- Semantic App Mount -->
+  <div id="app">
+    <div style="display:flex; height:100vh; align-items:center; justify-content:center; color:#6B615B;">
+      <div style="text-align:center;">
+        <div style="font-size:36px; margin-bottom:12px;">🌿</div>
+        <div style="font-weight:600; font-size:16px;">FamCare 純標準版本啟動中...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pure ES Module Coordinator -->
+  <script type="module" src="./js/app.js"></script>
+
+  <!-- Offline Service Worker Registration -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>

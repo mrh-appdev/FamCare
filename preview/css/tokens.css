@@ -1,0 +1,77 @@
+/* ==========================================================================
+   FamCare Design Tokens - Pure W3C CSS Custom Properties
+   Standardised design language: Warm Japanese minimalism, clinical safety scales
+   ========================================================================== */
+
+:root {
+  /* Surface & Canvas */
+  --color-bg-app: #FAF7F2;
+  --color-bg-surface: #FFFFFF;
+  --color-bg-subtle: #F3EDE4;
+  --color-bg-hover: #ECE4D8;
+  --color-border-subtle: #E8DECE;
+  --color-border-strong: #D5C7B2;
+
+  /* Typography / Text Palette */
+  --color-text-primary: #2C2623;
+  --color-text-secondary: #6B615B;
+  --color-text-muted: #9C9189;
+  --color-text-inverse: #FFFFFF;
+
+  /* Brand Palette */
+  --color-brand-primary: #C99278;
+  --color-brand-primary-light: #F7EBE3;
+  --color-brand-primary-dark: #8F6250;
+  --color-brand-accent: #5A7D6C;
+  --color-brand-accent-light: #EBF2EE;
+
+  /* 4-Tier Clinical Body Temperature Scale */
+  /* Normal: 36.0°C - 37.2°C */
+  --temp-normal: #2A9D8F;
+  --temp-normal-bg: #E8F5F3;
+  --temp-normal-border: #A3D9D2;
+
+  /* Elevated: 37.3°C - 37.9°C */
+  --temp-elevated: #E9C46A;
+  --temp-elevated-bg: #FEF9EB;
+  --temp-elevated-border: #F5E1A4;
+
+  /* Low Fever: 38.0°C - 38.9°C */
+  --temp-low-fever: #F4A261;
+  --temp-low-fever-bg: #FDF3EB;
+  --temp-low-fever-border: #F9CAA6;
+
+  /* High Fever: >= 39.0°C */
+  --temp-high-fever: #E76F51;
+  --temp-high-fever-bg: #FCEEEC;
+  --temp-high-fever-border: #F4AEA0;
+
+  /* Task Status */
+  --status-pending-border: #C99278;
+  --status-completed-bg: #FAF7F2;
+  --status-completed-text: #9C9189;
+  --status-overdue-border: #E76F51;
+  --status-overdue-bg: #FFF8F7;
+
+  /* Layout Measurements for Tablet/PC 4-Column Workspace */
+  --col-members-w: 76px;
+  --col-nav-w: 68px;
+  --col-pane-w: 360px;
+  --header-height: 56px;
+  --mobile-nav-height: 64px;
+
+  /* Radius & Elevation */
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-full: 9999px;
+
+  --shadow-sm: 0 1px 3px rgba(44, 38, 35, 0.05);
+  --shadow-md: 0 4px 14px rgba(44, 38, 35, 0.07);
+  --shadow-lg: 0 10px 30px rgba(44, 38, 35, 0.10);
+  --shadow-pill: 0 8px 24px rgba(201, 146, 120, 0.22);
+
+  /* Transitions */
+  --transition-fast: 0.15s ease;
+  --transition-normal: 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
