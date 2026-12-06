@@ -1,8 +1,8 @@
 const { useState, useEffect, useMemo, Component, useRef } = React;
-const APP_VERSION = "v5.3.0";
+const APP_VERSION = "v5.3.1";
 const BUG_REPORT_FORM_URL = "";
 const APP_RELEASE_DATE = "2026-12-06";
-const APP_BUILD_ID = "bld-20261206-v530";
+const APP_BUILD_ID = "bld-20261206-v531";
 function hasValidTemp(val) {
   return val !== null && val !== void 0 && val !== "" && !isNaN(Number(val));
 }
@@ -674,7 +674,7 @@ async function migrateLocalStorageToIDB() {
 const SW_VERSION = "famcare-v4.4.3";
 function registerFamCareServiceWorker() {
   if (!("serviceWorker" in navigator)) return;
-  navigator.serviceWorker.register("./sw.js?v=5.3.0", { scope: "./" }).then((reg) => {
+  navigator.serviceWorker.register("./sw.js?v=5.3.1", { scope: "./" }).then((reg) => {
     console.log("FamCare SW registered", reg.scope);
     try { reg.update(); } catch (_) {}
   }).catch((err) => {
@@ -1474,6 +1474,13 @@ function App() {
   const [selectedCaseId, setSelectedCaseId] = useState(null);
   const [dashboardFocus, setDashboardFocus] = useState(null);
   const [activeTab, setActiveTab] = useState("dashboard");
+  const [homeFocus, setHomeFocus] = useState(() => {
+    try { return localStorage.getItem("fam_home_focus") || "all"; } catch (_) { return "all"; }
+  });
+  const updateHomeFocus = (mode) => {
+    setHomeFocus(mode);
+    try { localStorage.setItem("fam_home_focus", mode); } catch (_) {}
+  };
   const [tempUnit, setTempUnit] = useState("C");
   const [lang, setLang] = useState("en");
   const [fontScale, setFontScale] = useState("standard");
@@ -6941,7 +6948,7 @@ step === "wizard_member" && /* @__PURE__ */ React.createElement("form", { onSubm
 }
 
 
-class ErrorBoundary extends Component {
+class ErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
     this.state = { hasError: false };
