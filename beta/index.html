@@ -322,11 +322,49 @@
       border-radius: 0.15rem;
       display: inline-block;
     }
+    /* ========== Three-column / Four-level layers (tablet/PC) ========== */
+    @media (min-width: 1024px) {
+      .app-shell {
+        /* display: grid; disabled */
+        grid-template-columns: 260px 1fr 380px;
+        grid-template-rows: 100vh;
+        height: 100vh;
+        overflow: hidden;
+      }
+      .layer-1 { /* background / shell */ }
+      .layer-2 { /* columns */ overflow-y: auto; }
+      .layer-3 { /* content cards */ }
+      .layer-4 { /* right panel / modals */ }
+      .col-left { background: #faf8f5; border-right: 1px solid #E8DCCE; }
+      .col-center { background: #FAF6F0; }
+      .col-right {
+        background: #ffffff;
+        border-left: 1px solid #E8DCCE;
+        box-shadow: -4px 0 16px rgba(0,0,0,0.04);
+      }
+      .right-panel-open .col-right { display: block; }
+      .modal-desktop {
+        position: static !important;
+        height: 100%;
+        max-height: none !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+      }
+    }
+    @media (max-width: 1023px) {
+      .app-shell { display: block; }
+      .col-left, .col-right { display: none; }
+      .col-center { display: block; }
+    }
+
+  
+    
+
   </style>
 </head>
 <body class="bg-sakura-50 text-slate-800 antialiased">
   <div id="root"></div>
   <!-- Precompiled app (no Babel in browser) -->
-  <script src="./app.js?v=4.13.1"></script>
+  <script src="./app.js?v=5.0.0"></script>
 </body>
 </html>
