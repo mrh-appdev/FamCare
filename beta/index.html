@@ -529,18 +529,29 @@
 
     /* ========== UX polish v5.1 ========== */
     /* Hide floating nav while any modal is open */
+    .fam-float-nav, .fam-float-nav-v {
+      opacity: 1;
+      pointer-events: none; /* children re-enable */
+      transition: opacity 0.2s ease, transform 0.22s ease;
+      z-index: 70;
+    }
+    .fam-float-nav > *, .fam-float-nav-v > * {
+      pointer-events: auto;
+    }
     body.modal-open .fam-float-nav,
     body.modal-open .fam-float-nav-v {
-      opacity: 0;
+      opacity: 0 !important;
       pointer-events: none !important;
+      visibility: hidden;
       transform: translateY(120%);
-      transition: opacity 0.2s ease, transform 0.22s ease;
     }
     body.modal-open .fam-float-nav-v {
       transform: translateX(-120%) translateY(-50%);
     }
-    .fam-float-nav, .fam-float-nav-v {
-      transition: opacity 0.2s ease, transform 0.22s ease;
+    body:not(.modal-open) .fam-float-nav,
+    body:not(.modal-open) .fam-float-nav-v {
+      opacity: 1 !important;
+      visibility: visible !important;
     }
     /* Unified surface: neo is primary; sakura/matcha accents only */
     .surface-card {
@@ -860,6 +871,6 @@
 <body class="bg-sakura-50 text-slate-800 antialiased">
   <div id="root"></div>
   <!-- Precompiled app (no Babel in browser) -->
-  <script src="./app.js?v=5.6.3"></script>
+  <script src="./app.js?v=5.6.5"></script>
 </body>
 </html>

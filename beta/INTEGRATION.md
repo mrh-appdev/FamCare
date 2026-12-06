@@ -32,7 +32,11 @@ React.createElement(TimelineList, {
 ```
 
 ### 3. Pure-standard demos (standalone)
+The `demos/` folder contains fully self-contained HTML files that use only HTML5 + CSS + vanilla JS (no React, no Tailwind). Useful for reference or progressive enhancement:
 
+- `demos/index.html` – links
+- `demos/sleep-clock.html` – interactive Sleep Clock
+- `demos/timeline-editorial.html` – Editorial Timeline matching the attached image
 
 ## Files changed
 
@@ -40,6 +44,7 @@ React.createElement(TimelineList, {
 |------|--------|
 | `index.html` | Added CSS for `.tl-editorial*` and `.sleep-clock-*`. Bumped script version to 4.13.1. |
 | `app.js` | Added `SleepClock` component; extended `TimelineList` with `variant` support; wired Sleep Clock into childcare Day View. |
+| `demos/` | New pure-standard demos. |
 | `INTEGRATION.md` | This file. |
 
 ## How to use the editorial timeline in other places
@@ -111,6 +116,7 @@ Supported `type` values: `feed`, `nappy`, `sleep`, `growth`.
 - **growth**: `weightKg`, `heightCm`, `headCm`
 
 `memberId` is optional — defaults to the currently open childcare member.  
+A sample file is included: `demos/sample-childcare-import.json`.
 
 ### Direct entry from member card
 On the home dashboard, each member card that is eligible for childcare shows a **Childcare** strip.  
