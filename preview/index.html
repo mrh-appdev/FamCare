@@ -5,37 +5,43 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>FamCare - 家庭健康與照護日誌</title>
 
-  <!-- PWA & Apple Meta Tags -->
   <meta name="theme-color" content="#FAF7F2">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="FamCare">
   <meta name="application-name" content="FamCare">
-  <meta name="description" content="100% W3C HTML5/CSS/JavaScript 標準家庭健康照護日誌，零商業庫，本地離線安全保護。">
+  <meta name="description" content="個人與家庭專用離線健康與照護日誌。標準合規、極簡日系溫潤美學。">
 
-  <!-- Manifest -->
+  <link rel="icon" type="image/png" sizes="32x32" href="./icon-32.png">
+  <link rel="icon" type="image/png" sizes="48x48" href="./icon-48.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
   <link rel="manifest" href="./manifest.json">
 
-  <!-- Pure W3C CSS (Zero external libraries, zero Tailwind runtime) -->
+  <!-- Core Pure CSS (Design Tokens & 4-Column Workspace) -->
   <link rel="stylesheet" href="./css/tokens.css">
   <link rel="stylesheet" href="./css/app.css">
+
+  <!-- Local Offline-First Vendor: React 18 UMD -->
+  <script src="./vendor/react.production.min.js"></script>
+  <script src="./vendor/react-dom.production.min.js"></script>
 </head>
 <body>
-  <!-- Semantic App Mount -->
-  <div id="app">
-    <div style="display:flex; height:100vh; align-items:center; justify-content:center; color:#6B615B;">
+  <div id="root">
+    <!-- Progressive Fallback Loading Skeleton -->
+    <div style="display:flex; height:100vh; align-items:center; justify-content:center; color:#6B615B; font-family:sans-serif;">
       <div style="text-align:center;">
         <div style="font-size:36px; margin-bottom:12px;">🌿</div>
-        <div style="font-weight:600; font-size:16px;">FamCare 純標準版本啟動中...</div>
+        <div style="font-weight:600; font-size:16px;">FamCare 4.14.1 正在啟動...</div>
       </div>
     </div>
   </div>
 
-  <!-- Pure ES Module Coordinator -->
-  <script type="module" src="./js/app.js"></script>
+  <!-- Main Application Script -->
+  <script src="./app.js"></script>
 
-  <!-- Offline Service Worker Registration -->
+  <!-- Service Worker Registration -->
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
