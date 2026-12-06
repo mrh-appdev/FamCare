@@ -1,8 +1,8 @@
 const { useState, useEffect, useMemo, Component, useRef } = React;
-const APP_VERSION = "v4.13.3";
+const APP_VERSION = "v5.0.0";
 const BUG_REPORT_FORM_URL = "";
 const APP_RELEASE_DATE = "2026-12-06";
-const APP_BUILD_ID = "bld-20261206-v4133";
+const APP_BUILD_ID = "bld-20261206-v500";
 function hasValidTemp(val) {
   return val !== null && val !== void 0 && val !== "" && !isNaN(Number(val));
 }
@@ -644,7 +644,7 @@ async function migrateLocalStorageToIDB() {
 const SW_VERSION = "famcare-v4.4.3";
 function registerFamCareServiceWorker() {
   if (!("serviceWorker" in navigator)) return;
-  navigator.serviceWorker.register("./sw.js?v=4.13.0", { scope: "./" }).then((reg) => {
+  navigator.serviceWorker.register("./sw.js?v=5.0.0", { scope: "./" }).then((reg) => {
     console.log("FamCare SW registered", reg.scope);
     try { reg.update(); } catch (_) {}
   }).catch((err) => {
@@ -4121,33 +4121,70 @@ function BabyCareView({
     },
     /* @__PURE__ */ React.createElement("span", null, t.childcareHistory || (lang === "zh" ? "\u5168\u90E8\u6B77\u7A0B" : "All History")),
     /* @__PURE__ */ React.createElement("span", { className: `text-[10px] px-1.5 py-0.2 rounded-full ${viewMode === "history" ? "bg-white/20 text-white" : "bg-[#E8EFD9] text-[#5C6B3A]"}` }, memberEvents.length)
-  )), viewMode === "day" ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "bg-white rounded-2xl border border-[#C5D4A8] px-4 py-3 shadow-sm flex items-center justify-between gap-2" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("p", { className: "text-[10px] font-bold uppercase tracking-wide text-[#6B7D4A]" }, lang === "zh" ? "日視圖" : "Day view"), /* @__PURE__ */ React.createElement("p", { className: "text-sm font-bold text-[#3D4828]" }, lang === "zh" ? "今日" : "Today", " · ", getLocalDateString())), /* @__PURE__ */ React.createElement("span", { className: "text-[11px] font-semibold text-[#5C6B3A] bg-[#F3F6EB] px-2.5 py-1 rounded-full" }, lang === "zh" ? "僅顯示今天" : "Today only")), /* @__PURE__ */ React.createElement("div", { className: "rounded-2xl border border-[#C5D4A8] bg-white p-3 shadow-sm" }, /* @__PURE__ */ React.createElement("p", { className: "text-[10px] font-bold uppercase tracking-wide text-[#6B7D4A] mb-2" }, t.babySummaryStrip), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5" }, /* @__PURE__ */ React.createElement("div", { className: "rounded-xl bg-[#E8EFD9] border border-[#C5D4A8] p-2.5 text-center shadow-sm" }, /* @__PURE__ */ React.createElement("p", { className: "text-[10px] text-[#6B7D4A] font-semibold" }, isOlder ? lang === "zh" ? "\u6B63\u9910/\u9EDE\u5FC3" : "Meals/Snacks" : t.babyFeeds), /* @__PURE__ */ React.createElement("p", { className: "text-lg font-bold text-[#3D4828]" }, feedCount)), /* @__PURE__ */ React.createElement("div", { className: "rounded-xl bg-[#E8EFD9] border border-[#C5D4A8] p-2.5 text-center" }, /* @__PURE__ */ React.createElement("p", { className: "text-[10px] text-[#6B7D4A] font-semibold" }, isOlder ? lang === "zh" ? "\u98F2\u6C34\u91CF" : "Water" : lang === "zh" ? "\u5976\u91CF / \u98F2\u6C34" : "Milk / Water"), /* @__PURE__ */ React.createElement("p", { className: "text-sm font-bold text-[#3D4828] truncate" }, isOlder ? totalWaterMl ? totalWaterMl + " ml" : "\u2014" : [
-    totalMilkMl ? (lang === "zh" ? "\u5976 " : "milk ") + totalMilkMl + " ml" : null,
-    totalWaterMl ? (lang === "zh" ? "\u6C34 " : "H\u2082O ") + totalWaterMl + " ml" : null
-  ].filter(Boolean).join(" \xB7 ") || "\u2014")), /* @__PURE__ */ React.createElement("div", { className: "rounded-xl bg-sky-50 border border-sky-100 p-2.5 text-center" }, /* @__PURE__ */ React.createElement("p", { className: "text-[10px] text-sky-600 font-semibold" }, isOlder ? lang === "zh" ? "\u5C0F\u4FBF / \u5927\u4FBF" : "Urine / Stool" : t.babyWetCount + " / " + t.babyDirtyCount), /* @__PURE__ */ React.createElement("p", { className: "text-lg font-bold text-sky-900" }, wetCount, " / ", dirtyCount)), /* @__PURE__ */ React.createElement("div", { className: "rounded-xl bg-indigo-50/90 border border-indigo-100 p-3 text-center neo-card-sm col-span-2 sm:col-span-1" }, /* @__PURE__ */ React.createElement("p", { className: "text-[10px] text-indigo-700 font-semibold" }, lang === "zh" ? "\u4ECA\u65E5\u7761\u7720" : "Day Sleep"), /* @__PURE__ */ React.createElement("p", { className: "text-sm font-bold text-indigo-900 font-mono" }, sleepDurationLabel, !isOlder && lastFeedLabel && lastFeedLabel !== "\u2014" ? /* @__PURE__ */ React.createElement("span", { className: "block text-[10px] font-semibold text-indigo-600/80 mt-0.5" }, lang === "zh" ? "\u4E0A\u6B21\u9935\u98DF " : "Last feed ", lastFeedLabel) : null, totalSleepMinutes > 0 ? /* @__PURE__ */ React.createElement("div", { className: "sleep-merged mt-1.5" }, /* @__PURE__ */ React.createElement(SleepClock, { sessions: dayEvents.filter((e) => e.type === "sleep"), lang })) : null))), !isOlder && /* @__PURE__ */ React.createElement("div", { className: "rounded-xl bg-teal-50 border border-teal-100 p-2.5 text-center shadow-sm" }, /* @__PURE__ */ React.createElement("p", { className: "text-[10px] text-teal-700 font-semibold" }, lang === "zh" ? "\u6D17\u6FA1" : "Bath"), /* @__PURE__ */ React.createElement("p", { className: "text-lg font-bold text-teal-900" }, bathCount))), (() => {
-    const memberCaseIds = new Set((cases || []).filter((cs) => cs.memberId === member.id).map((cs) => cs.id));
-    const withTemp = (logs || []).filter((l) => hasValidTemp(l.tempC) && memberCaseIds.has(l.caseId)).sort((a,b) => new Date(a.timestamp) - new Date(b.timestamp));
-    const latest = withTemp.length ? withTemp[withTemp.length - 1] : null;
-    if (!latest) return null;
-    const st = getTempLevel(latest.tempC);
-    return /* @__PURE__ */ React.createElement("div", { className: `neo-card p-4 ${st.border}` },
-      /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between gap-3" },
-        /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2.5" },
-          /* @__PURE__ */ React.createElement("div", { className: `w-10 h-10 rounded-xl flex items-center justify-center ${st.bg}` },
-            /* @__PURE__ */ React.createElement(Icon, { name: "Thermometer", className: `w-5 h-5 ${st.text}` })
-          ),
-          /* @__PURE__ */ React.createElement("div", null,
-            /* @__PURE__ */ React.createElement("p", { className: "text-[10px] font-bold uppercase tracking-wide text-slate-500" }, t.latestTempLabel || (lang === "zh" ? "最新體溫" : "Latest temperature")),
-            /* @__PURE__ */ React.createElement("p", { className: `text-lg font-bold ${st.text}` }, formatTemp ? formatTemp(latest.tempC) : (Number(latest.tempC).toFixed(1) + "°C"),
-              /* @__PURE__ */ React.createElement("span", { className: `ml-2 text-[11px] font-semibold px-1.5 py-0.5 rounded-full ${st.bg} ${st.text}` }, lang === "zh" ? st.labelZh : st.labelEn)
-            )
-          )
-        ),
-        /* @__PURE__ */ React.createElement("span", { className: "text-[11px] text-slate-400 shrink-0" }, new Date(latest.timestamp).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }))
+  )), viewMode === "day" ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "bg-white rounded-2xl border border-[#C5D4A8] px-4 py-3 shadow-sm flex items-center justify-between gap-2" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("p", { className: "text-[10px] font-bold uppercase tracking-wide text-[#6B7D4A]" }, lang === "zh" ? "日視圖" : "Day view"), /* @__PURE__ */ React.createElement("p", { className: "text-sm font-bold text-[#3D4828]" }, lang === "zh" ? "今日" : "Today", " · ", getLocalDateString())), /* @__PURE__ */ React.createElement("span", { className: "text-[11px] font-semibold text-[#5C6B3A] bg-[#F3F6EB] px-2.5 py-1 rounded-full" }, lang === "zh" ? "僅顯示今天" : "Today only")), /* @__PURE__ */ React.createElement("div", { className: "rounded-2xl border border-[#C5D4A8] bg-white p-3 shadow-sm" }, /* @__PURE__ */ React.createElement("p", { className: "text-[10px] font-bold uppercase tracking-wide text-[#6B7D4A] mb-2" }, t.babySummaryStrip), /* @__PURE__ */ React.createElement("div", { className: "space-y-3" },
+    /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 sm:grid-cols-3 gap-2.5" },
+      /* feeds */
+      /* @__PURE__ */ React.createElement("div", { className: "rounded-xl bg-[#E8EFD9] border border-[#C5D4A8] p-2.5 text-center min-h-[4.75rem] flex flex-col items-center justify-center neo-card-sm" },
+        /* @__PURE__ */ React.createElement("p", { className: "text-[10px] text-[#6B7D4A] font-semibold leading-tight" }, isOlder ? (lang === "zh" ? "正餐/點心" : "Meals/Snacks") : t.babyFeeds),
+        /* @__PURE__ */ React.createElement("p", { className: "text-lg font-bold text-[#3D4828] mt-0.5" }, feedCount)
       ),
-      /* @__PURE__ */ React.createElement(TempTrendGraphic, { logs: withTemp, formatTemp: formatTemp || ((x) => Number(x).toFixed(1) + "°C"), lang, maxPoints: 8 })
-    );
-  })(), /* @__PURE__ */ React.createElement("div", { className: "space-y-1.5" }, /* @__PURE__ */ React.createElement("p", { className: "text-[10px] font-bold uppercase tracking-wide text-[#6B7D4A] px-0.5" }, t.babyQuickTemplates), /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap gap-1.5" }, isOlder ? [
+      /* milk / water */
+      /* @__PURE__ */ React.createElement("div", { className: "rounded-xl bg-[#E8EFD9] border border-[#C5D4A8] p-2.5 text-center min-h-[4.75rem] flex flex-col items-center justify-center neo-card-sm" },
+        /* @__PURE__ */ React.createElement("p", { className: "text-[10px] text-[#6B7D4A] font-semibold leading-tight" }, isOlder ? (lang === "zh" ? "飲水量" : "Water") : (lang === "zh" ? "奶量 / 飲水" : "Milk / Water")),
+        /* @__PURE__ */ React.createElement("p", { className: "text-sm font-bold text-[#3D4828] mt-0.5 truncate max-w-full px-0.5" }, isOlder ? (totalWaterMl ? totalWaterMl + " ml" : "\u2014") : [totalMilkMl ? (lang === "zh" ? "奶 " : "milk ") + totalMilkMl + " ml" : null, totalWaterMl ? (lang === "zh" ? "水 " : "H\u2082O ") + totalWaterMl + " ml" : null].filter(Boolean).join(" \xB7 ") || "\u2014")
+      ),
+      /* nappy / excretion */
+      /* @__PURE__ */ React.createElement("div", { className: "rounded-xl bg-sky-50 border border-sky-100 p-2.5 text-center min-h-[4.75rem] flex flex-col items-center justify-center neo-card-sm" },
+        /* @__PURE__ */ React.createElement("p", { className: "text-[10px] text-sky-600 font-semibold leading-tight" }, isOlder ? (lang === "zh" ? "小便 / 大便" : "Urine / Stool") : t.babyWetCount + " / " + t.babyDirtyCount),
+        /* @__PURE__ */ React.createElement("p", { className: "text-lg font-bold text-sky-900 mt-0.5" }, wetCount, " / ", dirtyCount)
+      ),
+      /* sleep duration */
+      /* @__PURE__ */ React.createElement("div", { className: "rounded-xl bg-indigo-50 border border-indigo-100 p-2.5 text-center min-h-[4.75rem] flex flex-col items-center justify-center neo-card-sm" },
+        /* @__PURE__ */ React.createElement("p", { className: "text-[10px] text-indigo-700 font-semibold leading-tight" }, lang === "zh" ? "今日睡眠" : "Day Sleep"),
+        /* @__PURE__ */ React.createElement("p", { className: "text-sm font-bold text-indigo-900 font-mono mt-0.5" }, sleepDurationLabel),
+        !isOlder && lastFeedLabel && lastFeedLabel !== "\u2014" ? /* @__PURE__ */ React.createElement("span", { className: "block text-[10px] font-semibold text-indigo-600/80 mt-0.5" }, lang === "zh" ? "上次餵食 " : "Last feed ", lastFeedLabel) : null
+      ),
+      /* bath (baby only) */
+      !isOlder ? /* @__PURE__ */ React.createElement("div", { className: "rounded-xl bg-teal-50 border border-teal-100 p-2.5 text-center min-h-[4.75rem] flex flex-col items-center justify-center neo-card-sm" },
+        /* @__PURE__ */ React.createElement("p", { className: "text-[10px] text-teal-700 font-semibold leading-tight" }, lang === "zh" ? "沐浴" : "Bath"),
+        /* @__PURE__ */ React.createElement("p", { className: "text-lg font-bold text-teal-900 mt-0.5" }, bathCount)
+      ) : null,
+      /* temperature tile */
+      (() => {
+        const memberCaseIds = new Set((cases || []).filter((cs) => cs && cs.memberId === member.id).map((cs) => cs.id));
+        const withTemp = (logs || []).filter((l) => hasValidTemp(l.tempC) && memberCaseIds.has(l.caseId)).sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+        const latest = withTemp.length ? withTemp[withTemp.length - 1] : null;
+        if (!latest) {
+          return /* @__PURE__ */ React.createElement("div", { className: "rounded-xl bg-slate-50 border border-slate-100 p-2.5 text-center min-h-[4.75rem] flex flex-col items-center justify-center neo-card-sm" },
+            /* @__PURE__ */ React.createElement("p", { className: "text-[10px] text-slate-500 font-semibold leading-tight" }, t.latestTempLabel || (lang === "zh" ? "體溫" : "Temp")),
+            /* @__PURE__ */ React.createElement("p", { className: "text-lg font-bold text-slate-400 mt-0.5" }, "\u2014")
+          );
+        }
+        const st = getTempLevel(latest.tempC);
+        return /* @__PURE__ */ React.createElement("div", { className: `rounded-xl p-2.5 text-center min-h-[4.75rem] flex flex-col items-center justify-center neo-card-sm border ${st.bg} ${st.border}` },
+          /* @__PURE__ */ React.createElement("p", { className: `text-[10px] font-semibold leading-tight ${st.text}` }, t.latestTempLabel || (lang === "zh" ? "體溫" : "Temp")),
+          /* @__PURE__ */ React.createElement("p", { className: `text-lg font-bold mt-0.5 ${st.text}` }, formatTemp ? formatTemp(latest.tempC) : (Number(latest.tempC).toFixed(1) + "\u00b0C")),
+          /* @__PURE__ */ React.createElement("span", { className: `text-[9px] font-semibold mt-0.5 opacity-90 ${st.text}` }, lang === "zh" ? st.labelZh : st.labelEn)
+        );
+      })()
+    ),
+    /* sleep clock panel (merged under summary when data exists) */
+    totalSleepMinutes > 0 ? /* @__PURE__ */ React.createElement("div", { className: "rounded-xl border border-indigo-100 bg-indigo-50/50 p-3 neo-card-sm" },
+      /* @__PURE__ */ React.createElement("p", { className: "text-[10px] font-bold uppercase tracking-wide text-indigo-700 mb-2 text-center" }, lang === "zh" ? "睡眠時鐘" : "Sleep clock"),
+      /* @__PURE__ */ React.createElement("div", { className: "sleep-merged" }, /* @__PURE__ */ React.createElement(SleepClock, { sessions: dayEvents.filter((e) => e.type === "sleep"), lang }))
+    ) : null,
+    /* temp trend under summary when member has fever logs */
+    (() => {
+      const memberCaseIds = new Set((cases || []).filter((cs) => cs && cs.memberId === member.id).map((cs) => cs.id));
+      const withTemp = (logs || []).filter((l) => hasValidTemp(l.tempC) && memberCaseIds.has(l.caseId)).sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+      if (withTemp.length < 2) return null;
+      const st = getTempLevel(withTemp[withTemp.length - 1].tempC);
+      return /* @__PURE__ */ React.createElement("div", { className: `rounded-xl border p-3 neo-card-sm ${st.border} ${st.bg}` },
+        /* @__PURE__ */ React.createElement("p", { className: `text-[10px] font-bold uppercase tracking-wide mb-1 ${st.text}` }, lang === "zh" ? "體溫趨勢" : "Temperature trend"),
+        /* @__PURE__ */ React.createElement(TempTrendGraphic, { logs: withTemp, formatTemp: formatTemp || ((x) => Number(x).toFixed(1) + "\u00b0C"), lang, maxPoints: 8 })
+      );
+    })()
+  ), /* @__PURE__ */ React.createElement("div", { className: "space-y-1.5" }, /* @__PURE__ */ React.createElement("p", { className: "text-[10px] font-bold uppercase tracking-wide text-[#6B7D4A] px-0.5" }, t.babyQuickTemplates), /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap gap-1.5" }, isOlder ? [
     ["breakfast", lang === "zh" ? "\u65E9\u9910" : "Breakfast"],
     ["lunch", lang === "zh" ? "\u5348\u9910" : "Lunch"],
     ["dinner", lang === "zh" ? "\u665A\u9910" : "Dinner"],
@@ -4237,7 +4274,7 @@ function BabyCareView({
       items: mapChildcareEventsToTimelineItems(dayEvents, { lang, age: memberAge, onOpen: setDetail }),
       empty: /* @__PURE__ */ React.createElement("div", { className: "text-center py-8 space-y-2 anim-fade-up" }, /* @__PURE__ */ React.createElement("div", { className: "text-3xl" }, isOlder ? "\u{1F37D}\uFE0F" : "\u{1F37C}"), /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-500 font-medium" }, t.babyNoEvents))
     }
-  ))) : (
+  )))) : (
     /* All History List View with Search & Filters */
     /* @__PURE__ */ React.createElement("div", { className: "neo-card p-4 space-y-3" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between gap-2 flex-wrap" }, /* @__PURE__ */ React.createElement("h3", { className: "text-sm font-bold text-slate-800 flex items-center gap-2" }, /* @__PURE__ */ React.createElement(Icon, { name: "Clock", className: "w-4 h-4 text-[#8B9E6B]" }), t.childcareHistory || (lang === "zh" ? "\u5168\u90E8\u6B77\u53F2\u7D00\u9304" : "All Historical Logs")), /* @__PURE__ */ React.createElement("span", { className: "text-xs font-semibold text-[#5C6B3A]" }, filteredHistoryEvents.length, " / ", allSortedEvents.length, " ", lang === "zh" ? "\u7B46\u7D00\u9304" : "logs")), /* @__PURE__ */ React.createElement("div", { className: "relative" }, /* @__PURE__ */ React.createElement(
       "input",
