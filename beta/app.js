@@ -1,8 +1,8 @@
 const { useState, useEffect, useMemo, Component, useRef } = React;
-const APP_VERSION = "v6.0.4"; // 6=Significant, 0=Major, 2=minor/bugfix
+const APP_VERSION = "v6.0.5"; // 6=Significant, 0=Major, 2=minor/bugfix
 const BUG_REPORT_FORM_URL = "";
 const APP_RELEASE_DATE = "2026-12-06";
-const APP_BUILD_ID = "bld-20261207-v604";
+const APP_BUILD_ID = "bld-20261207-v605";
 function hasValidTemp(val) {
   return val !== null && val !== void 0 && val !== "" && !isNaN(Number(val));
 }
@@ -1698,7 +1698,11 @@ function App() {
     const handler = (ev) => {
       const remote = ev.detail;
       if (!remote || !Array.isArray(remote.family)) return;
-      if (!confirm(lang === "zh" ? "收到同步資料，是否合併到本機？" : "Received sync data. Merge into this device?")) return;
+      // Avoid re-entrant prompts when we echo our own payload
+      if (remote.source === "famcare-sync" && remote.exportDate && (Date.now() - new Date(remote.exportDate).getTime()) < 800) {
+        // still allow merge — peers need the data; only skip identical self if needed later
+      }
+      if (!confirm(lang === "zh" ? "收到同步資料，是否合併到本機？\n（會覆寫本機家庭、個案、紀錄、藥物與兒童照護資料）" : "Received sync data. Merge into this device?\n(This replaces local family, cases, logs, medicines, and childcare data.)")) return;
       const normFamily = remote.family.map((m) => ({
         ...m,
         avatarEmoji: m.avatarEmoji || "👤",
@@ -3095,6 +3099,7 @@ toastMessage && /* @__PURE__ */ React.createElement(
       cases,
       logs,
       medicines,
+      babyEvents,
       securityPin,
       autoBackupEnabled,
       onToggleAutoBackup: (val) => {
@@ -5843,6 +5848,7 @@ function ConfigView({
   cases,
   logs,
   medicines,
+  babyEvents,
   securityPin,
   autoBackupEnabled,
   onToggleAutoBackup,
@@ -5950,48 +5956,74 @@ function ConfigView({
       )
     )
   ),
-  /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-600" }, lang === "zh" ? "輸入相同的房間代碼，兩部裝置會透過加密的點對點連線交換資料。資料不會經過伺服器。" : "Enter the same room code. Devices exchange data over encrypted peer-to-peer. No server stores your records."),
+  /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-600 leading-relaxed" }, lang === "zh" ? "輸入相同的房間代碼（至少 4 個字元）。兩部裝置透過加密點對點連線交換資料，資料不會上傳到伺服器。兩邊都需按「加入」。" : "Enter the same room code (at least 4 characters) on both devices, then tap Join. Data is exchanged over encrypted peer-to-peer — nothing is stored on a server."),
   /* @__PURE__ */ React.createElement("div", { className: "flex gap-2" },
     /* @__PURE__ */ React.createElement("input", {
       id: "sync-room-code",
       type: "text",
       placeholder: lang === "zh" ? "房間代碼（例如 HOME）" : "Room code (e.g. HOME)",
-      className: "flex-1 rounded-xl border border-[#E8B4A8] px-3 py-2 text-sm",
-      defaultValue: "HOME"
+      className: "flex-1 rounded-xl border border-[#E8B4A8] px-3 py-2 text-sm uppercase",
+      defaultValue: "HOME",
+      autoCapitalize: "characters",
+      autoCorrect: "off",
+      spellCheck: false
     }),
     /* @__PURE__ */ React.createElement("button", {
       type: "button",
-      className: "neo-btn neo-btn-primary px-4 py-2 rounded-xl text-xs font-semibold",
+      className: "neo-btn neo-btn-primary px-4 py-2 rounded-xl text-xs font-semibold shrink-0",
       onClick: async () => {
-        const code = document.getElementById("sync-room-code")?.value || "HOME";
-        if (!window.FamCareSync) { alert(lang === "zh" ? "同步模組尚未載入" : "Sync module not loaded"); return; }
+        const notify = typeof onNotify === "function" ? onNotify : (msg) => { try { alert(msg); } catch (_) {} };
+        const input = document.getElementById("sync-room-code");
+        const code = ((input && input.value) || "HOME").trim().toUpperCase();
+        if (!code || code.length < 4) {
+          notify(lang === "zh" ? "房間代碼至少需要 4 個字元" : "Room code needs at least 4 characters");
+          return;
+        }
+        if (!window.FamCareSync || typeof window.FamCareSync.join !== "function") {
+          notify(lang === "zh" ? "同步模組尚未載入，請確認已連線並重新整理頁面" : "Sync module not loaded. Check network and refresh the page.");
+          return;
+        }
         try {
-          await window.FamCareSync.join(code,
-            () => ({ family, cases, logs, medicines, babyEvents, exportDate: new Date().toISOString() }),
+          if (input) input.value = code;
+          await window.FamCareSync.join(
+            code,
+            () => ({
+              family: family || [],
+              cases: cases || [],
+              logs: logs || [],
+              medicines: medicines || [],
+              babyEvents: babyEvents || [],
+              exportDate: new Date().toISOString(),
+              source: "famcare-sync"
+            }),
             (remote) => {
+              // Primary merge is handled by the global famcare-sync-data listener in App.
+              // Keep a lightweight toast here so the settings screen also reacts.
               if (remote && Array.isArray(remote.family)) {
-                if (confirm(lang === "zh" ? "收到對方資料，是否合併？" : "Received remote data. Merge?")) {
-                  // simple replace for now; real merge can be added later
-                  if (typeof onImport === "function") {
-                    // trigger existing import path if available, else direct set
-                  }
-                  showToast(lang === "zh" ? "已收到同步資料" : "Sync data received");
-                }
+                notify(lang === "zh" ? "收到對方資料（請在提示中確認合併）" : "Received remote data (confirm merge when prompted)");
               }
             }
           );
-          showToast(lang === "zh" ? "已加入房間 " + code : "Joined room " + code);
+          notify(lang === "zh" ? "已加入房間 " + code + " — 等待對方加入" : "Joined room " + code + " — waiting for peer");
         } catch (e) {
-          alert(e.message || e);
+          const msg = (e && e.message) ? e.message : String(e);
+          notify(lang === "zh" ? "無法加入：" + msg : "Could not join: " + msg);
         }
       }
     }, lang === "zh" ? "加入" : "Join"),
     /* @__PURE__ */ React.createElement("button", {
       type: "button",
-      className: "neo-btn px-3 py-2 rounded-xl text-xs font-semibold text-slate-600",
-      onClick: () => { if (window.FamCareSync) window.FamCareSync.leave(); showToast(lang === "zh" ? "已離開房間" : "Left room"); }
+      className: "neo-btn px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 shrink-0",
+      onClick: async () => {
+        const notify = typeof onNotify === "function" ? onNotify : (msg) => { try { alert(msg); } catch (_) {} };
+        try {
+          if (window.FamCareSync && window.FamCareSync.leave) await window.FamCareSync.leave();
+        } catch (_) {}
+        notify(lang === "zh" ? "已離開房間" : "Left room");
+      }
     }, lang === "zh" ? "離開" : "Leave")
-  )
+  ),
+  /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-slate-500 leading-relaxed" }, lang === "zh" ? "提示：兩部裝置須在同一網絡；首次載入需可連上 CDN 以下載同步程式庫。若出現「同步模組尚未載入」，請重新整理後再試。" : "Tip: both devices should be on the same network. The first load needs CDN access to fetch the sync library. If you see “Sync module not loaded”, refresh and try again.")
 ), /* @__PURE__ */ React.createElement("div", { className: "bg-white border border-sakura-100 rounded-2xl p-5 shadow-sm space-y-3 overflow-hidden" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between gap-3 -mx-5 -mt-5 mb-3 px-5 py-3.5 rounded-t-2xl bg-gradient-to-r from-[#FDF2F0] via-[#FFF8F6] to-washi-50 border-b border-sakura-100/80" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center space-x-3 min-w-0" }, /* @__PURE__ */ React.createElement("div", { className: "p-2.5 rounded-xl bg-white/80 text-sakura-600 shadow-xs shrink-0" }, /* @__PURE__ */ React.createElement(Icon, { name: "AlertCircle", className: "w-5 h-5" })), /* @__PURE__ */ React.createElement("div", { className: "min-w-0" }, /* @__PURE__ */ React.createElement("h4", { className: "font-bold text-slate-900 text-sm leading-snug break-words" }, t.reportBug), /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-500 leading-snug break-words" }, t.reportBugDesc)))), /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-600 leading-relaxed" }, t.reportBugSoon), /* @__PURE__ */ React.createElement(
     "button",
     {
