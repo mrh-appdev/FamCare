@@ -679,12 +679,12 @@
       color: #C47D6E;
       box-shadow: 4px 5px 12px rgba(163,177,198,0.28), -2px -2px 8px rgba(255,255,255,0.95);
     }
-    /* Toast with undo */
+    /* Toast with undo — top of screen */
     .toast-undo {
       position: fixed;
       left: 50%;
-      bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
-      top: auto;
+      top: calc(1rem + env(safe-area-inset-top, 0px));
+      bottom: auto;
       transform: translateX(-50%);
       z-index: 100;
       max-width: min(24rem, calc(100% - 2rem));
@@ -721,11 +721,11 @@
       background: #F6E8E3;
     }
     @keyframes toastIn {
-      from { opacity: 0; transform: translateX(-50%) translateY(12px); }
+      from { opacity: 0; transform: translateX(-50%) translateY(-12px); }
       to { opacity: 1; transform: translateX(-50%) translateY(0); }
     }
     @media (min-width: 1024px) {
-      .toast-undo { bottom: 2rem; }
+      .toast-undo { top: 1.5rem; bottom: auto; }
     }
     /* Contrast helpers */
     .text-slate-400 { color: #64748b !important; }
@@ -914,6 +914,7 @@
 <body class="bg-[#FAF6F3] text-slate-800 antialiased">
   <div id="root"></div>
   <!-- Precompiled app (no Babel in browser) -->
-  <script src="./app.js?v=6.0.1"></script>
+  <script src="./app.js?v=6.0.13"></script>
+  <script type="module" src="./sync-trystero.js?v=6.0.13"></script>
 </body>
 </html>
