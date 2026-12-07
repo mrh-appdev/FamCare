@@ -5896,13 +5896,17 @@ function ConfigView({
     peers: 0,
     error: null,
     phase: "idle", // idle | joining | waiting | paired | syncing | completed | error
-    roomCode: ""
+    roomCode: "",
+    waitingMs: 0,
+    strategy: ""
   });
   useEffect(() => {
     const apply = (st, extra) => {
       const peers = st && typeof st.peers === "number" ? st.peers : 0;
       const connected = !!(st && st.connected);
       const error = st && st.error ? st.error : null;
+      const waitingMs = st && typeof st.waitingMs === "number" ? st.waitingMs : 0;
+      const strategy = st && st.strategy ? st.strategy : null;
       const explicitPhase = (st && st.phase) || (extra && extra.phase) || null;
       let phase = "idle";
       if (explicitPhase) phase = explicitPhase;
@@ -5922,6 +5926,8 @@ function ConfigView({
           peers,
           error,
           phase,
+          waitingMs,
+          strategy: strategy || prev.strategy || "",
           roomCode: (extra && extra.roomCode) || prev.roomCode || ""
         };
       });
@@ -6032,6 +6038,8 @@ function ConfigView({
     const phase = syncStatus.phase || "idle";
     const peers = syncStatus.peers || 0;
     const err = syncStatus.error;
+    const waitSec = Math.max(0, Math.floor((syncStatus.waitingMs || 0) / 1000));
+    const strategy = syncStatus.strategy || "";
     const map = {
       idle: {
         zh: "尚未連線",
@@ -6046,8 +6054,8 @@ function ConfigView({
         dot: "bg-amber-500 animate-pulse"
       },
       waiting: {
-        zh: "已加入 — 等待對方配對",
-        en: "Joined — waiting for peer",
+        zh: "已加入 — 等待對方配對" + (waitSec > 0 ? "（" + waitSec + " 秒）" : ""),
+        en: "Joined — waiting for peer" + (waitSec > 0 ? " (" + waitSec + "s)" : ""),
         cls: "bg-sky-50 text-sky-800 border-sky-200",
         dot: "bg-sky-500 animate-pulse"
       },
@@ -6077,6 +6085,11 @@ function ConfigView({
       }
     };
     const info = map[phase] || map.idle;
+    const waitHint = phase === "waiting" && waitSec >= 15
+      ? (lang === "zh"
+        ? "仍在尋找對方。請確認：兩邊房間代碼相同、都已按「加入」、同一 Wi‑Fi、關閉 VPN。可兩邊都按「離開」後再同時加入。配對常需 10–30 秒。"
+        : "Still searching. Check: same room code, both tapped Join, same Wi‑Fi, VPN off. Leave on both devices then join together. Pairing often takes 10–30s.")
+      : null;
     return /* @__PURE__ */ React.createElement("div", {
       className: "rounded-xl border px-3 py-2.5 flex items-start gap-2.5 " + info.cls,
       role: "status",
@@ -6085,8 +6098,9 @@ function ConfigView({
       /* @__PURE__ */ React.createElement("span", { className: "mt-1.5 w-2 h-2 rounded-full shrink-0 " + info.dot }),
       /* @__PURE__ */ React.createElement("div", { className: "min-w-0 flex-1" },
         /* @__PURE__ */ React.createElement("p", { className: "text-xs font-semibold leading-snug" }, lang === "zh" ? info.zh : info.en),
-        syncStatus.roomCode ? /* @__PURE__ */ React.createElement("p", { className: "text-[11px] opacity-80 mt-0.5" }, (lang === "zh" ? "房間：" : "Room: ") + syncStatus.roomCode) : null,
+        syncStatus.roomCode ? /* @__PURE__ */ React.createElement("p", { className: "text-[11px] opacity-80 mt-0.5" }, (lang === "zh" ? "房間：" : "Room: ") + syncStatus.roomCode + (strategy ? " · " + strategy : "")) : null,
         err ? /* @__PURE__ */ React.createElement("p", { className: "text-[11px] mt-1 break-words opacity-90" }, String(err)) : null,
+        waitHint ? /* @__PURE__ */ React.createElement("p", { className: "text-[11px] mt-1 leading-relaxed opacity-90" }, waitHint) : null,
         phase === "paired" || phase === "syncing" || phase === "completed" ? /* @__PURE__ */ React.createElement("p", { className: "text-[11px] opacity-75 mt-1" }, lang === "zh" ? "資料會在配對後自動交換；收到對方資料時會詢問是否合併。" : "Data is exchanged after pairing. You will be asked to confirm before merging remote data.") : null
       )
     );

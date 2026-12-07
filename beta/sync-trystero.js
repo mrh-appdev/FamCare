@@ -1,37 +1,51 @@
 /**
  * FamCare Trystero P2P Sync Module
- * Same-WiFi / local-network peer sync via Trystero (MIT, Dan Motzenbecker).
+ * Peer sync via Trystero (MIT, Dan Motzenbecker).
+ *
+ * Tries Nostr first (more public relays, usually faster discovery),
+ * then BitTorrent trackers as fallback.
  *
  * Usage:
  *   await window.FamCareSync.join(roomCode, getDataFn, onDataFn)
  *   await window.FamCareSync.leave()
  *   window.FamCareSync.isConnected()
  *   window.FamCareSync.getStatus()
- *
- * Loads Trystero on demand. Tries a classic-compatible build first so the
- * [send, onReceive] makeAction API works; falls back to 0.27 object API.
+ *   window.FamCareSync.onStatus(fn)
+ *   window.FamCareSync.push(getDataFn)
  */
 const APP_ID = "mrh-appdev.github.io/FamCare";
 
 let room = null;
 let sendSyncFn = null;
 let peerCount = 0;
+let peerIds = new Set();
 let lastError = null;
+let strategyUsed = null;
+let joinedAt = null;
 let statusListeners = new Set();
+let peerPollTimer = null;
 
-function emitStatus() {
-  const st = getStatus();
+function emitStatus(extra) {
+  const st = { ...getStatus(), ...(extra || {}) };
   statusListeners.forEach((fn) => {
-    try { fn(st); } catch (_) {}
+    try {
+      fn(st);
+    } catch (_) {}
   });
-  window.dispatchEvent(new CustomEvent("famcare-sync-status", { detail: st }));
+  try {
+    window.dispatchEvent(new CustomEvent("famcare-sync-status", { detail: st }));
+  } catch (_) {}
 }
 
 export function getStatus() {
   return {
     connected: !!room,
     peers: peerCount,
-    error: lastError
+    peerIds: Array.from(peerIds),
+    error: lastError,
+    strategy: strategyUsed,
+    joinedAt,
+    waitingMs: joinedAt && peerCount === 0 ? Date.now() - joinedAt : 0
   };
 }
 
@@ -40,25 +54,31 @@ export function onStatus(fn) {
   return () => statusListeners.delete(fn);
 }
 
+/**
+ * Load Trystero. Prefer Nostr (default entry, many relays), then torrent.
+ * Multiple CDNs for resilience.
+ */
 async function loadTrystero() {
-  if (window.__FamCareTrystero) return window.__FamCareTrystero;
+  if (window.__FamCareTrysteroMod) return window.__FamCareTrysteroMod;
 
-  // Prefer strategy entry points. Classic 0.20-style API is most reliable for this app.
-  // 0.27 changed makeAction to an object API — we support both below.
-  const urls = [
-    "https://esm.sh/trystero@0.20.0/torrent",
-    "https://esm.sh/trystero@0.20.0",
-    "https://cdn.jsdelivr.net/npm/trystero@0.20.0/+esm",
-    "https://esm.sh/trystero@0.27.0"
+  // [url, strategyLabel]
+  const candidates = [
+    ["https://esm.sh/trystero@0.20.0", "nostr"],
+    ["https://cdn.jsdelivr.net/npm/trystero@0.20.0/+esm", "nostr"],
+    ["https://esm.sh/trystero@0.20.0/torrent", "torrent"],
+    ["https://cdn.jsdelivr.net/npm/trystero@0.20.0/torrent/+esm", "torrent"],
+    ["https://esm.sh/trystero@0.22.0", "nostr"],
+    ["https://esm.sh/trystero@0.22.0/torrent", "torrent"]
   ];
 
   let lastErr = null;
-  for (const url of urls) {
+  for (const [url, strategy] of candidates) {
     try {
       const mod = await import(/* @vite-ignore */ url);
-      if (mod && (mod.joinRoom || (mod.default && mod.default.joinRoom))) {
-        window.__FamCareTrystero = mod.joinRoom ? mod : mod.default;
-        return window.__FamCareTrystero;
+      const resolved = mod && (mod.joinRoom ? mod : mod.default);
+      if (resolved && typeof (resolved.joinRoom || resolved) === "function") {
+        window.__FamCareTrysteroMod = { mod: resolved, strategy, url };
+        return window.__FamCareTrysteroMod;
       }
     } catch (e) {
       lastErr = e;
@@ -67,11 +87,42 @@ async function loadTrystero() {
   throw lastErr || new Error("Could not load Trystero library (network blocked?)");
 }
 
+function registerPeerHook(roomInstance, name, handler) {
+  if (!roomInstance) return;
+  try {
+    const prop = roomInstance[name];
+    // Function-style registration: room.onPeerJoin(cb)
+    if (typeof prop === "function") {
+      prop.call(roomInstance, handler);
+      return;
+    }
+  } catch (_) {}
+  try {
+    // Property-style: room.onPeerJoin = cb
+    roomInstance[name] = handler;
+  } catch (_) {}
+}
+
+function notePeer(peerId) {
+  const id = peerId == null ? null : String(peerId);
+  if (id && peerIds.has(id)) return false;
+  if (id) peerIds.add(id);
+  peerCount = peerIds.size || peerCount + (id ? 0 : 1);
+  if (!id) peerCount = Math.max(peerCount, 1);
+  emitStatus();
+  return true;
+}
+
+function dropPeer(peerId) {
+  const id = peerId == null ? null : String(peerId);
+  if (id && peerIds.has(id)) peerIds.delete(id);
+  peerCount = Math.max(0, peerIds.size);
+  emitStatus();
+}
+
 function wireAction(roomInstance, getData, onRemoteData) {
   const action = roomInstance.makeAction("sync");
 
-  // Classic API: [send, onReceive] or [send, get]
-  // 0.27 API: { send, onMessage, onReceive, ... }
   let send;
   if (Array.isArray(action)) {
     const [sendFn, onReceive] = action;
@@ -80,7 +131,7 @@ function wireAction(roomInstance, getData, onRemoteData) {
         if (peerId) return sendFn(data, peerId);
         return sendFn(data);
       } catch (e) {
-        lastError = String(e && e.message || e);
+        lastError = String((e && e.message) || e);
         emitStatus();
       }
     };
@@ -97,7 +148,7 @@ function wireAction(roomInstance, getData, onRemoteData) {
           return action.send(data, opts);
         }
       } catch (e) {
-        lastError = String(e && e.message || e);
+        lastError = String((e && e.message) || e);
         emitStatus();
       }
     };
@@ -110,59 +161,112 @@ function wireAction(roomInstance, getData, onRemoteData) {
 
   sendSyncFn = send;
 
-  // Peer join — classic: peerId string; 0.27: { peerId, userId }
   const onJoin = (peerIdOrCtx) => {
-    peerCount += 1;
-    emitStatus();
-    const peerId = typeof peerIdOrCtx === "string"
-      ? peerIdOrCtx
-      : (peerIdOrCtx && (peerIdOrCtx.peerId || peerIdOrCtx.userId)) || null;
+    const peerId =
+      typeof peerIdOrCtx === "string"
+        ? peerIdOrCtx
+        : (peerIdOrCtx && (peerIdOrCtx.peerId || peerIdOrCtx.userId)) || null;
+    notePeer(peerId);
     try {
       const local = typeof getData === "function" ? getData() : null;
       if (local && send) send(local, peerId);
     } catch (e) {
-      lastError = String(e && e.message || e);
+      lastError = String((e && e.message) || e);
       emitStatus();
     }
   };
 
-  const onLeave = () => {
-    peerCount = Math.max(0, peerCount - 1);
-    emitStatus();
+  const onLeave = (peerIdOrCtx) => {
+    const peerId =
+      typeof peerIdOrCtx === "string"
+        ? peerIdOrCtx
+        : (peerIdOrCtx && (peerIdOrCtx.peerId || peerIdOrCtx.userId)) || null;
+    dropPeer(peerId);
   };
 
-  if (typeof roomInstance.onPeerJoin === "function") roomInstance.onPeerJoin(onJoin);
-  if (typeof roomInstance.onUserJoin === "function") roomInstance.onUserJoin(onJoin);
-  if (typeof roomInstance.onPeerLeave === "function") roomInstance.onPeerLeave(onLeave);
-  if (typeof roomInstance.onUserLeave === "function") roomInstance.onUserLeave(onLeave);
+  registerPeerHook(roomInstance, "onPeerJoin", onJoin);
+  registerPeerHook(roomInstance, "onUserJoin", onJoin);
+  registerPeerHook(roomInstance, "onPeerLeave", onLeave);
+  registerPeerHook(roomInstance, "onUserLeave", onLeave);
+
   if (typeof roomInstance.onError === "function") {
-    roomInstance.onError((err) => {
-      lastError = String(err && (err.message || err.code) || err);
-      emitStatus();
-    });
+    try {
+      roomInstance.onError((err) => {
+        lastError = String((err && (err.message || err.code)) || err);
+        emitStatus();
+      });
+    } catch (_) {}
   }
 
-  // Broadcast our snapshot so peers already in the room receive it
+  // Broadcast snapshot for peers already present
   try {
     const local = typeof getData === "function" ? getData() : null;
     if (local && send) send(local);
   } catch (e) {
-    lastError = String(e && e.message || e);
+    lastError = String((e && e.message) || e);
   }
+
+  // Fallback: some builds expose getPeers(); poll briefly while waiting
+  stopPeerPoll();
+  peerPollTimer = setInterval(() => {
+    if (!room) {
+      stopPeerPoll();
+      return;
+    }
+    try {
+      if (typeof room.getPeers === "function") {
+        const peers = room.getPeers();
+        const ids = peers
+          ? Array.isArray(peers)
+            ? peers
+            : typeof peers === "object"
+              ? Object.keys(peers)
+              : []
+          : [];
+        let changed = false;
+        ids.forEach((id) => {
+          if (id && !peerIds.has(String(id))) {
+            peerIds.add(String(id));
+            changed = true;
+          }
+        });
+        if (changed) {
+          peerCount = peerIds.size;
+          emitStatus();
+          try {
+            const local = typeof getData === "function" ? getData() : null;
+            if (local && send) send(local);
+          } catch (_) {}
+        }
+      }
+    } catch (_) {}
+    // Keep emitting waitingMs updates so UI can show elapsed time
+    if (peerCount === 0 && room) emitStatus();
+  }, 2000);
 
   return send;
 }
 
+function stopPeerPoll() {
+  if (peerPollTimer) {
+    clearInterval(peerPollTimer);
+    peerPollTimer = null;
+  }
+}
+
 function handleIncoming(data, peerIdOrCtx, onRemoteData) {
   if (!data) return;
+  // Receiving data proves a live peer even if onPeerJoin was missed
+  const peerId =
+    typeof peerIdOrCtx === "string"
+      ? peerIdOrCtx
+      : (peerIdOrCtx && (peerIdOrCtx.peerId || peerIdOrCtx.userId)) || null;
+  notePeer(peerId || "remote");
   try {
     window.dispatchEvent(new CustomEvent("famcare-sync-data", { detail: data }));
   } catch (_) {}
   if (typeof onRemoteData === "function") {
     try {
-      const peerId = typeof peerIdOrCtx === "string"
-        ? peerIdOrCtx
-        : (peerIdOrCtx && (peerIdOrCtx.peerId || peerIdOrCtx.userId)) || null;
       onRemoteData(data, peerId);
     } catch (_) {}
   }
@@ -172,25 +276,40 @@ export async function join(roomCode, getData, onRemoteData) {
   if (room) await leave();
   lastError = null;
   peerCount = 0;
+  peerIds = new Set();
+  strategyUsed = null;
+  joinedAt = Date.now();
 
-  const code = String(roomCode || "").trim().toUpperCase();
+  const code = String(roomCode || "")
+    .trim()
+    .toUpperCase();
   if (!code || code.length < 4) {
     throw new Error("Room code must be at least 4 characters");
   }
 
-  const mod = await loadTrystero();
+  const loaded = await loadTrystero();
+  const mod = loaded.mod;
   const joinRoom = mod.joinRoom || mod;
   if (typeof joinRoom !== "function") {
     throw new Error("Trystero joinRoom() not available");
   }
 
-  room = joinRoom({ appId: APP_ID }, code);
+  strategyUsed = loaded.strategy || "unknown";
+
+  // password ties encryption to the room code so only matching codes can decrypt signaling
+  const config = {
+    appId: APP_ID,
+    password: "famcare:" + code
+  };
+
+  room = joinRoom(config, code);
   wireAction(room, getData, onRemoteData);
   emitStatus();
   return room;
 }
 
 export async function leave() {
+  stopPeerPoll();
   try {
     if (room && typeof room.leave === "function") {
       await Promise.resolve(room.leave());
@@ -199,7 +318,10 @@ export async function leave() {
   room = null;
   sendSyncFn = null;
   peerCount = 0;
+  peerIds = new Set();
   lastError = null;
+  strategyUsed = null;
+  joinedAt = null;
   emitStatus();
 }
 
@@ -217,7 +339,7 @@ export function push(getData) {
       return true;
     }
   } catch (e) {
-    lastError = String(e && e.message || e);
+    lastError = String((e && e.message) || e);
     emitStatus();
   }
   return false;
