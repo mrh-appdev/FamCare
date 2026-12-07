@@ -1,144 +1,137 @@
-/* CatButler service worker — offline shell, standards-based Cache API only (no commercial SDKs) */
-const CACHE_NAME = 'catbutler-v6.0.38';
-const APP_SHELL = [
+/* FamCare Service Worker v5.5.0 — network-first shell, reliable updates */
+const CACHE = 'famcare-v6.0.2';
+const LOCAL_CORE = [
   './',
   './index.html',
   './manifest.json',
-  './version.json',
-  './tailwind.min.js',
-  './icons/favicon-32.png',
-  './icons/favicon-64.png',
-  './icons/apple-touch-icon.png',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
-  './icons/icon-512-maskable.png',
-  './images/trip-default-cover.jpg'
+  './app.js',
+  './sync-trystero.js',
+  './sw.js',
+  './favicon.png',
+  './icon-32.png',
+  './icon-48.png',
+  './icon-192.png',
+  './icon-512.png',
+  './icon-192-maskable.png',
+  './icon-512-maskable.png',
+  './apple-touch-icon.png',
+  './vendor/react.production.min.js',
+  './vendor/react-dom.production.min.js',
+  './vendor/tailwindcss.js',
+  './wm-childcare.png',
+  './wm-illness.png',
+  './wm-medicine.png'
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) =>
-      Promise.all(
-        APP_SHELL.map((url) =>
-          cache.add(new Request(url, { cache: 'reload' })).catch((err) => {
-            console.warn('SW cache miss on install:', url, err);
-            return null;
-          })
-        )
-      )
-    )
-  );
   self.skipWaiting();
+  event.waitUntil(
+    caches.open(CACHE).then(async (cache) => {
+      for (const url of LOCAL_CORE) {
+        try { await cache.add(url); } catch (e) {}
+      }
+    })
+  );
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.map((k) => (k === CACHE_NAME ? null : caches.delete(k))))
-    ).then(() => self.clients.claim()).then(() =>
-      self.clients.matchAll({ type: 'window' }).then((clients) => {
-        clients.forEach((c) => c.postMessage({ type: 'CB_SW_ACTIVATED', version: CACHE_NAME }));
-      })
-    )
+      Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))
+    ).then(() => self.clients.claim())
   );
 });
 
 self.addEventListener('message', (event) => {
-  if (event.data && event.data.type === 'SKIP_WAITING') {
-    self.skipWaiting();
-  }
-  if (event.data && event.data.type === 'CLIENT_CLAIM') {
-    self.clients.claim();
+  const data = event.data || {};
+  if (data.type === 'SKIP_WAITING') self.skipWaiting();
+  if (data.type === 'CLEAR_ALL_CACHES') {
+    event.waitUntil(
+      caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
+    );
   }
 });
 
-/** Network-first for navigable HTML so updates land quickly; cache fallback when offline. */
-function networkFirstHtml(req, cacheKey) {
-  return fetch(req, { cache: 'no-store' })
-    .then(async (res) => {
-      if (res && res.ok) {
-        try {
-          const cache = await caches.open(CACHE_NAME);
-          await cache.put(cacheKey || req, res.clone());
-        } catch (_) {}
-        return res;
-      }
-      const cached = await caches.match(cacheKey || req);
-      return cached || res;
-    })
-    .catch(async () => {
-      const cached = await caches.match(cacheKey || './index.html');
-      if (cached) return cached;
-      return new Response(
-        '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>CatButler</title></head><body style="font-family:system-ui,sans-serif;padding:2rem;text-align:center;background:#FAF7F2;color:#2E2240"><h1>CatButler</h1><p>Offline — open once online to cache the app.</p></body></html>',
-        { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
-      );
-    });
-}
-
-/** Stale-while-revalidate for static assets (icons, JS helper, images). */
-function staleWhileRevalidate(req) {
-  return caches.open(CACHE_NAME).then(async (cache) => {
-    const cached = await cache.match(req);
-    const networkPromise = fetch(req)
-      .then((res) => {
-        if (res && res.ok) {
-          cache.put(req, res.clone()).catch(() => {});
-        }
-        return res;
-      })
-      .catch(() => null);
-    if (cached) {
-      networkPromise.catch(() => {});
-      return cached;
-    }
-    const net = await networkPromise;
-    return net || Response.error();
-  });
+function shellName(url) {
+  const name = (url.pathname || '').split('/').pop() || '';
+  return (
+    name === '' ||
+    name === 'index.html' ||
+    name === 'app.js' ||
+    name === 'sw.js' ||
+    name === 'manifest.json' ||
+    url.pathname.endsWith('/')
+  );
 }
 
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
-  let url;
-  try {
-    url = new URL(req.url);
-  } catch (_) {
+
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) {
+    event.respondWith(fetch(req).catch(() => new Response('', { status: 503 })));
     return;
   }
 
-  // Bypass cache when explicit cache-buster query is present
-  if (url.searchParams.has('_cb') || url.searchParams.has('v')) return;
+  const navigate = req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html');
+  const isShell = navigate || shellName(url);
 
-  if (url.origin !== self.location.origin) return;
-
-  // Always try network for version metadata
-  if (url.pathname.endsWith('/version.json') || url.pathname.endsWith('version.json')) {
-    event.respondWith(
-      fetch(req, { cache: 'no-store' })
-        .then((res) => res)
-        .catch(async () => {
-          const cached = await caches.match('./version.json');
-          return cached || new Response('{"version":"offline"}', {
-            headers: { 'Content-Type': 'application/json; charset=utf-8' }
-          });
-        })
-    );
+  // App shell: always try network first (ignore query string for cache key of app.js)
+  if (isShell) {
+    event.respondWith((async () => {
+      try {
+        const net = await fetch(req, { cache: 'no-store' });
+        if (net && net.ok) {
+          const cache = await caches.open(CACHE);
+          // Store under both the request URL and clean path for offline
+          try { await cache.put(req, net.clone()); } catch (_) {}
+          if (url.pathname.endsWith('app.js') || url.pathname.endsWith('/app.js')) {
+            try {
+              const clean = new Request(new URL('app.js', self.registration.scope).href, { credentials: 'same-origin' });
+              await cache.put(clean, net.clone());
+            } catch (_) {}
+          }
+          if (navigate || url.pathname.endsWith('index.html') || url.pathname.endsWith('/')) {
+            try {
+              const cleanIdx = new Request(new URL('index.html', self.registration.scope).href, { credentials: 'same-origin' });
+              await cache.put(cleanIdx, net.clone());
+              await cache.put(new Request(self.registration.scope), net.clone());
+            } catch (_) {}
+          }
+          return net;
+        }
+      } catch (_) {}
+      // Offline fallback
+      const cached = await caches.match(req);
+      if (cached) return cached;
+      if (url.pathname.endsWith('app.js')) {
+        const c = await caches.match('./app.js') || await caches.match(new URL('app.js', self.registration.scope).href);
+        if (c) return c;
+      }
+      if (navigate) {
+        const c = await caches.match('./index.html') || await caches.match(self.registration.scope);
+        if (c) return c;
+      }
+      return new Response('Offline', { status: 503, statusText: 'Offline' });
+    })());
     return;
   }
 
-  // HTML / navigation: network-first (fixes stale shell after deploy)
-  if (
-    req.mode === 'navigate' ||
-    url.pathname.endsWith('.html') ||
-    url.pathname.endsWith('/') ||
-    url.pathname === '/' ||
-    /\/index\.html$/i.test(url.pathname)
-  ) {
-    event.respondWith(networkFirstHtml(req, './index.html'));
-    return;
-  }
-
-  // Other same-origin GETs: SWR
-  event.respondWith(staleWhileRevalidate(req));
+  // Static assets: cache-first + background refresh
+  event.respondWith(
+    caches.match(req).then((cached) => {
+      const refresh = fetch(req).then((res) => {
+        if (res && res.ok) {
+          caches.open(CACHE).then((c) => c.put(req, res.clone())).catch(() => {});
+        }
+        return res;
+      }).catch(() => null);
+      if (cached) {
+        refresh.catch(() => {});
+        return cached;
+      }
+      return refresh.then((res) => res || new Response('Offline', { status: 503 }));
+    })
+  );
 });
