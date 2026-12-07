@@ -800,6 +800,22 @@
         4px 6px 14px rgba(10, 186, 181, 0.35),
         -2px -2px 8px rgba(255, 255, 255, 0.5);
     }
+    
+    .neo-btn-danger {
+      background: linear-gradient(145deg, #FF6437, #D13A0F);
+      color: #fff !important;
+      border: 1px solid rgba(255,255,255,0.35);
+      box-shadow:
+        4px 6px 14px rgba(255, 100, 55, 0.35),
+        -2px -2px 8px rgba(255, 255, 255, 0.5);
+    }
+    .neo-btn-danger:active {
+      box-shadow: inset 2px 2px 6px rgba(168, 46, 12, 0.35);
+    }
+    .neo-btn-danger:hover {
+      filter: brightness(1.05);
+    }
+
     .neo-btn-primary:active {
       box-shadow: inset 2px 2px 6px rgba(7, 138, 134, 0.35);
     }
@@ -910,6 +926,6 @@
 <body class="bg-sakura-50 text-slate-800 antialiased">
   <div id="root"></div>
   <!-- Precompiled app (no Babel in browser) -->
-  <script src="./app.js?v=6.0.0"></script>
+  <script src="./app.js?v=6.0.1"></script>
 </body>
 </html>

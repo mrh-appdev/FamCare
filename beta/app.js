@@ -1,19 +1,20 @@
 const { useState, useEffect, useMemo, Component, useRef } = React;
-const APP_VERSION = "v6.0.0";
+const APP_VERSION = "v6.0.1";
 const BUG_REPORT_FORM_URL = "";
 const APP_RELEASE_DATE = "2026-12-06";
-const APP_BUILD_ID = "bld-20261207-v600";
+const APP_BUILD_ID = "bld-20261207-v601";
 function hasValidTemp(val) {
   return val !== null && val !== void 0 && val !== "" && !isNaN(Number(val));
 }
 /** 4-level temperature styling (Celsius). Levels: 1=normal, 2=elevated, 3=fever, 4=high fever */
 function getTempLevel(tempC) {
-  if (!hasValidTemp(tempC)) return { level: 0, text: "text-slate-500", bg: "bg-slate-50", border: "border-slate-200", ring: "ring-slate-200", bar: "bg-slate-300", labelEn: "", labelZh: "" };
+  if (!hasValidTemp(tempC)) return { level: 0, text: "text-slate-500", bg: "bg-slate-50", border: "border-slate-200", ring: "ring-slate-200", bar: "bg-slate-300", box: "bg-slate-50 border-slate-200 text-slate-600", labelEn: "", labelZh: "" };
   const t = Number(tempC);
-  if (t < 37.5) return { level: 1, text: "text-emerald-600", bg: "bg-emerald-50", border: "border-emerald-200", ring: "ring-emerald-200", bar: "bg-emerald-400", labelEn: "Normal", labelZh: "正常" };
-  if (t < 38.0) return { level: 2, text: "text-amber-600", bg: "bg-amber-50", border: "border-amber-200", ring: "ring-amber-200", bar: "bg-amber-400", labelEn: "Elevated", labelZh: "偏高" };
-  if (t < 39.0) return { level: 3, text: "text-orange-600", bg: "bg-orange-50", border: "border-orange-200", ring: "ring-orange-200", bar: "bg-orange-500", labelEn: "Fever", labelZh: "發燒" };
-  return { level: 4, text: "text-red-600", bg: "bg-red-50", border: "border-red-200", ring: "ring-red-200", bar: "bg-red-500", labelEn: "High fever", labelZh: "高燒" };
+  // 4-level: Normal / Elevated / Fever / High — box uses same logic as text color
+  if (t < 37.5) return { level: 1, text: "text-emerald-700", bg: "bg-emerald-50", border: "border-emerald-300", ring: "ring-emerald-200", bar: "bg-emerald-400", box: "bg-emerald-50 border-emerald-300 text-emerald-700", labelEn: "Normal", labelZh: "正常" };
+  if (t < 38.0) return { level: 2, text: "text-amber-700", bg: "bg-amber-50", border: "border-amber-300", ring: "ring-amber-200", bar: "bg-amber-400", box: "bg-amber-50 border-amber-300 text-amber-700", labelEn: "Elevated", labelZh: "偏高" };
+  if (t < 39.0) return { level: 3, text: "text-orange-700", bg: "bg-orange-50", border: "border-orange-300", ring: "ring-orange-200", bar: "bg-orange-500", box: "bg-orange-50 border-orange-300 text-orange-700", labelEn: "Fever", labelZh: "發燒" };
+  return { level: 4, text: "text-red-700", bg: "bg-red-50", border: "border-red-300", ring: "ring-red-200", bar: "bg-red-500", box: "bg-red-50 border-red-300 text-red-700", labelEn: "High fever", labelZh: "高燒" };
 }
 function getTempTextClass(tempC) {
   return getTempLevel(tempC).text;
@@ -674,7 +675,7 @@ async function migrateLocalStorageToIDB() {
 const SW_VERSION = "famcare-v4.4.3";
 function registerFamCareServiceWorker() {
   if (!("serviceWorker" in navigator)) return;
-  navigator.serviceWorker.register("./sw.js?v=6.0.0", { scope: "./" }).then((reg) => {
+  navigator.serviceWorker.register("./sw.js?v=6.0.1", { scope: "./" }).then((reg) => {
     console.log("FamCare SW registered", reg.scope);
     try { reg.update(); } catch (_) {}
   }).catch((err) => {
@@ -691,13 +692,13 @@ if (typeof window !== "undefined") {
   window.addEventListener("load", () => registerFamCareServiceWorker());
 
 }
-const OWL_LOGO_URI = "./icon-192.png";
+const OWL_LOGO_URI = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none"><rect width="128" height="128" rx="28" fill="#0ABAB5"/><circle cx="64" cy="58" r="34" fill="#E6F9F8"/><circle cx="50" cy="54" r="10" fill="#066E6B"/><circle cx="78" cy="54" r="10" fill="#066E6B"/><circle cx="52" cy="52" r="3.5" fill="#FFD700"/><circle cx="80" cy="52" r="3.5" fill="#FFD700"/><path d="M48 74c6 8 26 8 32 0" stroke="#FF6437" stroke-width="5" stroke-linecap="round"/><path d="M28 96c12-10 60-10 72 0" stroke="#C5F2F0" stroke-width="6" stroke-linecap="round"/><circle cx="64" cy="20" r="6" fill="#FFD700"/></svg>');
 const AppLogo = ({ className = "w-8 h-8 rounded-xl" }) => /* @__PURE__ */ React.createElement(
   "img",
   {
     src: OWL_LOGO_URI,
     alt: "FamCare",
-    className: `${className} object-cover select-none`,
+    className: `${className} object-cover select-none ring-2 ring-[#0ABAB5]/30 shadow-sm`,
     draggable: false
   }
 );
@@ -4503,7 +4504,7 @@ function BabyCareView({
         const latest = withTemp.length ? withTemp[withTemp.length - 1] : null;
         if (!latest) return null;
         const st = getTempLevel(latest.tempC);
-        return /* @__PURE__ */ React.createElement("div", { className: `summary-tile border ${st.bg} ${st.border}` },
+        return /* @__PURE__ */ React.createElement("div", { className: `summary-tile border-2 ${st.box}` },
           /* @__PURE__ */ React.createElement("p", { className: `label-meta ${st.text}` }, t.latestTempLabel || (lang === "zh" ? "體溫" : "Temp")),
           /* @__PURE__ */ React.createElement("p", { className: `val-primary ${st.text}` }, formatTemp ? formatTemp(latest.tempC) : (Number(latest.tempC).toFixed(1) + "\u00b0C")),
           /* @__PURE__ */ React.createElement("span", { className: `chip mt-0.5 ${st.level >= 3 ? "chip-danger" : st.level === 2 ? "chip-warn" : "chip-matcha"}` }, lang === "zh" ? st.labelZh : st.labelEn)
@@ -4738,7 +4739,7 @@ function BabyCareView({
   ), detail && /* @__PURE__ */ React.createElement("div", { className: "fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[80] flex items-end sm:items-center justify-center p-0 sm:p-4 modal-backdrop", onClick: () => setDetail(null) }, /* @__PURE__ */ React.createElement("div", { className: "rounded-t-3xl sm:rounded-2xl max-w-md w-full modal-sheet flex flex-col overflow-hidden p-5 space-y-3", onClick: (e) => e.stopPropagation() }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between" }, /* @__PURE__ */ React.createElement("h3", { className: "font-bold text-slate-800 text-sm" }, t.babyDetail), /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => setDetail(null), className: "p-2 text-slate-400" }, /* @__PURE__ */ React.createElement(Icon, { name: "X", className: "w-4 h-4" }))), /* @__PURE__ */ React.createElement("p", { className: "text-sm font-semibold text-slate-800" }, formatBabyEventTitle(detail, lang, memberAge)), /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-500" }, detail.at ? new Date(detail.at).toLocaleString() : ""), (detail.statusTags || []).length > 0 && /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap gap-1" }, detail.statusTags.map((tg) => /* @__PURE__ */ React.createElement("span", { key: tg, className: "text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-100" }, tg))), detail.notes && /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-600 italic" }, detail.notes), (detail.images && detail.images.length ? detail.images : detail.image ? [detail.image] : []).length > 0 && /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap gap-2 pt-1" }, (detail.images && detail.images.length ? detail.images : [detail.image]).filter(Boolean).map((src, i) => /* @__PURE__ */ React.createElement("img", { key: i, src, alt: "", className: "h-20 w-20 object-cover rounded-lg border border-[#8FE4E0]", onClick: () => typeof onPreviewImage === "function" && onPreviewImage(src) }))), /* @__PURE__ */ React.createElement("div", { className: "flex gap-2 pt-2" }, /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => openEdit(detail), className: "flex-1 min-h-[44px] bg-[#0ABAB5] text-white text-xs font-semibold rounded-xl" }, t.babyEditEvent), /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => {
     onDelete(detail.id);
     setDetail(null);
-  }, className: "min-h-[44px] px-4 bg-sakura-50 text-sakura-600 border border-sakura-100 text-xs font-semibold rounded-xl" }, t.babyDeleteEvent)))), formOpen && /* @__PURE__ */ React.createElement(
+  }, className: "neo-btn neo-btn-danger min-h-[44px] px-4 text-xs font-semibold rounded-xl" }, t.babyDeleteEvent)))), formOpen && /* @__PURE__ */ React.createElement(
     BabyEventForm,
     {
       type: formOpen,
@@ -5184,7 +5185,7 @@ function DashboardView({ member, memberCases, activeCases, memberMeds, cases, lo
       ),
       /* temperature row */
       /* @__PURE__ */ React.createElement("div", { className: "mt-3 flex items-center gap-3 flex-wrap" },
-        /* @__PURE__ */ React.createElement("div", { className: `flex items-center gap-1.5 neo-card-sm px-3 py-1.5 ${latestLog ? getTempLevel(latestLog.tempC).border : ""}` },
+        /* @__PURE__ */ React.createElement("div", { className: `flex items-center gap-1.5 neo-card-sm px-3 py-1.5 border ${latestLog ? getTempLevel(latestLog.tempC).box : "border-slate-200"}` },
           /* @__PURE__ */ React.createElement(Icon, { name: "Thermometer", className: `w-4 h-4 ${latestLog ? getTempLevel(latestLog.tempC).text : "text-sakura-400"}` }),
           /* @__PURE__ */ React.createElement("span", { className: "text-xs text-slate-500" }, t.latestTempLabel),
           /* @__PURE__ */ React.createElement("span", { className: `font-bold text-sm ${latestLog ? getTempTextClass(latestLog.tempC) : "text-slate-400"}` }, latestLog ? formatTemp(latestLog.tempC) : "--")
@@ -5929,7 +5930,7 @@ function CaseDetailView({ caseItem, logs, medicines, onBack, onOpenAddLog, onEdi
     const latestT = tempLogs.length ? tempLogs[tempLogs.length - 1] : null;
     if (!latestT) return null;
     const st = getTempLevel(latestT.tempC);
-    return /* @__PURE__ */ React.createElement("div", { className: `neo-card p-4 mb-3 ${st.border}` },
+    return /* @__PURE__ */ React.createElement("div", { className: `neo-card p-4 mb-3 border-2 ${st.box}` },
       /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between gap-3" },
         /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2.5" },
           /* @__PURE__ */ React.createElement("div", { className: `w-10 h-10 rounded-xl flex items-center justify-center ${st.bg}` },
@@ -5987,7 +5988,7 @@ function MemberProfileModal({ member, onClose, onEditMember, onDeleteMember, t, 
         )
       ),
       /* @__PURE__ */ React.createElement("div", { className: "shrink-0 flex flex-col sm:flex-row sm:justify-end gap-2 px-5 pt-3 border-t border-sakura-100 bg-white modal-footer-safe" },
-        onDeleteMember ? /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => onDeleteMember(member), className: "neo-btn px-4 py-2.5 rounded-xl font-semibold text-rose-600 text-xs order-2 sm:order-1" }, lang === "zh" ? "刪除成員" : "Delete member") : null,
+        onDeleteMember ? /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => onDeleteMember(member), className: "neo-btn neo-btn-danger px-4 py-2.5 rounded-xl font-semibold text-xs order-2 sm:order-1" }, lang === "zh" ? "刪除成員" : "Delete member") : null,
         /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => onEditMember && onEditMember(member), className: "neo-btn neo-btn-primary px-4 py-2.5 rounded-xl font-semibold text-xs order-1 sm:order-2" }, lang === "zh" ? "編輯資料" : "Edit profile")
       )
     )
@@ -6819,7 +6820,7 @@ function LoginScreen({ correctPin, lang, t, onSuccess, onForgot, showForgotConfi
       },
       className: `w-full p-4 border rounded-2xl text-center font-mono text-2xl font-bold tracking-[0.4em] outline-none focus:ring-2 min-h-[56px] ${error ? "border-sakura-400 bg-sakura-50" : "border-sakura-100 focus:ring-sakura-300"}`
     }
-  ), error && /* @__PURE__ */ React.createElement("p", { className: "text-sakura-500 text-sm font-semibold" }, t.invalidPin || (lang === "zh" ? "PIN \u78BC\u932F\u8AA4" : "Incorrect PIN")), /* @__PURE__ */ React.createElement("button", { type: "submit", className: "w-full py-3.5 bg-sakura-400 hover:bg-sakura-500 text-white rounded-2xl font-semibold text-sm min-h-[48px]" }, lang === "zh" ? "\u89E3\u9396" : "Unlock")), /* @__PURE__ */ React.createElement("button", { type: "button", onClick: onForgot, className: "text-xs text-slate-500 underline underline-offset-2 hover:text-sakura-600" }, lang === "zh" ? "\u5FD8\u8A18 PIN \u78BC\uFF1F" : "Forgot PIN?")), showForgotConfirm && /* @__PURE__ */ React.createElement("div", { className: "fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[80] flex items-end sm:items-center justify-center p-0 sm:p-4 modal-backdrop" }, /* @__PURE__ */ React.createElement("div", { className: "rounded-t-3xl sm:rounded-2xl max-w-sm w-full modal-sheet p-6 space-y-4" }, /* @__PURE__ */ React.createElement("h3", { className: "font-bold text-slate-900 text-base" }, lang === "zh" ? "\u91CD\u8A2D\u61C9\u7528\u7A0B\u5F0F\uFF1F" : "Reset the app?"), /* @__PURE__ */ React.createElement("p", { className: "text-sm text-slate-600" }, lang === "zh" ? "\u5FD8\u8A18 PIN \u6703\u6E05\u9664\u6240\u6709\u5BB6\u5EAD\u6210\u54E1\u3001\u500B\u6848\u3001\u85E5\u7269\u8207\u8A2D\u5B9A\uFF0C\u7136\u5F8C\u91CD\u65B0\u958B\u59CB\u3002\u6B64\u64CD\u4F5C\u7121\u6CD5\u5FA9\u539F\u3002" : "Forgot PIN will clear all family members, cases, medicines and settings, then start fresh. This cannot be undone."), /* @__PURE__ */ React.createElement("div", { className: "flex gap-2 pt-2" }, /* @__PURE__ */ React.createElement("button", { onClick: onCancelForgot, className: "flex-1 py-3 border border-sakura-100 rounded-xl font-semibold text-slate-600 min-h-[44px]" }, lang === "zh" ? "\u53D6\u6D88" : "Cancel"), /* @__PURE__ */ React.createElement("button", { onClick: onConfirmReset, className: "flex-1 py-3 bg-sakura-400 text-white rounded-xl font-semibold min-h-[44px]" }, lang === "zh" ? "\u6E05\u9664\u4E26\u91CD\u8A2D" : "Clear & reset")))));
+  ), error && /* @__PURE__ */ React.createElement("p", { className: "text-sakura-500 text-sm font-semibold" }, t.invalidPin || (lang === "zh" ? "PIN \u78BC\u932F\u8AA4" : "Incorrect PIN")), /* @__PURE__ */ React.createElement("button", { type: "submit", className: "w-full py-3.5 bg-sakura-400 hover:bg-sakura-500 text-white rounded-2xl font-semibold text-sm min-h-[48px]" }, lang === "zh" ? "\u89E3\u9396" : "Unlock")), /* @__PURE__ */ React.createElement("button", { type: "button", onClick: onForgot, className: "text-xs text-slate-500 underline underline-offset-2 hover:text-sakura-600" }, lang === "zh" ? "\u5FD8\u8A18 PIN \u78BC\uFF1F" : "Forgot PIN?")), showForgotConfirm && /* @__PURE__ */ React.createElement("div", { className: "fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[80] flex items-end sm:items-center justify-center p-0 sm:p-4 modal-backdrop" }, /* @__PURE__ */ React.createElement("div", { className: "rounded-t-3xl sm:rounded-2xl max-w-sm w-full modal-sheet p-6 space-y-4" }, /* @__PURE__ */ React.createElement("h3", { className: "font-bold text-slate-900 text-base" }, lang === "zh" ? "\u91CD\u8A2D\u61C9\u7528\u7A0B\u5F0F\uFF1F" : "Reset the app?"), /* @__PURE__ */ React.createElement("p", { className: "text-sm text-slate-600" }, lang === "zh" ? "\u5FD8\u8A18 PIN \u6703\u6E05\u9664\u6240\u6709\u5BB6\u5EAD\u6210\u54E1\u3001\u500B\u6848\u3001\u85E5\u7269\u8207\u8A2D\u5B9A\uFF0C\u7136\u5F8C\u91CD\u65B0\u958B\u59CB\u3002\u6B64\u64CD\u4F5C\u7121\u6CD5\u5FA9\u539F\u3002" : "Forgot PIN will clear all family members, cases, medicines and settings, then start fresh. This cannot be undone."), /* @__PURE__ */ React.createElement("div", { className: "flex gap-2 pt-2" }, /* @__PURE__ */ React.createElement("button", { onClick: onCancelForgot, className: "flex-1 py-3 border border-sakura-100 rounded-xl font-semibold text-slate-600 min-h-[44px]" }, lang === "zh" ? "\u53D6\u6D88" : "Cancel"), /* @__PURE__ */ React.createElement("button", { onClick: onConfirmReset, className: "neo-btn neo-btn-danger flex-1 py-3 rounded-xl font-semibold min-h-[44px]" }, lang === "zh" ? "\u6E05\u9664\u4E26\u91CD\u8A2D" : "Clear & reset")))));
 }
 function PinVerifyModal({ correctPin, onClose, onSuccess, t, lang }) {
   const [enteredPin, setEnteredPin] = useState("");
@@ -6860,7 +6861,7 @@ function SystemMessageDialog({ title, message, type, onClose, onConfirm, t }) {
   const isConfirm = type === "confirm";
   return /* @__PURE__ */ React.createElement("div", { className: "fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[80] flex items-end sm:items-center justify-center p-0 sm:p-4 modal-backdrop" }, /* @__PURE__ */ React.createElement("div", { className: "rounded-t-3xl sm:rounded-2xl max-w-xs w-full p-6 text-center space-y-4 modal-sheet" }, iconMap[type] || iconMap.info, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h3", { className: "font-bold text-slate-900 text-base" }, title), /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-600 mt-1 leading-relaxed" }, message)), isConfirm ? /* @__PURE__ */ React.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ React.createElement("button", { onClick: onClose, className: "neo-btn flex-1 py-2.5 text-slate-600 rounded-xl font-semibold text-xs" }, t.cancel), /* @__PURE__ */ React.createElement("button", { onClick: () => {
     if (onConfirm) onConfirm();
-  }, className: "flex-1 py-2.5 bg-sakura-400 hover:bg-sakura-500 text-white rounded-xl font-semibold text-xs" }, t.confirm)) : /* @__PURE__ */ React.createElement(
+  }, className: "neo-btn neo-btn-danger flex-1 py-2.5 rounded-xl font-semibold text-xs" }, t.confirm)) : /* @__PURE__ */ React.createElement(
     "button",
     {
       onClick: () => {
@@ -7263,7 +7264,7 @@ step === "wizard_member" && /* @__PURE__ */ React.createElement("form", { onSubm
         /* @__PURE__ */ React.createElement("p", { className: "text-[13px] text-slate-600 leading-relaxed" }, lang === "zh" ? "從 JSON 備份還原，或重設應用。" : "Restore from a JSON backup, or reset the app."),
         primaryBtn(t.onboardRecover, { onClick: () => onOpenImport && onOpenImport() }),
         securityPin && /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => onClearPin && onClearPin(), className: "w-full min-h-[48px] rounded-2xl bg-white border border-sakura-200 text-slate-700 text-[14px] font-semibold" }, t.onboardForgotPin),
-        /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => { onStartFresh && onStartFresh(); finishOnboard(false); }, className: "w-full min-h-[48px] rounded-2xl bg-white border border-rose-200 text-rose-600 text-[14px] font-semibold" }, t.onboardStartFresh)
+        /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => { onStartFresh && onStartFresh(); finishOnboard(false); }, className: "neo-btn neo-btn-danger w-full min-h-[48px] rounded-2xl text-[14px] font-semibold" }, t.onboardStartFresh)
       )
     )
   ));
