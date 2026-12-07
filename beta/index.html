@@ -723,7 +723,8 @@
     .toast-undo {
       position: fixed;
       left: 50%;
-      bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+      top: calc(0.85rem + env(safe-area-inset-top, 0px));
+      bottom: auto;
       transform: translateX(-50%);
       z-index: 90;
       max-width: min(22rem, calc(100% - 2rem));
@@ -909,6 +910,6 @@
 <body class="bg-sakura-50 text-slate-800 antialiased">
   <div id="root"></div>
   <!-- Precompiled app (no Babel in browser) -->
-  <script src="./app.js?v=5.8.0"></script>
+  <script src="./app.js?v=6.0.0"></script>
 </body>
 </html>

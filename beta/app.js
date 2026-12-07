@@ -1,8 +1,8 @@
 const { useState, useEffect, useMemo, Component, useRef } = React;
-const APP_VERSION = "v5.8.0";
+const APP_VERSION = "v6.0.0";
 const BUG_REPORT_FORM_URL = "";
 const APP_RELEASE_DATE = "2026-12-06";
-const APP_BUILD_ID = "bld-20261207-v580";
+const APP_BUILD_ID = "bld-20261207-v600";
 function hasValidTemp(val) {
   return val !== null && val !== void 0 && val !== "" && !isNaN(Number(val));
 }
@@ -674,7 +674,7 @@ async function migrateLocalStorageToIDB() {
 const SW_VERSION = "famcare-v4.4.3";
 function registerFamCareServiceWorker() {
   if (!("serviceWorker" in navigator)) return;
-  navigator.serviceWorker.register("./sw.js?v=5.8.0", { scope: "./" }).then((reg) => {
+  navigator.serviceWorker.register("./sw.js?v=6.0.0", { scope: "./" }).then((reg) => {
     console.log("FamCare SW registered", reg.scope);
     try { reg.update(); } catch (_) {}
   }).catch((err) => {
@@ -2557,6 +2557,23 @@ ${c.doctorComments}
     );
   }
   const showMemberSelector = activeTab === "cases" || activeTab === "reminders" || Boolean(selectedCaseId);
+  const hasChildcareNav = (family || []).some((m) => {
+    const age = typeof getMemberAge === "function" ? getMemberAge(m) : m && m.age;
+    return age != null && Number(age) < 19;
+  });
+  const openChildcareFromNav = () => {
+    const target = (family || []).find((m) => {
+      const age = typeof getMemberAge === "function" ? getMemberAge(m) : m && m.age;
+      return age != null && Number(age) < 19;
+    });
+    if (!target) return;
+    setSelectedMemberId(target.id);
+    setDashboardFocus(target.id);
+    setSelectedCaseId(null);
+    setShowBabyCare(true);
+    setBabyCareMemberId(target.id);
+    setActiveTab("dashboard");
+  };
   return /* @__PURE__ */ React.createElement("div", { className: "min-h-screen bg-slate-50 text-slate-800 font-sans safe-pb neo-page" }, /* Floating vertical nav — tablet / PC */
   /* @__PURE__ */ React.createElement("aside", {
     className: "fam-float-nav-v hidden lg:flex fixed z-[70] flex-col items-center",
@@ -2573,6 +2590,7 @@ ${c.doctorComments}
     /* @__PURE__ */ React.createElement("span", { className: "text-[9px] font-bold text-slate-500 tracking-tight leading-none" }, "FamCare")
   ), /* @__PURE__ */ React.createElement("nav", { className: "flex flex-col items-stretch gap-1 w-full" }, [
     { id: "dashboard", icon: "Activity", label: t.dashboard },
+    ...(hasChildcareNav ? [{ id: "childcare", icon: "HeartPulse", label: lang === "zh" ? "照護" : "Care" }] : []),
     { id: "cases", icon: "FileText", label: t.cases, badge: activeCaseCount },
     { id: "reminders", icon: "Pill", label: t.medicines, badge: dueMedCount },
     { id: "config", icon: "Settings", label: t.settings }
@@ -2585,13 +2603,14 @@ ${c.doctorComments}
       "aria-label": item.label,
       "aria-current": activeTab === item.id && !selectedCaseId ? "page" : void 0,
       onClick: () => {
+        if (item.id === "childcare") { openChildcareFromNav(); return; }
         setActiveTab(item.id);
         setSelectedCaseId(null);
         setShowBabyCare(false);
         setBabyCareMemberId(null);
         if (item.id === "dashboard") setDashboardFocus(null);
       },
-      className: `relative w-full flex flex-col items-center justify-center gap-0.5 min-h-[3.35rem] rounded-2xl px-1 py-1.5 transition ${activeTab === item.id && !selectedCaseId ? "bg-sakura-100 text-sakura-700 shadow-sm" : "text-slate-500 hover:bg-sakura-50/90 hover:text-sakura-700"}`
+      className: `relative w-full flex flex-col items-center justify-center gap-0.5 min-h-[3.35rem] rounded-2xl px-1 py-1.5 transition ${(item.id === "childcare" ? showBabyCare : activeTab === item.id && !selectedCaseId && !showBabyCare) ? "bg-sakura-100 text-sakura-700 shadow-sm" : "text-slate-500 hover:bg-sakura-50/90 hover:text-sakura-700"}`
     },
     /* @__PURE__ */ React.createElement("span", { className: "relative" },
       /* @__PURE__ */ React.createElement(Icon, { name: item.icon, className: "w-5 h-5 shrink-0" }),
@@ -3106,6 +3125,15 @@ toastMessage && /* @__PURE__ */ React.createElement(
     },
     /* @__PURE__ */ React.createElement(Icon, { name: "Activity", className: "w-5 h-5" }),
     /* @__PURE__ */ React.createElement("span", { className: "text-[10px] font-semibold tracking-tight" }, t.dashboard)
+  ), hasChildcareNav && /* @__PURE__ */ React.createElement(
+    "button",
+    {
+      type: "button",
+      onClick: openChildcareFromNav,
+      className: `flex-1 flex flex-col items-center justify-center gap-0.5 min-h-[52px] rounded-2xl transition ${showBabyCare ? "bg-sakura-100 text-sakura-700 shadow-sm" : "text-slate-500 hover:bg-sakura-50/80"}`
+    },
+    /* @__PURE__ */ React.createElement(Icon, { name: "HeartPulse", className: "w-5 h-5" }),
+    /* @__PURE__ */ React.createElement("span", { className: "text-[10px] font-semibold tracking-tight" }, lang === "zh" ? "照護" : "Care")
   ), /* @__PURE__ */ React.createElement(
     "button",
     {
@@ -3906,12 +3934,24 @@ function BabyCareView({
 
   const pad2i = (n) => String(n).padStart(2, "0");
   const shiftMonthKey = (ym, delta) => {
-    const [y, m] = String(ym).split("-").map(Number);
+    const parts = String(ym || getLocalDateString()).slice(0, 7).split("-").map(Number);
+    const y = parts[0] || new Date().getFullYear();
+    const m = parts[1] || 1;
     const d = new Date(y, m - 1 + delta, 1);
     return d.getFullYear() + "-" + pad2i(d.getMonth() + 1);
   };
+  const shiftDayStr = (day, delta) => {
+    const base = day || getLocalDateString();
+    const d = new Date(base + "T12:00:00");
+    if (isNaN(d.getTime())) return getLocalDateString();
+    d.setDate(d.getDate() + delta);
+    return getLocalDateString(d);
+  };
   const daysInYm = (ym) => {
-    const [y, m] = String(ym).split("-").map(Number);
+    const parts = String(ym || "").slice(0, 7).split("-").map(Number);
+    const y = parts[0];
+    const m = parts[1];
+    if (!y || !m) return 30;
     return new Date(y, m, 0).getDate();
   };
   const isAbnormalNappy = (ev) => {
@@ -3919,108 +3959,97 @@ function BabyCareView({
     const tags = (ev.statusTags || []).join(" ").toLowerCase();
     const notes = (ev.notes || "").toLowerCase();
     const blob = tags + " " + notes;
-    const keys = ["diarrhea", "diarr", "constipat", "dark urine", "frequent", "腹瀉", "水樣", "便秘", "乾硬", "頻尿", "尿色偏深", "消化不良", "腹脹"];
+    const keys = ["diarrhea", "diarr", "constipat", "dark urine", "frequent", "腹瀉", "水樣", "便秘", "乾硬", "頻尿", "尿色偏深", "消化不良", "腹脹", "watery", "mucus", "blood"];
+    if (/normal|正常/.test(blob) && !keys.some((k) => blob.includes(k))) return false;
     return keys.some((k) => blob.includes(k));
   };
   const memberFeverLogs = useMemo(() => {
-    const caseIds = new Set((cases || []).filter((cs) => cs.memberId === member.id).map((cs) => cs.id));
-    return (logs || []).filter((l) => caseIds.has(l.caseId) && hasValidTemp(l.tempC) && Number(l.tempC) >= 37.5);
+    const caseIds = new Set((cases || []).filter((cs) => cs && cs.memberId === member.id).map((cs) => cs.id));
+    return (logs || []).filter((l) => l && caseIds.has(l.caseId) && typeof hasValidTemp === "function" && hasValidTemp(l.tempC) && Number(l.tempC) >= 37.5);
   }, [logs, cases, member.id]);
 
   const insightsData = useMemo(() => {
     const scope = insightsScope === "year" ? "year" : "month";
-    let key = insightsCursor || (getLocalDateString().slice(0, 7));
+    let key = String(insightsCursor || getLocalDateString().slice(0, 7));
     if (scope === "year") key = key.slice(0, 4);
-    else key = key.slice(0, 7);
-    const inPeriod = (day) => day && (scope === "year" ? day.startsWith(key) : day.startsWith(key));
-    const prevKey = scope === "year"
-      ? String(Number(key) - 1)
-      : shiftMonthKey(key, -1);
-    const inPrev = (day) => day && (scope === "year" ? day.startsWith(prevKey) : day.startsWith(prevKey));
-    const agg = (pred) => {
-      const cur = { milkMl: 0, waterMl: 0, sleepMin: 0, milkN: 0, waterN: 0, sleepN: 0 };
-      const prev = { milkMl: 0, waterMl: 0, sleepMin: 0, milkN: 0, waterN: 0, sleepN: 0 };
-      memberEvents.forEach((e) => {
-        const day = babyEventDay(e);
-        const bucket = inPeriod(day) ? cur : inPrev(day) ? prev : null;
-        if (!bucket) return;
-        if (e.type === "feed" && e.feedKind === "water") {
-          bucket.waterMl += Number(e.amountMl) || 0;
-          bucket.waterN += 1;
-        } else if (e.type === "feed") {
-          bucket.milkMl += Number(e.amountMl) || 0;
-          bucket.milkN += 1;
-        } else if (e.type === "sleep") {
-          const mins = Number(e.durationMin) || Number(e.minutes) || 0;
-          bucket.sleepMin += mins;
-          bucket.sleepN += 1;
-        }
-      });
-      return { cur, prev };
-    };
-    const { cur, prev } = agg();
-    const daysCur = scope === "year" ? 365 : daysInYm(key);
-    const daysPrev = scope === "year" ? 365 : daysInYm(prevKey);
-    const avg = (v, d) => (d > 0 ? v / d : 0);
-    const pct = (a, b) => (b > 0 ? Math.round(((a - b) / b) * 100) : null);
-    const milkAvg = avg(cur.milkMl, daysCur);
-    const waterAvg = avg(cur.waterMl, daysCur);
-    const sleepAvg = avg(cur.sleepMin, daysCur);
-    const milkAvgP = avg(prev.milkMl, daysPrev);
-    const waterAvgP = avg(prev.waterMl, daysPrev);
-    const sleepAvgP = avg(prev.sleepMin, daysPrev);
-    // daily series for charts in month view (or monthly for year)
+    else key = key.length >= 7 ? key.slice(0, 7) : getLocalDateString().slice(0, 7);
+    const inPeriod = (day) => !!day && day.startsWith(key);
+    const prevKey = scope === "year" ? String(Number(key) - 1) : shiftMonthKey(key, -1);
+    const inPrev = (day) => !!day && day.startsWith(prevKey);
+    const cur = { milkMl: 0, waterMl: 0, sleepMin: 0, days: new Set() };
+    const prev = { milkMl: 0, waterMl: 0, sleepMin: 0, days: new Set() };
+    (memberEvents || []).forEach((e) => {
+      const day = babyEventDay(e);
+      let bucket = null;
+      if (inPeriod(day)) bucket = cur;
+      else if (inPrev(day)) bucket = prev;
+      if (!bucket) return;
+      bucket.days.add(day);
+      if (e.type === "feed" && e.feedKind === "water") bucket.waterMl += Number(e.amountMl) || 0;
+      else if (e.type === "feed") bucket.milkMl += Number(e.amountMl) || 0;
+      else if (e.type === "sleep") bucket.sleepMin += Number(e.durationMin) || Number(e.minutes) || 0;
+    });
+    const denomCur = Math.max(cur.days.size, 1);
+    const denomPrev = Math.max(prev.days.size, 1);
+    const milkAvg = cur.milkMl / denomCur;
+    const waterAvg = cur.waterMl / denomCur;
+    const sleepAvg = cur.sleepMin / denomCur;
+    const milkAvgP = prev.milkMl / denomPrev;
+    const waterAvgP = prev.waterMl / denomPrev;
+    const sleepAvgP = prev.sleepMin / denomPrev;
+    const pct = (a, b) => (prev.days.size > 0 && b > 0 ? Math.round(((a - b) / b) * 100) : null);
     const series = [];
     if (scope === "month") {
       const n = daysInYm(key);
       for (let d = 1; d <= n; d++) {
         const day = key + "-" + pad2i(d);
         let milk = 0, water = 0, sleep = 0;
-        memberEvents.forEach((e) => {
+        (memberEvents || []).forEach((e) => {
           if (babyEventDay(e) !== day) return;
           if (e.type === "feed" && e.feedKind === "water") water += Number(e.amountMl) || 0;
           else if (e.type === "feed") milk += Number(e.amountMl) || 0;
           else if (e.type === "sleep") sleep += Number(e.durationMin) || Number(e.minutes) || 0;
         });
-        series.push({ label: String(d), milk, water, sleep });
+        series.push({ label: String(d), milk, water, sleep, day });
       }
     } else {
       for (let m = 1; m <= 12; m++) {
         const ym = key + "-" + pad2i(m);
         let milk = 0, water = 0, sleep = 0;
-        memberEvents.forEach((e) => {
+        (memberEvents || []).forEach((e) => {
           const day = babyEventDay(e);
           if (!day || !day.startsWith(ym)) return;
           if (e.type === "feed" && e.feedKind === "water") water += Number(e.amountMl) || 0;
           else if (e.type === "feed") milk += Number(e.amountMl) || 0;
           else if (e.type === "sleep") sleep += Number(e.durationMin) || Number(e.minutes) || 0;
         });
-        series.push({ label: pad2i(m), milk, water, sleep });
+        series.push({ label: pad2i(m), milk, water, sleep, day: ym + "-01" });
       }
     }
-    // abnormality stickers by day for calendar
     const stickers = {};
-    memberEvents.forEach((e) => {
+    (memberEvents || []).forEach((e) => {
       const day = babyEventDay(e);
       if (!inPeriod(day)) return;
       if (!stickers[day]) stickers[day] = { fever: false, nappy: false };
       if (isAbnormalNappy(e)) stickers[day].nappy = true;
     });
-    memberFeverLogs.forEach((l) => {
-      const day = (l.timestamp || "").slice(0, 10);
+    (memberFeverLogs || []).forEach((l) => {
+      const day = getLocalDateString(l.timestamp);
       if (!inPeriod(day)) return;
       if (!stickers[day]) stickers[day] = { fever: false, nappy: false };
       stickers[day].fever = true;
     });
     return {
-      key, prevKey, scope, cur, prev,
+      key, prevKey, scope,
       milkAvg, waterAvg, sleepAvg,
       milkPct: pct(milkAvg, milkAvgP),
       waterPct: pct(waterAvg, waterAvgP),
       sleepPct: pct(sleepAvg, sleepAvgP),
+      activeDays: cur.days.size,
       series, stickers
     };
   }, [memberEvents, memberFeverLogs, insightsScope, insightsCursor]);
+
   const allSortedEvents = useMemo(() => {
     return [...memberEvents].sort((a, b) => new Date(b.at) - new Date(a.at));
   }, [memberEvents]);
@@ -4345,8 +4374,9 @@ function BabyCareView({
     {
       type: "button",
       onClick: () => setViewMode("day"),
-      className: `flex-1 py-2 text-xs font-bold rounded-xl transition ${viewMode === "day" ? "bg-[#0ABAB5] text-white shadow-sm" : "text-[#078A86] hover:bg-[#E6F9F8]"}`
+      className: `flex-1 py-2 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 ${viewMode === "day" ? "bg-[#0ABAB5] text-white shadow-sm" : "text-[#078A86] hover:bg-[#E6F9F8]"}`
     },
+    /* @__PURE__ */ React.createElement(Icon, { name: "Calendar", className: "w-3.5 h-3.5" }),
     t.childcareDayView || (lang === "zh" ? "\u7576\u65E5\u6AA2\u8996" : "Day View")
   ), /* @__PURE__ */ React.createElement(
     "button",
@@ -4355,30 +4385,49 @@ function BabyCareView({
       onClick: () => setViewMode("history"),
       className: `flex-1 py-2 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 ${viewMode === "history" ? "bg-[#0ABAB5] text-white shadow-sm" : "text-[#078A86] hover:bg-[#E6F9F8]"}`
     },
+    /* @__PURE__ */ React.createElement(Icon, { name: "Activity", className: "w-3.5 h-3.5" }),
     /* @__PURE__ */ React.createElement("span", null, lang === "zh" ? "洞察" : "Insights"),
     /* @__PURE__ */ React.createElement("span", { className: `text-[10px] px-1.5 py-0.2 rounded-full ${viewMode === "history" ? "bg-white/20 text-white" : "bg-[#C5F2F0] text-[#078A86]"}` }, memberEvents.length)
   )), viewMode === "day" ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "neo-card overflow-hidden" },
       /* collapsed day bar */
-      /* @__PURE__ */ React.createElement("button", {
-        type: "button",
-        onClick: () => setCalOpen((v) => !v),
-        className: "w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-[#E6F9F8]/50 transition"
-      },
-        /* @__PURE__ */ React.createElement("div", { className: "min-w-0" },
-          /* @__PURE__ */ React.createElement("p", { className: "text-[10px] font-bold uppercase tracking-wide text-[#09A29E]" }, lang === "zh" ? "日曆" : "Calendar"),
-          /* @__PURE__ */ React.createElement("p", { className: "text-sm font-bold text-[#066E6B]" },
-            dayStr === getLocalDateString() ? (lang === "zh" ? "今天" : "Today") : dayStr,
-            /* @__PURE__ */ React.createElement("span", { className: "ml-2 text-[11px] font-semibold text-[#078A86]" }, dayEvents.length, " ", lang === "zh" ? "筆" : "logs")
+      /* day nav row */
+      /* @__PURE__ */ React.createElement("div", { className: "px-2 pt-2 pb-1 flex items-center gap-1" },
+        /* @__PURE__ */ React.createElement("button", {
+          type: "button",
+          "aria-label": lang === "zh" ? "前一天" : "Previous day",
+          onClick: () => { setDayStr(shiftDayStr(dayStr, -1)); setMonthCursor(shiftDayStr(dayStr, -1).slice(0, 7)); },
+          className: "neo-btn w-10 h-10 rounded-xl flex items-center justify-center text-[#0ABAB5] shrink-0"
+        }, /* @__PURE__ */ React.createElement(Icon, { name: "ChevronLeft", className: "w-5 h-5" })),
+        /* @__PURE__ */ React.createElement("button", {
+          type: "button",
+          onClick: () => setCalOpen((v) => !v),
+          className: "flex-1 min-w-0 px-3 py-2 rounded-xl flex items-center justify-between gap-2 text-left hover:bg-[#E6F9F8]/80 transition"
+        },
+          /* @__PURE__ */ React.createElement("div", { className: "min-w-0 flex items-center gap-2" },
+            /* @__PURE__ */ React.createElement(Icon, { name: "Calendar", className: "w-4 h-4 text-[#0ABAB5] shrink-0" }),
+            /* @__PURE__ */ React.createElement("div", { className: "min-w-0" },
+              /* @__PURE__ */ React.createElement("p", { className: "text-[10px] font-bold uppercase tracking-wide text-[#09A29E]" }, lang === "zh" ? "日曆" : "Calendar"),
+              /* @__PURE__ */ React.createElement("p", { className: "text-sm font-bold text-[#066E6B] truncate" },
+                dayStr === getLocalDateString() ? (lang === "zh" ? "今天" : "Today") : dayStr,
+                /* @__PURE__ */ React.createElement("span", { className: "ml-2 text-[11px] font-semibold text-[#078A86]" }, dayEvents.length, " ", lang === "zh" ? "筆" : "logs")
+              )
+            )
+          ),
+          /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-1.5 shrink-0" },
+            dayStr !== getLocalDateString() ? /* @__PURE__ */ React.createElement("span", {
+              role: "button",
+              onClick: (e) => { e.stopPropagation(); setDayStr(getLocalDateString()); setMonthCursor(getLocalDateString().slice(0, 7)); },
+              className: "text-[10px] font-bold text-white bg-[#0ABAB5] px-2 py-1 rounded-full"
+            }, lang === "zh" ? "今天" : "Today") : null,
+            /* @__PURE__ */ React.createElement(Icon, { name: calOpen ? "ChevronUp" : "ChevronDown", className: "w-4 h-4 text-[#0ABAB5]" })
           )
         ),
-        /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2 shrink-0" },
-          dayStr !== getLocalDateString() ? /* @__PURE__ */ React.createElement("span", {
-            role: "button",
-            onClick: (e) => { e.stopPropagation(); setDayStr(getLocalDateString()); },
-            className: "text-[10px] font-bold text-white bg-[#0ABAB5] px-2 py-1 rounded-full"
-          }, lang === "zh" ? "回到今天" : "Today") : null,
-          /* @__PURE__ */ React.createElement("span", { className: "text-[#0ABAB5] text-xs font-bold" }, calOpen ? (lang === "zh" ? "收起" : "Hide") : (lang === "zh" ? "展開" : "Open"))
-        )
+        /* @__PURE__ */ React.createElement("button", {
+          type: "button",
+          "aria-label": lang === "zh" ? "後一天" : "Next day",
+          onClick: () => { setDayStr(shiftDayStr(dayStr, 1)); setMonthCursor(shiftDayStr(dayStr, 1).slice(0, 7)); },
+          className: "neo-btn w-10 h-10 rounded-xl flex items-center justify-center text-[#0ABAB5] shrink-0"
+        }, /* @__PURE__ */ React.createElement(Icon, { name: "ChevronRight", className: "w-5 h-5" }))
       ),
       calOpen ? /* @__PURE__ */ React.createElement("div", { className: "px-3 pb-3 border-t border-[#8FE4E0]/60" },
         /* month nav */
@@ -4516,27 +4565,49 @@ function BabyCareView({
   )))) : (
     /* Insights View */
     /* @__PURE__ */ React.createElement("div", { className: "space-y-4" },
-      /* scope toggle */
       /* @__PURE__ */ React.createElement("div", { className: "neo-card p-3 space-y-3" },
         /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between gap-2" },
-          /* @__PURE__ */ React.createElement("h3", { className: "text-sm font-bold text-[#066E6B]" }, lang === "zh" ? "洞察分析" : "Insights"),
+          /* @__PURE__ */ React.createElement("h3", { className: "text-sm font-bold text-[#066E6B] flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement(Icon, { name: "Activity", className: "w-4 h-4 text-[#0ABAB5]" }), lang === "zh" ? "洞察分析" : "Insights"),
           /* @__PURE__ */ React.createElement("div", { className: "neo-seg" },
-            /* @__PURE__ */ React.createElement("button", { type: "button", className: insightsScope === "month" ? "is-active" : "", onClick: () => { setInsightsScope("month"); setInsightsCursor((insightsCursor || "").slice(0, 7) || getLocalDateString().slice(0, 7)); } }, lang === "zh" ? "月" : "Month"),
-            /* @__PURE__ */ React.createElement("button", { type: "button", className: insightsScope === "year" ? "is-active" : "", onClick: () => { setInsightsScope("year"); setInsightsCursor((insightsCursor || getLocalDateString()).slice(0, 4)); } }, lang === "zh" ? "年" : "Year")
+            /* @__PURE__ */ React.createElement("button", { type: "button", className: insightsScope === "month" ? "is-active" : "", onClick: () => { setInsightsScope("month"); const cur = (insightsCursor || getLocalDateString()); setInsightsCursor(cur.length >= 7 ? cur.slice(0, 7) : getLocalDateString().slice(0, 7)); } }, /* @__PURE__ */ React.createElement(Icon, { name: "Calendar", className: "w-3.5 h-3.5 inline mr-1" }), lang === "zh" ? "月" : "Month"),
+            /* @__PURE__ */ React.createElement("button", { type: "button", className: insightsScope === "year" ? "is-active" : "", onClick: () => { setInsightsScope("year"); setInsightsCursor(String(insightsCursor || getLocalDateString()).slice(0, 4)); } }, /* @__PURE__ */ React.createElement(Icon, { name: "Clock", className: "w-3.5 h-3.5 inline mr-1" }), lang === "zh" ? "年" : "Year")
           )
         ),
-        /* period nav */
-        /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between" },
-          /* @__PURE__ */ React.createElement("button", { type: "button", className: "neo-btn px-3 py-1.5 text-xs font-bold text-[#078A86]", onClick: () => {
+        /* in-app year / month picker */
+        /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2" },
+          /* @__PURE__ */ React.createElement("button", { type: "button", className: "neo-btn w-10 h-10 rounded-xl flex items-center justify-center text-[#0ABAB5]", onClick: () => {
             if (insightsScope === "year") setInsightsCursor(String(Number((insightsData && insightsData.key) || new Date().getFullYear()) - 1));
             else setInsightsCursor(shiftMonthKey((insightsData && insightsData.key) || getLocalDateString().slice(0, 7), -1));
-          } }, "‹"),
-          /* @__PURE__ */ React.createElement("span", { className: "text-sm font-bold text-[#066E6B]" }, insightsData ? insightsData.key : ""),
-          /* @__PURE__ */ React.createElement("button", { type: "button", className: "neo-btn px-3 py-1.5 text-xs font-bold text-[#078A86]", onClick: () => {
+          } }, /* @__PURE__ */ React.createElement(Icon, { name: "ChevronLeft", className: "w-5 h-5" })),
+          insightsScope === "year" ? /* @__PURE__ */ React.createElement("select", {
+            className: "flex-1 rounded-xl px-3 py-2 text-sm font-bold text-[#066E6B] outline-none",
+            value: String((insightsData && insightsData.key) || new Date().getFullYear()),
+            onChange: (e) => setInsightsCursor(e.target.value)
+          }, Array.from({ length: 12 }, (_, i) => new Date().getFullYear() - 8 + i).map((y) => /* @__PURE__ */ React.createElement("option", { key: y, value: String(y) }, y)))
+          : /* @__PURE__ */ React.createElement("div", { className: "flex-1 flex gap-2" },
+            /* @__PURE__ */ React.createElement("select", {
+              className: "flex-1 rounded-xl px-2 py-2 text-sm font-bold text-[#066E6B] outline-none",
+              value: String((insightsData && insightsData.key) || getLocalDateString()).slice(0, 4),
+              onChange: (e) => {
+                const mm = String((insightsData && insightsData.key) || getLocalDateString()).slice(5, 7) || "01";
+                setInsightsCursor(e.target.value + "-" + mm);
+              }
+            }, Array.from({ length: 12 }, (_, i) => new Date().getFullYear() - 8 + i).map((y) => /* @__PURE__ */ React.createElement("option", { key: y, value: String(y) }, y))),
+            /* @__PURE__ */ React.createElement("select", {
+              className: "flex-1 rounded-xl px-2 py-2 text-sm font-bold text-[#066E6B] outline-none",
+              value: String((insightsData && insightsData.key) || getLocalDateString()).slice(5, 7),
+              onChange: (e) => {
+                const yy = String((insightsData && insightsData.key) || getLocalDateString()).slice(0, 4);
+                setInsightsCursor(yy + "-" + e.target.value);
+              }
+            }, Array.from({ length: 12 }, (_, i) => pad2i(i + 1)).map((mm) => /* @__PURE__ */ React.createElement("option", { key: mm, value: mm }, lang === "zh" ? mm + "月" : mm)))
+          ),
+          /* @__PURE__ */ React.createElement("button", { type: "button", className: "neo-btn w-10 h-10 rounded-xl flex items-center justify-center text-[#0ABAB5]", onClick: () => {
             if (insightsScope === "year") setInsightsCursor(String(Number((insightsData && insightsData.key) || new Date().getFullYear()) + 1));
             else setInsightsCursor(shiftMonthKey((insightsData && insightsData.key) || getLocalDateString().slice(0, 7), 1));
-          } }, "›")
+          } }, /* @__PURE__ */ React.createElement(Icon, { name: "ChevronRight", className: "w-5 h-5" }))
         ),
+        /* @__PURE__ */ React.createElement("p", { className: "text-[10px] text-center text-[#09A29E]" }, insightsData ? (lang === "zh" ? `有紀錄天數 ${insightsData.activeDays}` : `${insightsData.activeDays} days with logs`) : ""),
         /* averages */
         /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-3 gap-2" },
           [
