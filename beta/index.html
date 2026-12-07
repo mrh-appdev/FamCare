@@ -442,19 +442,16 @@
       --honey: #FFD700;
       --matcha: #EBC3A7;
       --cedar: #3D4A4A;
-      --neo-bg: #EAF7F6;
-      --neo-card: #F5FCFB;
+      --neo-bg: #FFFFFF;
+      --neo-card: #FFFFFF;
       --neo-shadow-dark: rgba(10, 186, 181, 0.14);
       --neo-shadow-light: rgba(255, 255, 255, 0.92);
       --neo-inset-dark: rgba(7, 138, 134, 0.12);
       --neo-inset-light: rgba(255, 255, 255, 0.88);
     }
     body, .min-h-screen.bg-slate-50 {
-      background: var(--neo-bg) !important;
-      background-image:
-        radial-gradient(ellipse 120% 80% at 10% -10%, rgba(255,255,255,0.8), transparent 50%),
-        radial-gradient(ellipse 80% 60% at 100% 100%, rgba(10,186,181,0.14), transparent 45%),
-        radial-gradient(ellipse 60% 40% at 80% 0%, rgba(255,215,0,0.08), transparent 40%) !important;
+      background: #FFFFFF !important;
+      background-image: none !important;
     }
     /* Standard surface across app */
     .neo-card {
@@ -726,11 +723,12 @@
       transform: translateX(-50%);
       z-index: 90;
       max-width: min(22rem, calc(100% - 2rem));
-      background: #1e293b;
-      color: #f8fafc;
+      background: #FFFFFF;
+      color: #3D4A4A;
       padding: 0.75rem 1rem;
       border-radius: 1rem;
-      box-shadow: 0 10px 30px rgba(15,23,42,0.35);
+      border: 1px solid #EBC3A7;
+      box-shadow: 0 8px 24px rgba(235, 195, 167, 0.25);
       display: flex;
       align-items: center;
       gap: 0.75rem;
@@ -739,7 +737,7 @@
     }
     .toast-undo button {
       margin-left: auto;
-      color: #FDE68A;
+      color: #EBC3A7;
       font-weight: 700;
       text-transform: uppercase;
       font-size: 0.7rem;
@@ -919,7 +917,45 @@
     /* Smooth page content spacing */
     .page-stack { display: flex; flex-direction: column; gap: 1.25rem; }
 
-  </style>
+  
+    /* Childcare page only: Tiffany blue + orange */
+    .childcare-theme {
+      --tiffany: #0ABAB5;
+      --orange: #FF6437;
+    }
+    .childcare-theme .neo-card,
+    .childcare-theme .neo-card-sm {
+      border-color: #8FE4E0 !important;
+      background: #FFFFFF;
+    }
+    .childcare-theme h2, .childcare-theme h3, .childcare-theme h4 {
+      color: #066E6B !important;
+    }
+    .childcare-theme [class*="text-\[#"] {
+      color: #078A86 !important;
+    }
+    .childcare-theme button[class*="bg-\[#EBC3A7\]"],
+    .childcare-theme [class*="bg-\[#EBC3A7\]"] {
+      background-color: #0ABAB5 !important;
+      color: white !important;
+    }
+    .childcare-theme [class*="border-\[#EBC3A7\]"] {
+      border-color: #0ABAB5 !important;
+    }
+    .childcare-theme [class*="text-\[#EBC3A7\]"] {
+      color: #0ABAB5 !important;
+    }
+    .childcare-theme .bg-gradient-to-br,
+    .childcare-theme .bg-gradient-to-r {
+      background: linear-gradient(to bottom right, #E6F9F8, #FFFFFF) !important;
+    }
+    /* Accent orange for secondary actions */
+    .childcare-theme button[class*="hover:bg-\[#F4C5A7\]"],
+    .childcare-theme [class*="bg-\[#F4C5A7\]"] {
+      background-color: #FF6437 !important;
+      color: white !important;
+    }
+</style>
 </head>
 <body class="bg-sakura-50 text-slate-800 antialiased">
   <div id="root"></div>

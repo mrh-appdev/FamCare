@@ -1,5 +1,5 @@
 const { useState, useEffect, useMemo, Component, useRef } = React;
-const APP_VERSION = "v6.0.1";
+const APP_VERSION = "v6.0.1"; // 6=Significant, 0=Major, 1=minor/bugfix
 const BUG_REPORT_FORM_URL = "";
 const APP_RELEASE_DATE = "2026-12-06";
 const APP_BUILD_ID = "bld-20261207-v601";
@@ -4347,7 +4347,7 @@ function BabyCareView({
       return dayStr;
     }
   })();
-  return /* @__PURE__ */ React.createElement("div", { className: "space-y-6" }, showChildcareTip && /* @__PURE__ */ React.createElement("div", { className: "rounded-2xl border border-[#EBC3A7] bg-gradient-to-r from-[#F5EDE4] via-white to-[#F8F4EC] p-3.5 flex items-start gap-3 shadow-sm" }, /* @__PURE__ */ React.createElement("div", { className: "w-10 h-10 rounded-xl bg-[#F5EDE4] text-[#D9A796] flex items-center justify-center shrink-0 text-lg" }, "\u{1F4A1}"), /* @__PURE__ */ React.createElement("div", { className: "flex-1 min-w-0" }, /* @__PURE__ */ React.createElement("p", { className: "text-xs font-semibold text-[#C49580]" }, lang === "zh" ? "\u5152\u7AE5\u7167\u9867\u63D0\u793A" : "Childcare Guide & Tips"), /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-[#D6B48E] mt-0.5 leading-relaxed" }, lang === "zh" ? "\u8A18\u9304\u9935\u98DF\u3001\u6392\u6CC4\u3001\u7761\u7720\u8207\u751F\u9577\u3002\u5982\u9700\u67E5\u770B\u8A73\u7D30\u64CD\u4F5C\u6307\u5F15\uFF0C\u53EF\u524D\u5F80\u300C\u8A2D\u5B9A \u2192 \u4F7F\u7528\u8AAA\u660E\u300D\u91CD\u65B0\u958B\u555F\u5C0E\u89BD\u3002" : "Track meals, excretion, sleep, and growth. You can revisit the step-by-step walkthrough in Settings anytime."), /* @__PURE__ */ React.createElement(
+  return /* @__PURE__ */ React.createElement("div", { className: "space-y-6 childcare-theme" }, showChildcareTip && /* @__PURE__ */ React.createElement("div", { className: "rounded-2xl border border-[#EBC3A7] bg-gradient-to-r from-[#F5EDE4] via-white to-[#F8F4EC] p-3.5 flex items-start gap-3 shadow-sm" }, /* @__PURE__ */ React.createElement("div", { className: "w-10 h-10 rounded-xl bg-[#F5EDE4] text-[#D9A796] flex items-center justify-center shrink-0 text-lg" }, "\u{1F4A1}"), /* @__PURE__ */ React.createElement("div", { className: "flex-1 min-w-0" }, /* @__PURE__ */ React.createElement("p", { className: "text-xs font-semibold text-[#C49580]" }, lang === "zh" ? "\u5152\u7AE5\u7167\u9867\u63D0\u793A" : "Childcare Guide & Tips"), /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-[#D6B48E] mt-0.5 leading-relaxed" }, lang === "zh" ? "\u8A18\u9304\u9935\u98DF\u3001\u6392\u6CC4\u3001\u7761\u7720\u8207\u751F\u9577\u3002\u5982\u9700\u67E5\u770B\u8A73\u7D30\u64CD\u4F5C\u6307\u5F15\uFF0C\u53EF\u524D\u5F80\u300C\u8A2D\u5B9A \u2192 \u4F7F\u7528\u8AAA\u660E\u300D\u91CD\u65B0\u958B\u555F\u5C0E\u89BD\u3002" : "Track meals, excretion, sleep, and growth. You can revisit the step-by-step walkthrough in Settings anytime."), /* @__PURE__ */ React.createElement(
     "button",
     {
       type: "button",
@@ -4622,11 +4622,14 @@ function BabyCareView({
         /* @__PURE__ */ React.createElement("p", { className: "text-[10px] text-center text-[#D6B48E]" }, insightsData ? (lang === "zh" ? `有紀錄天數 ${insightsData.activeDays}` : `${insightsData.activeDays} days with logs`) : ""),
         /* averages */
         /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-3 gap-2" },
-          [
-            { label: lang === "zh" ? "奶量均" : "Milk avg", val: insightsData ? Math.round(insightsData.milkAvg) : 0, unit: "ml", pct: insightsData && insightsData.milkPct },
-            { label: lang === "zh" ? "水量均" : "Water avg", val: insightsData ? Math.round(insightsData.waterAvg) : 0, unit: "ml", pct: insightsData && insightsData.waterPct },
-            { label: lang === "zh" ? "睡眠均" : "Sleep avg", val: insightsData ? Math.round(insightsData.sleepAvg) : 0, unit: lang === "zh" ? "分" : "min", pct: insightsData && insightsData.sleepPct }
-          ].map((card) => /* @__PURE__ */ React.createElement("div", { key: card.label, className: "neo-card-sm p-2.5 text-center" },
+          (() => {
+            const age = memberAge != null ? memberAge : 99;
+            const cards = [];
+            if (age < 1 || (age >= 1 && age <= 3)) cards.push({ label: lang === "zh" ? "奶量均" : "Milk avg", val: insightsData ? Math.round(insightsData.milkAvg) : 0, unit: "ml", pct: insightsData && insightsData.milkPct });
+            if (age >= 1) cards.push({ label: lang === "zh" ? "水量均" : "Water avg", val: insightsData ? Math.round(insightsData.waterAvg) : 0, unit: "ml", pct: insightsData && insightsData.waterPct });
+            cards.push({ label: lang === "zh" ? "睡眠均" : "Sleep avg", val: insightsData ? Math.round(insightsData.sleepAvg) : 0, unit: lang === "zh" ? "分" : "min", pct: insightsData && insightsData.sleepPct });
+            return cards;
+          })().map((card) => /* @__PURE__ */ React.createElement("div", { key: card.label, className: "neo-card-sm p-2.5 text-center" },
             /* @__PURE__ */ React.createElement("p", { className: "text-[10px] font-bold text-[#D6B48E] uppercase" }, card.label),
             /* @__PURE__ */ React.createElement("p", { className: "text-base font-bold text-[#C49580] mt-0.5" }, card.val, /* @__PURE__ */ React.createElement("span", { className: "text-[10px] font-semibold text-[#D6B48E] ml-0.5" }, card.unit)),
             /* @__PURE__ */ React.createElement("p", { className: `text-[10px] font-bold mt-0.5 ${card.pct == null ? "text-slate-400" : card.pct >= 0 ? "text-[#D6B48E]" : "text-[#FF6437]"}` },
@@ -4639,7 +4642,11 @@ function BabyCareView({
       /* trend charts */
       /* @__PURE__ */ React.createElement("div", { className: "neo-card p-3 space-y-3" },
         /* @__PURE__ */ React.createElement("h4", { className: "text-xs font-bold text-[#C49580]" }, lang === "zh" ? "趨勢" : "Trends"),
-        ["milk", "water", "sleep"].map((metric) => {
+        (() => {
+          const age = memberAge != null ? memberAge : 99;
+          const metrics = age < 1 ? ["milk", "sleep"] : (age >= 1 && age <= 3 ? ["milk", "water", "sleep"] : ["water", "sleep"]);
+          return metrics;
+        })().map((metric) => {
           const series = (insightsData && insightsData.series) || [];
           const maxV = Math.max(1, ...series.map((s) => s[metric] || 0));
           const title = metric === "milk" ? (lang === "zh" ? "奶量" : "Milk") : metric === "water" ? (lang === "zh" ? "水" : "Water") : (lang === "zh" ? "睡眠" : "Sleep");
