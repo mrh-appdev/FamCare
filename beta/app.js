@@ -1694,26 +1694,138 @@ function App() {
     idbSet("fam_health_lang", lang);
     idbSet("fam_health_font_scale", fontScale);
   }, [dbReady, dataHydrated, family, cases, logs, medicines, babyEvents, securityPin, selectedMemberId, tempUnit, lang, fontScale]);
-  useEffect(() => {
+  
+function famcareRecordTime(rec) {
+  if (!rec || typeof rec !== "object") return 0;
+  const keys = ["updatedAt", "editedAt", "actedAt", "at", "timestamp", "sleepEnd", "sleepStart", "exportDate", "createdAt", "date", "startDate"];
+  for (let i = 0; i < keys.length; i++) {
+    const v = rec[keys[i]];
+    if (!v) continue;
+    const t = new Date(v).getTime();
+    if (!isNaN(t)) return t;
+  }
+  if (rec.id != null) {
+    const m = String(rec.id).match(/(\d{10,})/);
+    if (m) return parseInt(m[1], 10) || 0;
+  }
+  return 0;
+}
+function famcareMergeById(localArr, remoteArr, itemMerge) {
+  const map = /* @__PURE__ */ new Map();
+  (Array.isArray(localArr) ? localArr : []).forEach((item) => {
+    if (item && item.id != null) map.set(String(item.id), item);
+  });
+  (Array.isArray(remoteArr) ? remoteArr : []).forEach((item) => {
+    if (!item || item.id == null) return;
+    const id = String(item.id);
+    const existing = map.get(id);
+    if (!existing) {
+      map.set(id, item);
+      return;
+    }
+    const tL = famcareRecordTime(existing);
+    const tR = famcareRecordTime(item);
+    let winner = tR >= tL ? { ...existing, ...item } : { ...item, ...existing };
+    // Prefer non-empty fields from both
+    const merged = { ...winner };
+    const keys = /* @__PURE__ */ new Set([...Object.keys(existing), ...Object.keys(item)]);
+    keys.forEach((k) => {
+      const a = existing[k];
+      const b = item[k];
+      if (b == null || b === "") merged[k] = a;
+      else if (a == null || a === "") merged[k] = b;
+      else if (tR >= tL) merged[k] = b;
+      else merged[k] = a;
+    });
+    if (typeof itemMerge === "function") {
+      map.set(id, itemMerge(existing, item, merged));
+    } else {
+      map.set(id, merged);
+    }
+  });
+  return Array.from(map.values());
+}
+function famcareMergeMeds(localArr, remoteArr) {
+  return famcareMergeById(localArr, remoteArr, (local, remote, base) => {
+    const mergeKeyed = (a, b, keyFn) => {
+      const m = /* @__PURE__ */ new Map();
+      (Array.isArray(a) ? a : []).forEach((x) => {
+        if (!x) return;
+        m.set(keyFn(x), x);
+      });
+      (Array.isArray(b) ? b : []).forEach((x) => {
+        if (!x) return;
+        const k = keyFn(x);
+        const prev = m.get(k);
+        if (!prev || famcareRecordTime(x) >= famcareRecordTime(prev)) m.set(k, x);
+      });
+      return Array.from(m.values());
+    };
+    const doseKey = (x) => x.doseKey || `${x.date || ""}|${x.time || ""}|${x.timestamp || x.actedAt || ""}`;
+    return {
+      ...base,
+      intakes: mergeKeyed(local.intakes, remote.intakes, doseKey),
+      skips: mergeKeyed(local.skips, remote.skips, doseKey),
+      outcomes: mergeKeyed(local.outcomes, remote.outcomes, doseKey)
+    };
+  });
+}
+function famcareMergeCases(localArr, remoteArr) {
+  return famcareMergeById(localArr, remoteArr, (local, remote, base) => {
+    const visits = famcareMergeById(local.visits || [], remote.visits || []);
+    const symptoms = Array.from(new Set([...(local.symptoms || []), ...(remote.symptoms || [])]));
+    return { ...base, visits, symptoms };
+  });
+}
+function famcareMergeSyncData(local, remote) {
+  return {
+    family: famcareMergeById(local.family, remote.family).map((m) => ({
+      ...m,
+      avatarEmoji: m.avatarEmoji || "👤",
+      avatarBg: m.avatarBg || "bg-sakura-400"
+    })),
+    cases: famcareMergeCases(local.cases, remote.cases),
+    logs: famcareMergeById(local.logs, remote.logs),
+    medicines: famcareMergeMeds(local.medicines, remote.medicines),
+    babyEvents: famcareMergeById(local.babyEvents, remote.babyEvents)
+  };
+}
+
+useEffect(() => {
     const handler = (ev) => {
       const remote = ev.detail;
       if (!remote || !Array.isArray(remote.family)) return;
-      // Avoid re-entrant prompts when we echo our own payload
-      if (remote.source === "famcare-sync" && remote.exportDate && (Date.now() - new Date(remote.exportDate).getTime()) < 800) {
-        // still allow merge — peers need the data; only skip identical self if needed later
+      // Skip our own very recent echo to avoid double prompts
+      if (remote.source === "famcare-sync" && remote.exportDate) {
+        const age = Date.now() - new Date(remote.exportDate).getTime();
+        if (!isNaN(age) && age >= 0 && age < 1200 && remote.syncOrigin === (window.__famcareSyncOrigin || "")) {
+          return;
+        }
       }
-      if (!confirm(lang === "zh" ? "收到同步資料，是否合併到本機？\n（會覆寫本機家庭、個案、紀錄、藥物與兒童照護資料）" : "Received sync data. Merge into this device?\n(This replaces local family, cases, logs, medicines, and childcare data.)")) return;
-      const normFamily = remote.family.map((m) => ({
-        ...m,
-        avatarEmoji: m.avatarEmoji || "👤",
-        avatarBg: m.avatarBg || "bg-sakura-400"
-      }));
-      setFamily(normFamily);
-      if (Array.isArray(remote.cases)) setCases(remote.cases);
-      if (Array.isArray(remote.logs)) setLogs(remote.logs);
-      if (Array.isArray(remote.medicines)) setMedicines(remote.medicines);
-      if (Array.isArray(remote.babyEvents)) setBabyEvents(remote.babyEvents);
-      showToast(lang === "zh" ? "同步完成" : "Sync complete");
+      if (!confirm(lang === "zh"
+        ? "收到對方同步資料。\n\n將以「合併」方式處理（兩邊都保留）：\n• 相同 ID 的紀錄會以較新的為準\n• 不同 ID 的紀錄會全部保留\n\n確定合併？"
+        : "Received data from the other device.\n\nThis will MERGE (keep both sides):\n• Same ID → newer version wins\n• Different IDs → all kept\n\nMerge now?")) return;
+      // Functional reads via nested setters would be messy; use current state from closure refs updated below
+      const localSnap = {
+        family: window.__famcareSyncLocal && window.__famcareSyncLocal.family || [],
+        cases: window.__famcareSyncLocal && window.__famcareSyncLocal.cases || [],
+        logs: window.__famcareSyncLocal && window.__famcareSyncLocal.logs || [],
+        medicines: window.__famcareSyncLocal && window.__famcareSyncLocal.medicines || [],
+        babyEvents: window.__famcareSyncLocal && window.__famcareSyncLocal.babyEvents || []
+      };
+      const merged = famcareMergeSyncData(localSnap, {
+        family: remote.family,
+        cases: Array.isArray(remote.cases) ? remote.cases : [],
+        logs: Array.isArray(remote.logs) ? remote.logs : [],
+        medicines: Array.isArray(remote.medicines) ? remote.medicines : [],
+        babyEvents: Array.isArray(remote.babyEvents) ? remote.babyEvents : []
+      });
+      setFamily(merged.family);
+      setCases(merged.cases);
+      setLogs(merged.logs);
+      setMedicines(merged.medicines);
+      setBabyEvents(merged.babyEvents);
+      showToast(lang === "zh" ? "合併同步完成（兩邊資料已合併）" : "Merge sync complete (both sides kept)");
       try {
         window.dispatchEvent(new CustomEvent("famcare-sync-status", {
           detail: {
@@ -1724,10 +1836,51 @@ function App() {
           }
         }));
       } catch (_) {}
+      // Push merged snapshot back so the other device can converge (tagged to avoid echo loop)
+      try {
+        if (!window.__famcareSyncOrigin) {
+          window.__famcareSyncOrigin = "dev_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
+        }
+        const payload = {
+          ...merged,
+          exportDate: new Date().toISOString(),
+          source: "famcare-sync",
+          syncOrigin: window.__famcareSyncOrigin
+        };
+        window.__famcareSyncLocal = {
+          family: merged.family,
+          cases: merged.cases,
+          logs: merged.logs,
+          medicines: merged.medicines,
+          babyEvents: merged.babyEvents
+        };
+        setTimeout(() => {
+          try {
+            if (window.FamCareSync && typeof window.FamCareSync.push === "function") {
+              window.FamCareSync.push(payload);
+            }
+          } catch (_) {}
+        }, 400);
+      } catch (_) {}
     };
     window.addEventListener("famcare-sync-data", handler);
     return () => window.removeEventListener("famcare-sync-data", handler);
   }, [lang]);
+  // Keep a live snapshot for merge (avoids stale closure when peer data arrives)
+  useEffect(() => {
+    window.__famcareSyncLocal = {
+      family: family || [],
+      cases: cases || [],
+      logs: logs || [],
+      medicines: medicines || [],
+      babyEvents: babyEvents || []
+    };
+  }, [family, cases, logs, medicines, babyEvents]);
+  useEffect(() => {
+    if (!window.__famcareSyncOrigin) {
+      window.__famcareSyncOrigin = "dev_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
+    }
+  }, []);
 
   // Track last modification time of core user health data (skip the initial hydrate pass)
   const lastModSkipRef = useRef(true);
@@ -6137,20 +6290,26 @@ function ConfigView({
           setSyncStatus((prev) => ({ ...prev, phase: "joining", roomCode: code, error: null }));
           await window.FamCareSync.join(
             code,
-            () => ({
-              family: family || [],
-              cases: cases || [],
-              logs: logs || [],
-              medicines: medicines || [],
-              babyEvents: babyEvents || [],
-              exportDate: new Date().toISOString(),
-              source: "famcare-sync"
-            }),
+            () => {
+              if (!window.__famcareSyncOrigin) {
+                window.__famcareSyncOrigin = "dev_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
+              }
+              return {
+                family: family || [],
+                cases: cases || [],
+                logs: logs || [],
+                medicines: medicines || [],
+                babyEvents: babyEvents || [],
+                exportDate: new Date().toISOString(),
+                source: "famcare-sync",
+                syncOrigin: window.__famcareSyncOrigin
+              };
+            },
             (remote) => {
               // Primary merge is handled by the global famcare-sync-data listener in App.
               if (remote && Array.isArray(remote.family)) {
                 setSyncStatus((prev) => ({ ...prev, phase: "syncing" }));
-                notify(lang === "zh" ? "收到對方資料（請在提示中確認合併）" : "Received remote data (confirm merge when prompted)");
+                notify(lang === "zh" ? "收到對方資料（請確認合併；兩邊資料都會保留）" : "Received remote data (confirm merge — both sides are kept)");
               }
             }
           );
