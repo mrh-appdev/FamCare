@@ -1,7 +1,7 @@
 const { useState, useEffect, useMemo, Component, useRef } = React;
-const APP_VERSION = "v6.0.5"; // 6=Significant, 0=Major, 2=minor/bugfix
+const APP_VERSION = "v6.0.11"; // choose merge/overwrite each receive
 const BUG_REPORT_FORM_URL = "";
-const APP_RELEASE_DATE = "2026-12-06";
+const APP_RELEASE_DATE = "2026-12-07";
 const APP_BUILD_ID = "bld-20261207-v605";
 function hasValidTemp(val) {
   return val !== null && val !== void 0 && val !== "" && !isNaN(Number(val));
@@ -1792,7 +1792,7 @@ function famcareMergeSyncData(local, remote) {
 }
 
 useEffect(() => {
-    const handler = (ev) => {
+    const handler = async (ev) => {
       const remote = ev.detail;
       if (!remote || !Array.isArray(remote.family)) return;
       // Skip our own very recent echo to avoid double prompts
@@ -1802,30 +1802,92 @@ useEffect(() => {
           return;
         }
       }
-      if (!confirm(lang === "zh"
-        ? "收到對方同步資料。\n\n將以「合併」方式處理（兩邊都保留）：\n• 相同 ID 的紀錄會以較新的為準\n• 不同 ID 的紀錄會全部保留\n\n確定合併？"
-        : "Received data from the other device.\n\nThis will MERGE (keep both sides):\n• Same ID → newer version wins\n• Different IDs → all kept\n\nMerge now?")) return;
-      // Functional reads via nested setters would be messy; use current state from closure refs updated below
-      const localSnap = {
-        family: window.__famcareSyncLocal && window.__famcareSyncLocal.family || [],
-        cases: window.__famcareSyncLocal && window.__famcareSyncLocal.cases || [],
-        logs: window.__famcareSyncLocal && window.__famcareSyncLocal.logs || [],
-        medicines: window.__famcareSyncLocal && window.__famcareSyncLocal.medicines || [],
-        babyEvents: window.__famcareSyncLocal && window.__famcareSyncLocal.babyEvents || []
-      };
-      const merged = famcareMergeSyncData(localSnap, {
+      // Ask every time: Merge / Overwrite / Cancel (settings toggle is only the default highlight)
+      const preferred = (window.__famcareSyncMode === "overwrite") ? "overwrite" : "merge";
+      const mode = await (function chooseSyncMode() {
+        return new Promise((resolve) => {
+          const existing = document.getElementById("famcare-sync-mode-dialog");
+          if (existing) existing.remove();
+          const overlay = document.createElement("div");
+          overlay.id = "famcare-sync-mode-dialog";
+          overlay.setAttribute("role", "dialog");
+          overlay.setAttribute("aria-modal", "true");
+          overlay.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,0.45);display:flex;align-items:center;justify-content:center;padding:16px;";
+          const isZh = lang === "zh";
+          const card = document.createElement("div");
+          card.style.cssText = "width:100%;max-width:360px;background:#fff;border-radius:16px;padding:18px 16px 14px;box-shadow:0 12px 40px rgba(0,0,0,0.18);font-family:system-ui,-apple-system,sans-serif;";
+          card.innerHTML = ""
+            + "<p style=\"margin:0 0 6px;font-size:15px;font-weight:700;color:#0f172a;\">" + (isZh ? "收到對方同步資料" : "Data received from peer") + "</p>"
+            + "<p style=\"margin:0 0 14px;font-size:12px;line-height:1.45;color:#64748b;\">" + (isZh
+              ? "請選擇這一次要如何套用。設定頁的開關只作為預設提示。"
+              : "Choose how to apply this time. The Settings toggle is only a default preference.") + "</p>"
+            + "<div style=\"display:flex;flex-direction:column;gap:8px;\">"
+            + "<button data-mode=\"merge\" type=\"button\" style=\"text-align:left;border-radius:12px;border:2px solid " + (preferred === "merge" ? "#6ee7b7" : "#e2e8f0") + ";background:" + (preferred === "merge" ? "#ecfdf5" : "#f8fafc") + ";padding:10px 12px;cursor:pointer;\">"
+            + "<div style=\"font-size:13px;font-weight:700;color:#065f46;\">" + (isZh ? "合併（保留兩邊）" : "Merge (keep both)") + "</div>"
+            + "<div style=\"font-size:11px;color:#047857;margin-top:2px;\">" + (isZh ? "相同 ID 以較新為準；刪除不會傳到另一部裝置" : "Same ID → newer wins; deletions do not sync away") + "</div>"
+            + "</button>"
+            + "<button data-mode=\"overwrite\" type=\"button\" style=\"text-align:left;border-radius:12px;border:2px solid " + (preferred === "overwrite" ? "#fcd34d" : "#e2e8f0") + ";background:" + (preferred === "overwrite" ? "#fffbeb" : "#f8fafc") + ";padding:10px 12px;cursor:pointer;\">"
+            + "<div style=\"font-size:13px;font-weight:700;color:#92400e;\">" + (isZh ? "覆寫（以對方為準）" : "Overwrite (use theirs)") + "</div>"
+            + "<div style=\"font-size:11px;color:#b45309;margin-top:2px;\">" + (isZh ? "本機獨有紀錄會消失；對方已刪除的也會在本機刪除" : "Local-only records disappear; their deletions apply here") + "</div>"
+            + "</button>"
+            + "<button data-mode=\"cancel\" type=\"button\" style=\"margin-top:4px;border-radius:12px;border:1px solid #e2e8f0;background:#fff;padding:10px 12px;cursor:pointer;font-size:13px;font-weight:600;color:#475569;\">" + (isZh ? "取消" : "Cancel") + "</button>"
+            + "</div>";
+          overlay.appendChild(card);
+          const finish = (val) => {
+            try { overlay.remove(); } catch (_) {}
+            resolve(val);
+          };
+          overlay.addEventListener("click", (e) => {
+            if (e.target === overlay) finish(null);
+          });
+          card.querySelectorAll("button[data-mode]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const m = btn.getAttribute("data-mode");
+              finish(m === "cancel" ? null : m);
+            });
+          });
+          document.body.appendChild(overlay);
+        });
+      })();
+      if (!mode) return;
+      const remoteSnap = {
         family: remote.family,
         cases: Array.isArray(remote.cases) ? remote.cases : [],
         logs: Array.isArray(remote.logs) ? remote.logs : [],
         medicines: Array.isArray(remote.medicines) ? remote.medicines : [],
         babyEvents: Array.isArray(remote.babyEvents) ? remote.babyEvents : []
-      });
-      setFamily(merged.family);
-      setCases(merged.cases);
-      setLogs(merged.logs);
-      setMedicines(merged.medicines);
-      setBabyEvents(merged.babyEvents);
-      showToast(lang === "zh" ? "合併同步完成（兩邊資料已合併）" : "Merge sync complete (both sides kept)");
+      };
+      let result;
+      if (mode === "overwrite") {
+        result = {
+          family: (remoteSnap.family || []).map((m) => ({
+            ...m,
+            avatarEmoji: m.avatarEmoji || "👤",
+            avatarBg: m.avatarBg || "bg-sakura-400"
+          })),
+          cases: remoteSnap.cases || [],
+          logs: remoteSnap.logs || [],
+          medicines: remoteSnap.medicines || [],
+          babyEvents: remoteSnap.babyEvents || []
+        };
+      } else {
+        const localSnap = {
+          family: window.__famcareSyncLocal && window.__famcareSyncLocal.family || [],
+          cases: window.__famcareSyncLocal && window.__famcareSyncLocal.cases || [],
+          logs: window.__famcareSyncLocal && window.__famcareSyncLocal.logs || [],
+          medicines: window.__famcareSyncLocal && window.__famcareSyncLocal.medicines || [],
+          babyEvents: window.__famcareSyncLocal && window.__famcareSyncLocal.babyEvents || []
+        };
+        result = famcareMergeSyncData(localSnap, remoteSnap);
+      }
+      setFamily(result.family);
+      setCases(result.cases);
+      setLogs(result.logs);
+      setMedicines(result.medicines);
+      setBabyEvents(result.babyEvents);
+      showToast(lang === "zh"
+        ? (mode === "overwrite" ? "覆寫同步完成" : "合併同步完成（兩邊資料已合併）")
+        : (mode === "overwrite" ? "Overwrite sync complete" : "Merge sync complete (both sides kept)"));
       try {
         window.dispatchEvent(new CustomEvent("famcare-sync-status", {
           detail: {
@@ -1842,17 +1904,17 @@ useEffect(() => {
           window.__famcareSyncOrigin = "dev_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
         }
         const payload = {
-          ...merged,
+          ...result,
           exportDate: new Date().toISOString(),
           source: "famcare-sync",
           syncOrigin: window.__famcareSyncOrigin
         };
         window.__famcareSyncLocal = {
-          family: merged.family,
-          cases: merged.cases,
-          logs: merged.logs,
-          medicines: merged.medicines,
-          babyEvents: merged.babyEvents
+          family: result.family,
+          cases: result.cases,
+          logs: result.logs,
+          medicines: result.medicines,
+          babyEvents: result.babyEvents
         };
         setTimeout(() => {
           try {
@@ -3519,14 +3581,22 @@ toastMessage && /* @__PURE__ */ React.createElement(
           setIsAddMemberOpen(true);
         });
       },
-      onDeleteMember: (memId) => {
+      onDeleteMember: (memOrId) => {
+        const memId = memOrId && typeof memOrId === "object" ? memOrId.id : memOrId;
+        if (!memId) return;
+        const memName = memOrId && typeof memOrId === "object" ? (memOrId.name || "") : "";
+        const label = memName || String(memId);
+        if (!confirm(lang === "zh"
+          ? "確定刪除成員「" + label + "」？\n相關個案、紀錄、藥物與兒童照護資料也會一併移除。"
+          : "Delete member \"" + label + "\"?\nRelated cases, logs, medicines and childcare data will also be removed.")) return;
         executeWithPinProtection(() => {
           const memberCaseIds = cases.filter((c) => c.memberId === memId).map((c) => c.id);
           const updated = family.filter((f) => f.id !== memId);
           setFamily(updated);
           setCases((prev) => prev.filter((c) => c.memberId !== memId));
-          setLogs((prev) => prev.filter((l) => !memberCaseIds.includes(l.caseId)));
-          setMedicines((prev) => prev.filter((m) => !memberCaseIds.includes(m.caseId)));
+          setLogs((prev) => prev.filter((l) => l.memberId !== memId && !memberCaseIds.includes(l.caseId)));
+          setMedicines((prev) => prev.filter((m) => m.memberId !== memId && !memberCaseIds.includes(m.caseId)));
+          setBabyEvents((prev) => prev.filter((e) => e.memberId !== memId));
           if (dashboardFocus === memId) setDashboardFocus(null);
           if (selectedCaseId && memberCaseIds.includes(selectedCaseId)) setSelectedCaseId(null);
           if (updated.length > 0) setSelectedMemberId(updated[0].id);
@@ -6053,6 +6123,17 @@ function ConfigView({
     waitingMs: 0,
     strategy: ""
   });
+  const [syncMode, setSyncMode] = useState(() => {
+    try {
+      const saved = localStorage.getItem("famcare_sync_mode");
+      if (saved === "overwrite" || saved === "merge") return saved;
+    } catch (_) {}
+    return "merge";
+  });
+  useEffect(() => {
+    try { localStorage.setItem("famcare_sync_mode", syncMode); } catch (_) {}
+    window.__famcareSyncMode = syncMode;
+  }, [syncMode]);
   useEffect(() => {
     const apply = (st, extra) => {
       const peers = st && typeof st.peers === "number" ? st.peers : 0;
@@ -6186,6 +6267,33 @@ function ConfigView({
     )
   ),
   /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-600 leading-relaxed" }, lang === "zh" ? "輸入相同的房間代碼（至少 4 個字元）。兩部裝置透過加密點對點連線交換資料，資料不會上傳到伺服器。兩邊都需按「加入」。" : "Enter the same room code (at least 4 characters) on both devices, then tap Join. Data is exchanged over encrypted peer-to-peer — nothing is stored on a server."),
+  // Sync mode: merge vs overwrite
+  /* @__PURE__ */ React.createElement("div", { className: "rounded-xl border border-sakura-100 bg-white p-3 space-y-2" },
+    /* @__PURE__ */ React.createElement("p", { className: "text-xs font-semibold text-slate-800" }, lang === "zh" ? "預設套用方式（每次仍可改）" : "Default apply mode (changeable each time)"),
+    /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 gap-2" },
+      /* @__PURE__ */ React.createElement("button", {
+        type: "button",
+        onClick: () => setSyncMode("merge"),
+        className: "rounded-xl border px-2 py-2.5 text-left transition " + (syncMode === "merge" ? "bg-emerald-50 border-emerald-300 ring-2 ring-emerald-200" : "bg-slate-50 border-slate-200 hover:bg-slate-100")
+      },
+        /* @__PURE__ */ React.createElement("p", { className: "text-xs font-bold " + (syncMode === "merge" ? "text-emerald-800" : "text-slate-700") }, lang === "zh" ? "合併" : "Merge"),
+        /* @__PURE__ */ React.createElement("p", { className: "text-[10px] leading-snug mt-0.5 " + (syncMode === "merge" ? "text-emerald-700/80" : "text-slate-500") }, lang === "zh" ? "兩邊都保留；相同 ID 以較新為準" : "Keep both sides; same ID → newer wins")
+      ),
+      /* @__PURE__ */ React.createElement("button", {
+        type: "button",
+        onClick: () => setSyncMode("overwrite"),
+        className: "rounded-xl border px-2 py-2.5 text-left transition " + (syncMode === "overwrite" ? "bg-amber-50 border-amber-300 ring-2 ring-amber-200" : "bg-slate-50 border-slate-200 hover:bg-slate-100")
+      },
+        /* @__PURE__ */ React.createElement("p", { className: "text-xs font-bold " + (syncMode === "overwrite" ? "text-amber-900" : "text-slate-700") }, lang === "zh" ? "覆寫" : "Overwrite"),
+        /* @__PURE__ */ React.createElement("p", { className: "text-[10px] leading-snug mt-0.5 " + (syncMode === "overwrite" ? "text-amber-800/80" : "text-slate-500") }, lang === "zh" ? "用對方資料取代本機（含刪除）" : "Replace this device with theirs (deletes apply)")
+      )
+    ),
+    /* @__PURE__ */ React.createElement("p", { className: "text-[10px] text-slate-500 leading-relaxed" },
+      syncMode === "overwrite"
+        ? (lang === "zh" ? "預設選項：每次收到資料時仍可改選。覆寫會讓本機獨有紀錄消失。" : "Default only — you can still choose each time data arrives. Overwrite removes local-only records.")
+        : (lang === "zh" ? "預設選項：每次收到資料時仍可改選。合併時刪除不會傳到另一部裝置。" : "Default only — you can still choose each time data arrives. Merge does not propagate deletions.")
+    )
+  ),
   // Live status badge
   (() => {
     const phase = syncStatus.phase || "idle";
