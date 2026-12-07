@@ -1,5 +1,5 @@
 const { useState, useEffect, useMemo, Component, useRef } = React;
-const APP_VERSION = "v6.0.11"; // choose merge/overwrite each receive
+const APP_VERSION = "v6.0.12"; // in-app dialogs for sync apply & delete member
 const BUG_REPORT_FORM_URL = "";
 const APP_RELEASE_DATE = "2026-12-07";
 const APP_BUILD_ID = "bld-20261207-v605";
@@ -1802,53 +1802,52 @@ useEffect(() => {
           return;
         }
       }
-      // Ask every time: Merge / Overwrite / Cancel (settings toggle is only the default highlight)
+      // Ask every time via in-app dialog: Merge / Overwrite / Cancel
       const preferred = (window.__famcareSyncMode === "overwrite") ? "overwrite" : "merge";
-      const mode = await (function chooseSyncMode() {
-        return new Promise((resolve) => {
-          const existing = document.getElementById("famcare-sync-mode-dialog");
-          if (existing) existing.remove();
-          const overlay = document.createElement("div");
-          overlay.id = "famcare-sync-mode-dialog";
-          overlay.setAttribute("role", "dialog");
-          overlay.setAttribute("aria-modal", "true");
-          overlay.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,0.45);display:flex;align-items:center;justify-content:center;padding:16px;";
-          const isZh = lang === "zh";
-          const card = document.createElement("div");
-          card.style.cssText = "width:100%;max-width:360px;background:#fff;border-radius:16px;padding:18px 16px 14px;box-shadow:0 12px 40px rgba(0,0,0,0.18);font-family:system-ui,-apple-system,sans-serif;";
-          card.innerHTML = ""
-            + "<p style=\"margin:0 0 6px;font-size:15px;font-weight:700;color:#0f172a;\">" + (isZh ? "收到對方同步資料" : "Data received from peer") + "</p>"
-            + "<p style=\"margin:0 0 14px;font-size:12px;line-height:1.45;color:#64748b;\">" + (isZh
-              ? "請選擇這一次要如何套用。設定頁的開關只作為預設提示。"
-              : "Choose how to apply this time. The Settings toggle is only a default preference.") + "</p>"
-            + "<div style=\"display:flex;flex-direction:column;gap:8px;\">"
-            + "<button data-mode=\"merge\" type=\"button\" style=\"text-align:left;border-radius:12px;border:2px solid " + (preferred === "merge" ? "#6ee7b7" : "#e2e8f0") + ";background:" + (preferred === "merge" ? "#ecfdf5" : "#f8fafc") + ";padding:10px 12px;cursor:pointer;\">"
-            + "<div style=\"font-size:13px;font-weight:700;color:#065f46;\">" + (isZh ? "合併（保留兩邊）" : "Merge (keep both)") + "</div>"
-            + "<div style=\"font-size:11px;color:#047857;margin-top:2px;\">" + (isZh ? "相同 ID 以較新為準；刪除不會傳到另一部裝置" : "Same ID → newer wins; deletions do not sync away") + "</div>"
-            + "</button>"
-            + "<button data-mode=\"overwrite\" type=\"button\" style=\"text-align:left;border-radius:12px;border:2px solid " + (preferred === "overwrite" ? "#fcd34d" : "#e2e8f0") + ";background:" + (preferred === "overwrite" ? "#fffbeb" : "#f8fafc") + ";padding:10px 12px;cursor:pointer;\">"
-            + "<div style=\"font-size:13px;font-weight:700;color:#92400e;\">" + (isZh ? "覆寫（以對方為準）" : "Overwrite (use theirs)") + "</div>"
-            + "<div style=\"font-size:11px;color:#b45309;margin-top:2px;\">" + (isZh ? "本機獨有紀錄會消失；對方已刪除的也會在本機刪除" : "Local-only records disappear; their deletions apply here") + "</div>"
-            + "</button>"
-            + "<button data-mode=\"cancel\" type=\"button\" style=\"margin-top:4px;border-radius:12px;border:1px solid #e2e8f0;background:#fff;padding:10px 12px;cursor:pointer;font-size:13px;font-weight:600;color:#475569;\">" + (isZh ? "取消" : "Cancel") + "</button>"
-            + "</div>";
-          overlay.appendChild(card);
-          const finish = (val) => {
-            try { overlay.remove(); } catch (_) {}
-            resolve(val);
-          };
-          overlay.addEventListener("click", (e) => {
-            if (e.target === overlay) finish(null);
-          });
-          card.querySelectorAll("button[data-mode]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              const m = btn.getAttribute("data-mode");
-              finish(m === "cancel" ? null : m);
-            });
-          });
-          document.body.appendChild(overlay);
+      const mode = await new Promise((resolve) => {
+        let settled = false;
+        const finish = (val) => {
+          if (settled) return;
+          settled = true;
+          setDialogConfig(null);
+          resolve(val);
+        };
+        setDialogConfig({
+          title: lang === "zh" ? "收到對方同步資料" : "Data received from peer",
+          message: lang === "zh"
+            ? "請選擇這一次要如何套用本機資料。\n（設定頁的選項只是預設提示）"
+            : "Choose how to apply this data on this device.\n(Settings only sets the default preference.)",
+          type: "sync",
+          onClose: () => finish(null),
+          actions: [
+            {
+              id: "merge",
+              label: lang === "zh" ? "合併（保留兩邊）" : "Merge (keep both)",
+              primary: preferred === "merge",
+              className: preferred === "merge"
+                ? "w-full py-2.5 rounded-xl font-semibold text-xs transition bg-emerald-600 hover:bg-emerald-700 text-white"
+                : "neo-btn w-full py-2.5 text-emerald-800 rounded-xl font-semibold text-xs border border-emerald-200 bg-emerald-50",
+              onClick: () => finish("merge")
+            },
+            {
+              id: "overwrite",
+              label: lang === "zh" ? "覆寫（以對方為準）" : "Overwrite (use theirs)",
+              primary: preferred === "overwrite",
+              danger: preferred === "overwrite",
+              className: preferred === "overwrite"
+                ? "w-full py-2.5 rounded-xl font-semibold text-xs transition bg-amber-600 hover:bg-amber-700 text-white"
+                : "neo-btn w-full py-2.5 text-amber-900 rounded-xl font-semibold text-xs border border-amber-200 bg-amber-50",
+              onClick: () => finish("overwrite")
+            },
+            {
+              id: "cancel",
+              label: lang === "zh" ? "取消" : "Cancel",
+              className: "neo-btn w-full py-2.5 text-slate-600 rounded-xl font-semibold text-xs",
+              onClick: () => finish(null)
+            }
+          ]
         });
-      })();
+      });
       if (!mode) return;
       const remoteSnap = {
         family: remote.family,
@@ -3586,23 +3585,30 @@ toastMessage && /* @__PURE__ */ React.createElement(
         if (!memId) return;
         const memName = memOrId && typeof memOrId === "object" ? (memOrId.name || "") : "";
         const label = memName || String(memId);
-        if (!confirm(lang === "zh"
-          ? "確定刪除成員「" + label + "」？\n相關個案、紀錄、藥物與兒童照護資料也會一併移除。"
-          : "Delete member \"" + label + "\"?\nRelated cases, logs, medicines and childcare data will also be removed.")) return;
-        executeWithPinProtection(() => {
-          const memberCaseIds = cases.filter((c) => c.memberId === memId).map((c) => c.id);
-          const updated = family.filter((f) => f.id !== memId);
-          setFamily(updated);
-          setCases((prev) => prev.filter((c) => c.memberId !== memId));
-          setLogs((prev) => prev.filter((l) => l.memberId !== memId && !memberCaseIds.includes(l.caseId)));
-          setMedicines((prev) => prev.filter((m) => m.memberId !== memId && !memberCaseIds.includes(m.caseId)));
-          setBabyEvents((prev) => prev.filter((e) => e.memberId !== memId));
-          if (dashboardFocus === memId) setDashboardFocus(null);
-          if (selectedCaseId && memberCaseIds.includes(selectedCaseId)) setSelectedCaseId(null);
-          if (updated.length > 0) setSelectedMemberId(updated[0].id);
-          else setSelectedMemberId("");
-          setViewingProfileMember(null);
-          showToast(lang === "zh" ? "\u5DF2\u522A\u9664\u6210\u54E1\u6A94\u6848" : "Member deleted");
+        setDialogConfig({
+          title: lang === "zh" ? "刪除成員" : "Delete member",
+          message: lang === "zh"
+            ? "確定刪除成員「" + label + "」？\n相關個案、紀錄、藥物與兒童照護資料也會一併移除。"
+            : "Delete member \"" + label + "\"?\nRelated cases, logs, medicines and childcare data will also be removed.",
+          type: "confirm",
+          onConfirm: () => {
+            setDialogConfig(null);
+            executeWithPinProtection(() => {
+              const memberCaseIds = cases.filter((c) => c.memberId === memId).map((c) => c.id);
+              const updated = family.filter((f) => f.id !== memId);
+              setFamily(updated);
+              setCases((prev) => prev.filter((c) => c.memberId !== memId));
+              setLogs((prev) => prev.filter((l) => l.memberId !== memId && !memberCaseIds.includes(l.caseId)));
+              setMedicines((prev) => prev.filter((m) => m.memberId !== memId && !memberCaseIds.includes(m.caseId)));
+              setBabyEvents((prev) => prev.filter((e) => e.memberId !== memId));
+              if (dashboardFocus === memId) setDashboardFocus(null);
+              if (selectedCaseId && memberCaseIds.includes(selectedCaseId)) setSelectedCaseId(null);
+              if (updated.length > 0) setSelectedMemberId(updated[0].id);
+              else setSelectedMemberId("");
+              setViewingProfileMember(null);
+              showToast(lang === "zh" ? "\u5DF2\u522A\u9664\u6210\u54E1\u6A94\u6848" : "Member deleted");
+            });
+          }
         });
       },
       t,
@@ -3692,7 +3698,11 @@ toastMessage && /* @__PURE__ */ React.createElement(
       message: dialogConfig.message,
       type: dialogConfig.type,
       onConfirm: dialogConfig.onConfirm,
-      onClose: () => setDialogConfig(null),
+      actions: dialogConfig.actions,
+      onClose: () => {
+        if (typeof dialogConfig.onClose === "function") dialogConfig.onClose();
+        setDialogConfig(null);
+      },
       t
     }
   ), showAppTutorial && !showOnboarding && /* @__PURE__ */ React.createElement(TutorialOverlay, { kind: "app", t, lang, onClose: completeAppTutorial }), showBabyTutorial && /* @__PURE__ */ React.createElement(TutorialOverlay, { kind: "baby", t, lang, onClose: completeBabyTutorial }), showOnboarding && /* @__PURE__ */ React.createElement(
@@ -7559,27 +7569,30 @@ function PinVerifyModal({ correctPin, onClose, onSuccess, t, lang }) {
     }
   ), error && /* @__PURE__ */ React.createElement("p", { className: "text-sakura-500 text-xs font-semibold" }, t.invalidPin), /* @__PURE__ */ React.createElement("div", { className: "flex gap-2 pt-2" }, /* @__PURE__ */ React.createElement("button", { type: "button", onClick: onClose, className: "neo-btn flex-1 py-2 rounded-xl font-semibold text-slate-600 text-xs" }, t.cancel), /* @__PURE__ */ React.createElement("button", { type: "submit", className: "flex-1 py-2 bg-slate-900 text-white rounded-xl font-semibold text-xs hover:bg-slate-800" }, t.confirm)))));
 }
-function SystemMessageDialog({ title, message, type, onClose, onConfirm, t }) {
+function SystemMessageDialog({ title, message, type, onClose, onConfirm, actions, t }) {
   const iconMap = {
     success: /* @__PURE__ */ React.createElement(Icon, { name: "CheckCircle2", className: "w-10 h-10 text-emerald-500 mx-auto" }),
     error: /* @__PURE__ */ React.createElement(Icon, { name: "AlertCircle", className: "w-10 h-10 text-sakura-400 mx-auto" }),
     info: /* @__PURE__ */ React.createElement(Icon, { name: "Info", className: "w-10 h-10 text-blue-500 mx-auto" }),
-    confirm: /* @__PURE__ */ React.createElement(Icon, { name: "Pill", className: "w-10 h-10 text-sakura-500 mx-auto" })
+    confirm: /* @__PURE__ */ React.createElement(Icon, { name: "Pill", className: "w-10 h-10 text-sakura-500 mx-auto" }),
+    sync: /* @__PURE__ */ React.createElement(Icon, { name: "RefreshCw", className: "w-10 h-10 text-sakura-500 mx-auto" })
   };
   const isConfirm = type === "confirm";
-  return /* @__PURE__ */ React.createElement("div", { className: "fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[80] flex items-end sm:items-center justify-center p-0 sm:p-4 modal-backdrop" }, /* @__PURE__ */ React.createElement("div", { className: "rounded-t-3xl sm:rounded-2xl max-w-xs w-full p-6 text-center space-y-4 modal-sheet" }, iconMap[type] || iconMap.info, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h3", { className: "font-bold text-slate-900 text-base" }, title), /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-600 mt-1 leading-relaxed" }, message)), isConfirm ? /* @__PURE__ */ React.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ React.createElement("button", { onClick: onClose, className: "neo-btn flex-1 py-2.5 text-slate-600 rounded-xl font-semibold text-xs" }, t.cancel), /* @__PURE__ */ React.createElement("button", { onClick: () => {
-    if (onConfirm) onConfirm();
-  }, className: "neo-btn neo-btn-danger flex-1 py-2.5 rounded-xl font-semibold text-xs" }, t.confirm)) : /* @__PURE__ */ React.createElement(
-    "button",
-    {
-      onClick: () => {
-        if (onConfirm) onConfirm();
-        onClose();
-      },
-      className: "w-full py-2.5 bg-[#5A4A4A] hover:bg-[#4A3A3A] text-white rounded-xl font-semibold text-xs transition"
-    },
-    t.confirm
-  )));
+  const hasActions = Array.isArray(actions) && actions.length > 0;
+  const footer = hasActions
+    ? /* @__PURE__ */ React.createElement("div", { className: "flex flex-col gap-2" }, actions.map((a, i) => /* @__PURE__ */ React.createElement("button", {
+        key: a.id || i,
+        type: "button",
+        onClick: () => { if (a.onClick) a.onClick(); },
+        className: a.className || (a.primary ? "w-full py-2.5 bg-[#5A4A4A] hover:bg-[#4A3A3A] text-white rounded-xl font-semibold text-xs transition" : a.danger ? "neo-btn neo-btn-danger w-full py-2.5 rounded-xl font-semibold text-xs" : "neo-btn w-full py-2.5 text-slate-600 rounded-xl font-semibold text-xs")
+      }, a.label)))
+    : isConfirm
+      ? /* @__PURE__ */ React.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ React.createElement("button", { onClick: onClose, className: "neo-btn flex-1 py-2.5 text-slate-600 rounded-xl font-semibold text-xs" }, t.cancel), /* @__PURE__ */ React.createElement("button", { onClick: () => { if (onConfirm) onConfirm(); }, className: "neo-btn neo-btn-danger flex-1 py-2.5 rounded-xl font-semibold text-xs" }, t.confirm))
+      : /* @__PURE__ */ React.createElement("button", {
+          onClick: () => { if (onConfirm) onConfirm(); onClose(); },
+          className: "w-full py-2.5 bg-[#5A4A4A] hover:bg-[#4A3A3A] text-white rounded-xl font-semibold text-xs transition"
+        }, t.confirm);
+  return /* @__PURE__ */ React.createElement("div", { className: "fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[80] flex items-end sm:items-center justify-center p-0 sm:p-4 modal-backdrop" }, /* @__PURE__ */ React.createElement("div", { className: "rounded-t-3xl sm:rounded-2xl max-w-xs w-full p-6 text-center space-y-4 modal-sheet" }, iconMap[type] || iconMap.info, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h3", { className: "font-bold text-slate-900 text-base" }, title), /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-600 mt-1 leading-relaxed whitespace-pre-line" }, message)), footer));
 }
 function OnboardingModal({
   step,

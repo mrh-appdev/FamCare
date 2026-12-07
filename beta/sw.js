@@ -1,5 +1,5 @@
 /* FamCare Service Worker v5.5.0 — network-first shell, reliable updates */
-const CACHE = 'famcare-v6.0.11';
+const CACHE = 'famcare-v6.0.12';
 const LOCAL_CORE = [
   './',
   './index.html',
