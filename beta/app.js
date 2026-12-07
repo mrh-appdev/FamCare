@@ -1714,6 +1714,16 @@ function App() {
       if (Array.isArray(remote.medicines)) setMedicines(remote.medicines);
       if (Array.isArray(remote.babyEvents)) setBabyEvents(remote.babyEvents);
       showToast(lang === "zh" ? "同步完成" : "Sync complete");
+      try {
+        window.dispatchEvent(new CustomEvent("famcare-sync-status", {
+          detail: {
+            connected: !!(window.FamCareSync && window.FamCareSync.isConnected && window.FamCareSync.isConnected()),
+            peers: (window.FamCareSync && window.FamCareSync.getStatus) ? (window.FamCareSync.getStatus().peers || 0) : 0,
+            error: null,
+            phase: "completed"
+          }
+        }));
+      } catch (_) {}
     };
     window.addEventListener("famcare-sync-data", handler);
     return () => window.removeEventListener("famcare-sync-data", handler);
@@ -5880,6 +5890,66 @@ function ConfigView({
   t,
   lang
 }) {
+  // Live P2P sync status for Local Network Sync card
+  const [syncStatus, setSyncStatus] = useState({
+    connected: false,
+    peers: 0,
+    error: null,
+    phase: "idle", // idle | joining | waiting | paired | syncing | completed | error
+    roomCode: ""
+  });
+  useEffect(() => {
+    const apply = (st, extra) => {
+      const peers = st && typeof st.peers === "number" ? st.peers : 0;
+      const connected = !!(st && st.connected);
+      const error = st && st.error ? st.error : null;
+      const explicitPhase = (st && st.phase) || (extra && extra.phase) || null;
+      let phase = "idle";
+      if (explicitPhase) phase = explicitPhase;
+      else if (error) phase = "error";
+      else if (!connected) phase = "idle";
+      else if (peers > 0) phase = "paired";
+      else phase = "waiting";
+      setSyncStatus((prev) => {
+        // Preserve transient phases (joining / syncing / completed) briefly unless explicit
+        if (!explicitPhase && (prev.phase === "syncing" || prev.phase === "completed" || prev.phase === "joining")) {
+          if (connected && peers > 0 && prev.phase === "joining") phase = "paired";
+          else if (!connected) phase = "idle";
+          else phase = prev.phase;
+        }
+        return {
+          connected,
+          peers,
+          error,
+          phase,
+          roomCode: (extra && extra.roomCode) || prev.roomCode || ""
+        };
+      });
+    };
+    // Initial snapshot
+    if (window.FamCareSync && typeof window.FamCareSync.getStatus === "function") {
+      try { apply(window.FamCareSync.getStatus()); } catch (_) {}
+    }
+    let unsub = null;
+    if (window.FamCareSync && typeof window.FamCareSync.onStatus === "function") {
+      unsub = window.FamCareSync.onStatus((st) => apply(st));
+    }
+    const onEvt = (ev) => apply(ev.detail || {});
+    window.addEventListener("famcare-sync-status", onEvt);
+    const onData = () => {
+      setSyncStatus((prev) => ({ ...prev, phase: "syncing" }));
+      // After merge prompt path, UI will move to completed via toast handler; soft timeout fallback
+      setTimeout(() => {
+        setSyncStatus((prev) => prev.phase === "syncing" ? { ...prev, phase: prev.peers > 0 ? "paired" : "waiting" } : prev);
+      }, 12000);
+    };
+    window.addEventListener("famcare-sync-data", onData);
+    return () => {
+      if (typeof unsub === "function") unsub();
+      window.removeEventListener("famcare-sync-status", onEvt);
+      window.removeEventListener("famcare-sync-data", onData);
+    };
+  }, []);
   const installLabel = installStatus === "installed" ? (lang === "zh" ? "已安裝至主畫面" : "Installed on home screen") : (lang === "zh" ? "安裝應用至主畫面" : "Install app on home screen");
   const installHint = installStatus === "installed" ? (lang === "zh" ? "您已可從主畫面開啟 FamCare" : "You can open FamCare from your home screen") : installStatus === "ios" ? (lang === "zh" ? "iPhone：點分享 → 加至主畫面" : "iPhone: Share → Add to Home Screen") : (lang === "zh" ? "安裝後可更像原生應用一樣離線使用" : "Install for a full-screen offline experience");
   return /* @__PURE__ */ React.createElement("div", { className: "space-y-6" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h2", { className: "text-lg font-bold text-slate-900" }, t.settings), /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-500" }, lang === "zh" ? "\u6210\u54E1\u3001\u5B89\u5168\u3001\u66F4\u65B0\u8207\u8CC7\u6599\u7BA1\u7406" : "Members, security, updates & data")), /* @__PURE__ */ React.createElement("div", { className: "neo-card p-4" }, /* @__PURE__ */ React.createElement("button", { type: "button", onClick: function () { if (onInstallApp) onInstallApp(); }, disabled: installStatus === "installed", className: "w-full flex items-center gap-3 rounded-2xl px-3.5 py-3.5 text-left transition border " + (installStatus === "installed" ? "bg-[#FAF6F3] border-[#E8B4A8]" : "bg-gradient-to-r from-[#E8B4A8] to-[#FFF8F5] border-[#E8B4A8] shadow-sm") }, /* @__PURE__ */ React.createElement("div", { className: "w-11 h-11 rounded-xl bg-white/90 flex items-center justify-center shrink-0 text-xl shadow-sm" }, installStatus === "installed" ? "\u2705" : "📱"), /* @__PURE__ */ React.createElement("div", { className: "min-w-0 flex-1" }, /* @__PURE__ */ React.createElement("p", { className: "text-sm font-bold text-slate-900" }, installLabel), /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-slate-600 mt-0.5 leading-snug" }, installHint)))), /* @__PURE__ */ React.createElement("div", { className: "neo-card p-5 space-y-4 overflow-hidden" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between gap-3 -mx-5 -mt-5 mb-4 px-5 py-3.5 rounded-t-2xl bg-gradient-to-r from-sakura-100 via-honey-50 to-matcha-50 border-b border-sakura-100/80" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center space-x-3 min-w-0" }, /* @__PURE__ */ React.createElement("div", { className: "p-2.5 rounded-xl bg-white/80 text-sakura-600 shadow-xs shrink-0" }, /* @__PURE__ */ React.createElement(Icon, { name: "User", className: "w-5 h-5" })), /* @__PURE__ */ React.createElement("div", { className: "min-w-0" }, /* @__PURE__ */ React.createElement("h3", { className: "font-bold text-sm text-slate-900 leading-snug break-words" }, lang === "zh" ? "\u6210\u54E1\u7BA1\u7406" : "Member Management"), /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-500 leading-snug break-words" }, lang === "zh" ? "\u9EDE\u9078\u6A19\u7C64\u67E5\u770B\u6216\u7DE8\u8F2F\u6210\u54E1\u6A94\u6848" : "Tap a tag to view or edit profile"))), /* @__PURE__ */ React.createElement("button", { onClick: onOpenAddMember, className: "bg-sakura-400 hover:bg-sakura-500 text-white text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1 shadow-sm transition shrink-0" }, /* @__PURE__ */ React.createElement(Icon, { name: "Plus", className: "w-3.5 h-3.5" }), t.addMember)), /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap gap-2" }, family && family.length > 0 ? family.map((mem) => /* @__PURE__ */ React.createElement(
@@ -5957,6 +6027,70 @@ function ConfigView({
     )
   ),
   /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-600 leading-relaxed" }, lang === "zh" ? "輸入相同的房間代碼（至少 4 個字元）。兩部裝置透過加密點對點連線交換資料，資料不會上傳到伺服器。兩邊都需按「加入」。" : "Enter the same room code (at least 4 characters) on both devices, then tap Join. Data is exchanged over encrypted peer-to-peer — nothing is stored on a server."),
+  // Live status badge
+  (() => {
+    const phase = syncStatus.phase || "idle";
+    const peers = syncStatus.peers || 0;
+    const err = syncStatus.error;
+    const map = {
+      idle: {
+        zh: "尚未連線",
+        en: "Not connected",
+        cls: "bg-slate-100 text-slate-600 border-slate-200",
+        dot: "bg-slate-400"
+      },
+      joining: {
+        zh: "正在加入房間…",
+        en: "Joining room…",
+        cls: "bg-amber-50 text-amber-800 border-amber-200",
+        dot: "bg-amber-500 animate-pulse"
+      },
+      waiting: {
+        zh: "已加入 — 等待對方配對",
+        en: "Joined — waiting for peer",
+        cls: "bg-sky-50 text-sky-800 border-sky-200",
+        dot: "bg-sky-500 animate-pulse"
+      },
+      paired: {
+        zh: "已成功配對（" + peers + " 部裝置）",
+        en: "Paired successfully (" + peers + " peer" + (peers === 1 ? "" : "s") + ")",
+        cls: "bg-emerald-50 text-emerald-800 border-emerald-200",
+        dot: "bg-emerald-500"
+      },
+      syncing: {
+        zh: "同步中…",
+        en: "Syncing…",
+        cls: "bg-violet-50 text-violet-800 border-violet-200",
+        dot: "bg-violet-500 animate-pulse"
+      },
+      completed: {
+        zh: "同步完成",
+        en: "Sync completed",
+        cls: "bg-emerald-50 text-emerald-800 border-emerald-200",
+        dot: "bg-emerald-500"
+      },
+      error: {
+        zh: "連線錯誤",
+        en: "Connection error",
+        cls: "bg-rose-50 text-rose-800 border-rose-200",
+        dot: "bg-rose-500"
+      }
+    };
+    const info = map[phase] || map.idle;
+    return /* @__PURE__ */ React.createElement("div", {
+      className: "rounded-xl border px-3 py-2.5 flex items-start gap-2.5 " + info.cls,
+      role: "status",
+      "aria-live": "polite"
+    },
+      /* @__PURE__ */ React.createElement("span", { className: "mt-1.5 w-2 h-2 rounded-full shrink-0 " + info.dot }),
+      /* @__PURE__ */ React.createElement("div", { className: "min-w-0 flex-1" },
+        /* @__PURE__ */ React.createElement("p", { className: "text-xs font-semibold leading-snug" }, lang === "zh" ? info.zh : info.en),
+        syncStatus.roomCode ? /* @__PURE__ */ React.createElement("p", { className: "text-[11px] opacity-80 mt-0.5" }, (lang === "zh" ? "房間：" : "Room: ") + syncStatus.roomCode) : null,
+        err ? /* @__PURE__ */ React.createElement("p", { className: "text-[11px] mt-1 break-words opacity-90" }, String(err)) : null,
+        phase === "paired" || phase === "syncing" || phase === "completed" ? /* @__PURE__ */ React.createElement("p", { className: "text-[11px] opacity-75 mt-1" }, lang === "zh" ? "資料會在配對後自動交換；收到對方資料時會詢問是否合併。" : "Data is exchanged after pairing. You will be asked to confirm before merging remote data.") : null
+      )
+    );
+  })(),
   /* @__PURE__ */ React.createElement("div", { className: "flex gap-2" },
     /* @__PURE__ */ React.createElement("input", {
       id: "sync-room-code",
@@ -5981,10 +6115,12 @@ function ConfigView({
         }
         if (!window.FamCareSync || typeof window.FamCareSync.join !== "function") {
           notify(lang === "zh" ? "同步模組尚未載入，請確認已連線並重新整理頁面" : "Sync module not loaded. Check network and refresh the page.");
+          setSyncStatus((prev) => ({ ...prev, phase: "error", error: lang === "zh" ? "同步模組尚未載入" : "Sync module not loaded" }));
           return;
         }
         try {
           if (input) input.value = code;
+          setSyncStatus((prev) => ({ ...prev, phase: "joining", roomCode: code, error: null }));
           await window.FamCareSync.join(
             code,
             () => ({
@@ -5998,15 +6134,24 @@ function ConfigView({
             }),
             (remote) => {
               // Primary merge is handled by the global famcare-sync-data listener in App.
-              // Keep a lightweight toast here so the settings screen also reacts.
               if (remote && Array.isArray(remote.family)) {
+                setSyncStatus((prev) => ({ ...prev, phase: "syncing" }));
                 notify(lang === "zh" ? "收到對方資料（請在提示中確認合併）" : "Received remote data (confirm merge when prompted)");
               }
             }
           );
+          // After join, status module will report connected; treat as waiting until peer arrives
+          setSyncStatus((prev) => ({
+            ...prev,
+            phase: prev.peers > 0 ? "paired" : "waiting",
+            roomCode: code,
+            connected: true,
+            error: null
+          }));
           notify(lang === "zh" ? "已加入房間 " + code + " — 等待對方加入" : "Joined room " + code + " — waiting for peer");
         } catch (e) {
           const msg = (e && e.message) ? e.message : String(e);
+          setSyncStatus((prev) => ({ ...prev, phase: "error", error: msg, connected: false }));
           notify(lang === "zh" ? "無法加入：" + msg : "Could not join: " + msg);
         }
       }
@@ -6019,11 +6164,12 @@ function ConfigView({
         try {
           if (window.FamCareSync && window.FamCareSync.leave) await window.FamCareSync.leave();
         } catch (_) {}
+        setSyncStatus({ connected: false, peers: 0, error: null, phase: "idle", roomCode: "" });
         notify(lang === "zh" ? "已離開房間" : "Left room");
       }
     }, lang === "zh" ? "離開" : "Leave")
   ),
-  /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-slate-500 leading-relaxed" }, lang === "zh" ? "提示：兩部裝置須在同一網絡；首次載入需可連上 CDN 以下載同步程式庫。若出現「同步模組尚未載入」，請重新整理後再試。" : "Tip: both devices should be on the same network. The first load needs CDN access to fetch the sync library. If you see “Sync module not loaded”, refresh and try again.")
+  /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-slate-500 leading-relaxed" }, lang === "zh" ? "提示：兩部裝置須在同一網絡；首次載入需可連上 CDN 以下載同步程式庫。若出現「同步模組尚未載入」，請重新整理後再試。狀態會顯示：配對中、已成功配對、同步中、完成。" : "Tip: both devices should be on the same network. The first load needs CDN access to fetch the sync library. If you see “Sync module not loaded”, refresh and try again. Status shows: pairing, paired, syncing, completed.")
 ), /* @__PURE__ */ React.createElement("div", { className: "bg-white border border-sakura-100 rounded-2xl p-5 shadow-sm space-y-3 overflow-hidden" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between gap-3 -mx-5 -mt-5 mb-3 px-5 py-3.5 rounded-t-2xl bg-gradient-to-r from-[#FDF2F0] via-[#FFF8F6] to-washi-50 border-b border-sakura-100/80" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center space-x-3 min-w-0" }, /* @__PURE__ */ React.createElement("div", { className: "p-2.5 rounded-xl bg-white/80 text-sakura-600 shadow-xs shrink-0" }, /* @__PURE__ */ React.createElement(Icon, { name: "AlertCircle", className: "w-5 h-5" })), /* @__PURE__ */ React.createElement("div", { className: "min-w-0" }, /* @__PURE__ */ React.createElement("h4", { className: "font-bold text-slate-900 text-sm leading-snug break-words" }, t.reportBug), /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-500 leading-snug break-words" }, t.reportBugDesc)))), /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-600 leading-relaxed" }, t.reportBugSoon), /* @__PURE__ */ React.createElement(
     "button",
     {
