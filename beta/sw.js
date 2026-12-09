@@ -1,5 +1,5 @@
-/* FamCare Service Worker v5.5.0 — network-first shell, reliable updates */
-const CACHE = 'famcare-v6.0.13';
+/* FamCare Service Worker v6.1.0 — Apple Liquid Glass release */
+const CACHE = 'famcare-v6.1.0';
 const LOCAL_CORE = [
   './',
   './index.html',
@@ -7,20 +7,9 @@ const LOCAL_CORE = [
   './app.js',
   './sync-trystero.js',
   './sw.js',
-  './favicon.png',
-  './icon-32.png',
-  './icon-48.png',
-  './icon-192.png',
-  './icon-512.png',
-  './icon-192-maskable.png',
-  './icon-512-maskable.png',
-  './apple-touch-icon.png',
   './vendor/react.production.min.js',
   './vendor/react-dom.production.min.js',
-  './vendor/tailwindcss.js',
-  './wm-childcare.png',
-  './wm-illness.png',
-  './wm-medicine.png'
+  './vendor/tailwindcss.js'
 ];
 
 self.addEventListener('install', (event) => {

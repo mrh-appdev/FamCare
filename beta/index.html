@@ -15,13 +15,7 @@
   <meta http-equiv="Pragma" content="no-cache">
   <meta name="description" content="Personal non-commercial offline family illness and care logbook. Not a medical device or health product.">
 
-  <link rel="icon" type="image/png" sizes="32x32" href="./icon-32.png">
-  <link rel="icon" type="image/png" sizes="48x48" href="./icon-48.png">
-  <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png">
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
-  <link rel="shortcut icon" type="image/png" href="./favicon.png">
-  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
-  <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23F4A292'/%3E%3Cstop offset='55%25' stop-color='%23D67662'/%3E%3Cstop offset='100%25' stop-color='%23A85243'/%3E%3C/linearGradient%3E%3ClinearGradient id='gl' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='white' stop-opacity='0.55'/%3E%3Cstop offset='100%25' stop-color='white' stop-opacity='0.05'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100' height='100' rx='24' fill='url(%23g)'/%3E%3Crect x='4' y='4' width='92' height='46' rx='20' fill='url(%23gl)'/%3E%3Cpath d='M50 76C50 76 22 58 22 39a15 15 0 0 1 28-7.5A15 15 0 0 1 78 39c0 19-28 37-28 37Z' fill='white' fill-opacity='0.28' stroke='white' stroke-width='3.5' stroke-linejoin='round'/%3E%3Cpath d='M31 48h10l5-10 6 19 6-13 4 4h7' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="manifest" href="./manifest.json">
 
   <!-- Offline-first: local Tailwind (browser build), no CDN required after install -->
@@ -414,84 +408,107 @@
       --neo-inset-dark: rgba(7, 138, 134, 0.12);
       --neo-inset-light: rgba(255, 255, 255, 0.88);
     }
-    body, .min-h-screen.bg-slate-50 {
-      background: #FAF6F3 !important;
-      background-image: none !important;
+    body, .min-h-screen.bg-slate-50, .neo-page {
+      background-color: #F9F4F0 !important;
+      background-image:
+        radial-gradient(at 8% 8%, rgba(244, 186, 172, 0.58) 0px, transparent 46%),
+        radial-gradient(at 92% 10%, rgba(246, 224, 184, 0.52) 0px, transparent 44%),
+        radial-gradient(at 85% 86%, rgba(196, 214, 198, 0.45) 0px, transparent 48%),
+        radial-gradient(at 15% 88%, rgba(248, 214, 210, 0.55) 0px, transparent 46%) !important;
+      background-attachment: fixed !important;
+      color: #1D1D1F;
     }
-    /* Standard surface across app */
+    /* Apple Liquid Glass primary surfaces */
     .neo-card {
-      background: var(--neo-card);
-      border-radius: 1.5rem;
-      border: 1px solid rgba(255,255,255,0.85);
+      background: rgba(255, 255, 255, 0.58);
+      backdrop-filter: blur(28px) saturate(1.85);
+      -webkit-backdrop-filter: blur(28px) saturate(1.85);
+      border-radius: 1.75rem;
+      border: 1px solid rgba(255, 255, 255, 0.8);
       box-shadow:
-        6px 8px 20px rgba(163, 177, 198, 0.28),
-        -4px -4px 14px rgba(255, 255, 255, 0.95),
-        inset 0 1px 0 rgba(255,255,255,0.8);
+        0 12px 34px rgba(105, 62, 54, 0.08),
+        0 2px 8px rgba(105, 62, 54, 0.04),
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.95),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.28);
     }
     .neo-card-sm {
-      background: var(--neo-card);
-      border-radius: 1.15rem;
-      border: 1px solid rgba(255,255,255,0.8);
+      background: rgba(255, 255, 255, 0.56);
+      backdrop-filter: blur(22px) saturate(1.75);
+      -webkit-backdrop-filter: blur(22px) saturate(1.75);
+      border-radius: 1.25rem;
+      border: 1px solid rgba(255, 255, 255, 0.78);
       box-shadow:
-        4px 5px 14px rgba(163, 177, 198, 0.22),
-        -3px -3px 10px rgba(255, 255, 255, 0.9);
+        0 6px 22px rgba(105, 62, 54, 0.07),
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.92),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.2);
     }
-    /* Shortcut-style cards (ref image 2) */
     .neo-tile {
-      background: var(--neo-card);
-      border-radius: 1.35rem;
-      border: 1px solid rgba(255,255,255,0.9);
+      background: rgba(255, 255, 255, 0.6);
+      backdrop-filter: blur(24px) saturate(1.8);
+      -webkit-backdrop-filter: blur(24px) saturate(1.8);
+      border-radius: 1.5rem;
+      border: 1px solid rgba(255, 255, 255, 0.82);
       box-shadow:
-        5px 6px 16px rgba(163, 177, 198, 0.25),
-        -3px -3px 12px rgba(255, 255, 255, 0.95);
-      transition: transform 0.15s ease, box-shadow 0.15s ease;
+        0 10px 28px rgba(105, 62, 54, 0.08),
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.95),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.22);
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, background-color 0.18s ease;
+    }
+    .neo-tile:hover {
+      background: rgba(255, 255, 255, 0.76);
+      transform: translateY(-1px);
+      box-shadow:
+        0 14px 32px rgba(105, 62, 54, 0.11),
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.98);
     }
     .neo-tile:active {
-      transform: scale(0.98);
-      box-shadow:
-        inset 3px 3px 8px rgba(163, 177, 198, 0.25),
-        inset -2px -2px 6px rgba(255, 255, 255, 0.85);
+      transform: scale(0.982);
     }
     .neo-inset {
-      background: #FDEEE8;
+      background: rgba(253, 238, 232, 0.55);
+      backdrop-filter: blur(14px) saturate(1.4);
+      -webkit-backdrop-filter: blur(14px) saturate(1.4);
       border-radius: 1rem;
-      border: 1px solid rgba(255,255,255,0.4);
-      box-shadow:
-        inset 4px 4px 8px var(--neo-inset-dark),
-        inset -3px -3px 7px var(--neo-inset-light);
+      border: 1px solid rgba(255, 255, 255, 0.65);
+      box-shadow: inset 0 2px 6px rgba(168, 100, 88, 0.08);
     }
     .neo-btn {
-      background: var(--neo-card);
-      border-radius: 1rem;
-      border: 1px solid rgba(255,255,255,0.7);
+      background: rgba(255, 255, 255, 0.66);
+      backdrop-filter: blur(18px) saturate(1.6);
+      -webkit-backdrop-filter: blur(18px) saturate(1.6);
+      border-radius: 9999px;
+      border: 1px solid rgba(255, 255, 255, 0.85);
       box-shadow:
-        5px 5px 12px var(--neo-shadow-dark),
-        -4px -4px 10px var(--neo-shadow-light);
-      transition: box-shadow 0.18s ease, transform 0.15s ease;
+        0 4px 14px rgba(105, 62, 54, 0.08),
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.95);
+      transition: box-shadow 0.2s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease;
+    }
+    .neo-btn:hover {
+      background: rgba(255, 255, 255, 0.88);
     }
     .neo-btn:active, .neo-btn.is-active {
-      box-shadow:
-        inset 3px 3px 7px var(--neo-inset-dark),
-        inset -2px -2px 6px var(--neo-inset-light);
-      transform: scale(0.98);
+      box-shadow: inset 0 2px 6px rgba(105, 62, 54, 0.14);
+      transform: scale(0.97);
     }
     .neo-pill {
-      background: var(--neo-card);
+      background: rgba(255, 255, 255, 0.68);
+      backdrop-filter: blur(16px) saturate(1.6);
+      -webkit-backdrop-filter: blur(16px) saturate(1.6);
       border-radius: 9999px;
-      border: 1px solid rgba(255,255,255,0.65);
-      box-shadow:
-        4px 4px 10px var(--neo-shadow-dark),
-        -3px -3px 8px var(--neo-shadow-light);
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 4px 14px rgba(105, 62, 54, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.95);
     }
-    /* Soft floating nav glass + neo lift */
+    /* Liquid Glass Floating Dock */
     .fam-float-nav > div,
     .fam-float-nav-v > div {
-      background: rgba(244, 246, 250, 0.92) !important;
-      border: 1px solid rgba(255,255,255,0.75) !important;
+      background: rgba(255, 255, 255, 0.66) !important;
+      backdrop-filter: blur(32px) saturate(1.9) !important;
+      -webkit-backdrop-filter: blur(32px) saturate(1.9) !important;
+      border: 1px solid rgba(255, 255, 255, 0.86) !important;
       box-shadow:
-        10px 12px 28px rgba(163, 177, 198, 0.45),
-        -6px -6px 18px rgba(255, 255, 255, 0.9),
-        0 0 0 1px rgba(255,255,255,0.4) inset !important;
+        0 16px 42px rgba(95, 55, 48, 0.14),
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.96),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.25) !important;
     }
     .fam-float-nav, .fam-float-nav-v {
       pointer-events: none;
@@ -739,158 +756,175 @@
     }
 
 
-    /* Soft neo modals & buttons */
+    /* Apple Liquid Glass modals, buttons & switches */
     .modal-sheet {
-      background: #FAF6F3 !important;
-      border: 1px solid rgba(255,255,255,0.9);
+      background: rgba(255, 253, 251, 0.82) !important;
+      backdrop-filter: blur(40px) saturate(1.9) !important;
+      -webkit-backdrop-filter: blur(40px) saturate(1.9) !important;
+      border-radius: 2rem !important;
+      border: 1px solid rgba(255, 255, 255, 0.88) !important;
       box-shadow:
-        12px 16px 40px rgba(163, 177, 198, 0.35),
-        -6px -6px 20px rgba(255, 255, 255, 0.9),
-        0 0 0 1px rgba(255,255,255,0.5) inset !important;
+        0 24px 64px rgba(58, 34, 29, 0.22),
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.96) !important;
     }
     .modal-sheet .modal-footer-safe,
     .modal-footer-safe {
-      background: #FAF6F3 !important;
-      border-top-color: rgba(163,177,198,0.15) !important;
+      background: rgba(255, 252, 249, 0.86) !important;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-top: 1px solid rgba(255, 255, 255, 0.7) !important;
     }
     .neo-btn {
-      background: var(--neo-card);
-      border-radius: 0.9rem;
-      border: 1px solid rgba(255,255,255,0.85);
+      background: rgba(255, 255, 255, 0.68);
+      backdrop-filter: blur(18px) saturate(1.6);
+      -webkit-backdrop-filter: blur(18px) saturate(1.6);
+      border-radius: 9999px;
+      border: 1px solid rgba(255, 255, 255, 0.85);
       box-shadow:
-        4px 5px 12px rgba(163, 177, 198, 0.28),
-        -3px -3px 10px rgba(255, 255, 255, 0.95);
-      transition: box-shadow 0.15s ease, transform 0.12s ease;
+        0 4px 14px rgba(105, 62, 54, 0.08),
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.95);
+      transition: box-shadow 0.2s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease;
+    }
+    .neo-btn:hover {
+      background: rgba(255, 255, 255, 0.9);
     }
     .neo-btn:active {
-      box-shadow:
-        inset 3px 3px 7px rgba(163, 177, 198, 0.28),
-        inset -2px -2px 6px rgba(255, 255, 255, 0.9);
-      transform: scale(0.98);
+      box-shadow: inset 0 2px 6px rgba(105, 62, 54, 0.14);
+      transform: scale(0.97);
     }
     .neo-btn-primary {
-      background: linear-gradient(145deg, #C47D6E, #A86458);
-      color: #fff;
-      border: 1px solid rgba(255,255,255,0.4);
+      background: linear-gradient(135deg, rgba(206, 114, 98, 0.95), rgba(168, 86, 72, 0.98)) !important;
+      color: #fff !important;
+      border: 1px solid rgba(255, 255, 255, 0.5) !important;
       box-shadow:
-        4px 6px 14px rgba(168, 100, 88, 0.32),
-        -2px -2px 8px rgba(255, 255, 255, 0.5);
+        0 8px 22px rgba(168, 86, 72, 0.3),
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.45) !important;
     }
     @media print {
       .fam-float-nav, .fam-float-nav-v, .app-header, .modal-backdrop {
         display: none !important;
       }
     }
-    
     .neo-btn-danger {
-      background: linear-gradient(145deg, #FF6437, #D13A0F);
+      background: linear-gradient(135deg, rgba(255, 100, 55, 0.95), rgba(209, 58, 15, 0.98)) !important;
       color: #fff !important;
-      border: 1px solid rgba(255,255,255,0.35);
+      border: 1px solid rgba(255, 255, 255, 0.45) !important;
       box-shadow:
-        4px 6px 14px rgba(255, 100, 55, 0.35),
-        -2px -2px 8px rgba(255, 255, 255, 0.5);
+        0 8px 22px rgba(209, 58, 15, 0.3),
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.4) !important;
     }
     .neo-btn-danger:active {
       box-shadow: inset 2px 2px 6px rgba(168, 46, 12, 0.35);
     }
-    .neo-btn-danger:hover {
+    .neo-btn-danger:hover,
+    .neo-btn-primary:hover {
       filter: brightness(1.05);
     }
-
     .neo-btn-primary:active {
-      box-shadow: inset 2px 2px 6px rgba(168, 100, 88, 0.35);
+      box-shadow: inset 2px 2px 6px rgba(122, 74, 66, 0.35);
     }
 
-
-    /* ========== Neo forms & controls v5.6 ========== */
+    /* ========== Apple Liquid Glass forms, dropdowns & switches ========== */
     input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
     select,
     textarea {
-      background: #FFFFFF !important;
-      border: 1.5px solid #E8B4A8 !important;
-      border-radius: 0.9rem !important;
-      box-shadow: 0 1px 3px rgba(196, 125, 110, 0.08) !important;
-      color: #4D2E29 !important;
-      transition: box-shadow 0.15s ease, border-color 0.15s ease;
-      padding: 0.65rem 0.85rem !important;
+      background: rgba(255, 255, 255, 0.74) !important;
+      backdrop-filter: blur(14px) saturate(1.4);
+      -webkit-backdrop-filter: blur(14px) saturate(1.4);
+      border: 1px solid rgba(217, 154, 140, 0.42) !important;
+      border-radius: 1rem !important;
+      box-shadow: 0 2px 10px rgba(105, 62, 54, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+      color: #1D1D1F !important;
+      transition: box-shadow 0.18s ease, border-color 0.18s ease, background-color 0.18s ease;
+      padding: 0.65rem 0.9rem !important;
     }
     select {
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23C47D6E' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23A85648' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
       background-repeat: no-repeat !important;
-      background-position: right 0.75rem center !important;
+      background-position: right 0.8rem center !important;
       background-size: 12px !important;
-      padding-right: 2rem !important;
+      padding-right: 2.1rem !important;
       appearance: none !important;
     }
     input:not([type="checkbox"]):not([type="radio"]):focus,
     select:focus,
     textarea:focus {
       outline: none !important;
+      background: rgba(255, 255, 255, 0.94) !important;
       border-color: #C47D6E !important;
-      box-shadow: 0 0 0 3px rgba(232,180,168,0.4) !important;
+      box-shadow: 0 0 0 3.5px rgba(217, 154, 140, 0.32), inset 0 1px 0 rgba(255, 255, 255, 1) !important;
     }
     input::placeholder, textarea::placeholder {
-      color: #a8988c;
+      color: #7D7470;
     }
     label, .field-label {
-      color: #3D4A4A;
+      color: #1D1D1F;
       font-weight: 600;
     }
-    /* Segmented controls / filter chips */
-    .neo-seg {
+    /* Liquid Glass Segmented controls */
+    .neo-seg, .care-switcher {
       display: inline-flex;
       padding: 0.25rem;
       border-radius: 9999px;
-      background: #FDEEE8;
-      box-shadow: inset 2px 2px 4px rgba(138,111,90,0.12), inset -1px -1px 3px rgba(255,255,255,0.85);
+      background: rgba(255, 255, 255, 0.52);
+      backdrop-filter: blur(20px) saturate(1.6);
+      -webkit-backdrop-filter: blur(20px) saturate(1.6);
+      border: 1px solid rgba(255, 255, 255, 0.8);
+      box-shadow: inset 0 1px 4px rgba(105, 62, 54, 0.08), 0 4px 12px rgba(105, 62, 54, 0.05);
       gap: 0.2rem;
     }
-    .neo-seg button {
+    .neo-seg button, .care-switcher button {
       border-radius: 9999px;
-      padding: 0.4rem 0.85rem;
-      font-size: 0.7rem;
+      padding: 0.42rem 0.9rem;
+      font-size: 0.72rem;
       font-weight: 700;
-      color: #8A6F5A;
+      color: #5C4A42;
       min-height: 36px;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
     }
-    .neo-seg button.is-active {
-      background: var(--neo-card);
-      color: #C47D6E;
-      box-shadow: 3px 3px 8px rgba(138,111,90,0.15), -2px -2px 6px rgba(255,255,255,0.9);
+    .neo-seg button.is-active, .care-switcher button.is-active {
+      background: rgba(255, 255, 255, 0.92);
+      color: #A85648;
+      box-shadow: 0 4px 12px rgba(105, 62, 54, 0.12), inset 0 1px 0 rgba(255, 255, 255, 1);
     }
-    /* List rows / timeline soft items */
+    /* List rows / timeline soft glass */
     .neo-row {
-      background: var(--neo-card);
-      border-radius: 1rem;
-      border: 1px solid rgba(255,255,255,0.85);
-      box-shadow: 3px 4px 12px rgba(138,111,90,0.1), -2px -2px 8px rgba(255,255,255,0.9);
+      background: rgba(255, 255, 255, 0.6);
+      backdrop-filter: blur(18px) saturate(1.6);
+      -webkit-backdrop-filter: blur(18px) saturate(1.6);
+      border-radius: 1.15rem;
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 4px 16px rgba(105, 62, 54, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.9);
     }
-    /* Section headers */
     .section-title {
       font-size: 0.8rem;
       font-weight: 700;
       letter-spacing: 0.02em;
-      color: #3D4A4A;
+      color: #1D1D1F;
     }
-    /* Floating nav warmer neo */
+    /* Liquid Glass Floating Dock */
     .fam-float-nav > div,
     .fam-float-nav-v > div {
-      background: rgba(251, 247, 242, 0.94) !important;
-      border: 1px solid rgba(255,255,255,0.85) !important;
+      background: rgba(255, 255, 255, 0.66) !important;
+      backdrop-filter: blur(32px) saturate(1.9) !important;
+      -webkit-backdrop-filter: blur(32px) saturate(1.9) !important;
+      border: 1px solid rgba(255, 255, 255, 0.86) !important;
       box-shadow:
-        8px 10px 24px rgba(138, 111, 90, 0.18),
-        -4px -4px 16px rgba(255, 255, 255, 0.9) !important;
+        0 16px 42px rgba(95, 55, 48, 0.14),
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.96) !important;
     }
     .fam-float-nav button.is-active,
     .fam-float-nav-v button.is-active {
-      color: #C47D6E !important;
+      color: #A85648 !important;
     }
-    /* Modal header soft strip */
+    /* Modal header glass strip */
     .modal-sheet > .shrink-0.flex.items-center {
-      background: linear-gradient(135deg, #FDEEE8 0%, #FAF6F3 50%, #FFF8F5 100%) !important;
-      border-bottom: 1px solid rgba(233,183,168,0.25) !important;
+      background: linear-gradient(135deg, rgba(253, 238, 232, 0.72) 0%, rgba(255, 255, 255, 0.65) 100%) !important;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.7) !important;
     }
-    /* Primary page action bar */
     .action-bar {
       display: flex;
       flex-wrap: wrap;
@@ -899,27 +933,59 @@
     .action-bar > button {
       min-height: 44px;
     }
-    /* Safer contrast for meta text */
-    .text-slate-400 { color: #5A6B6B !important; }
-    .text-slate-500 { color: #3D4A4A !important; }
-    /* Smooth page content spacing */
+    .text-slate-400 { color: #525B5B !important; }
+    .text-slate-500 { color: #3D4545 !important; }
     .page-stack { display: flex; flex-direction: column; gap: 1.25rem; }
-
-  
-    /* Childcare page subtle accent (keeps main palette) */
     .childcare-theme .neo-card,
     .childcare-theme .neo-card-sm {
-      border-color: #F0D4CB;
+      border-color: rgba(255, 255, 255, 0.82);
     }
     .childcare-theme h2, .childcare-theme h3, .childcare-theme h4 {
-      color: #A05545;
+      color: #8F473A;
+    }
+    /* Apple Liquid Glass Toggle Switch for checkboxes */
+    input[type="checkbox"]:not(.sr-only) {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 44px !important;
+      height: 26px !important;
+      min-width: 44px;
+      padding: 0 !important;
+      border-radius: 9999px !important;
+      background: rgba(120, 120, 128, 0.24) !important;
+      border: 1px solid rgba(255, 255, 255, 0.72) !important;
+      box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.05) !important;
+      position: relative;
+      cursor: pointer;
+      vertical-align: middle;
+      transition: background 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+    }
+    input[type="checkbox"]:not(.sr-only)::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 20px;
+      height: 20px;
+      border-radius: 9999px;
+      background: linear-gradient(180deg, #FFFFFF 0%, #F4F5F7 100%);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 1);
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    input[type="checkbox"]:not(.sr-only):checked {
+      background: linear-gradient(135deg, #D98272 0%, #34C759 100%) !important;
+      border-color: rgba(255, 255, 255, 0.85) !important;
+      box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.35), 0 4px 12px rgba(52, 199, 89, 0.25) !important;
+    }
+    input[type="checkbox"]:not(.sr-only):checked::after {
+      transform: translateX(18px);
     }
 </style>
 </head>
-<body class="bg-[#FAF6F3] text-slate-800 antialiased">
+<body class="bg-[#F9F4F0] text-slate-900 antialiased">
   <div id="root"></div>
   <!-- Precompiled app (no Babel in browser) -->
-  <script src="./app.js?v=6.0.13"></script>
-  <script type="module" src="./sync-trystero.js?v=6.0.13"></script>
+  <script src="./app.js?v=6.1.0"></script>
+  <script type="module" src="./sync-trystero.js?v=6.1.0"></script>
 </body>
 </html>
