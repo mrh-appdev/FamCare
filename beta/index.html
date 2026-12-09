@@ -769,12 +769,17 @@
       transform: scale(0.98);
     }
     .neo-btn-primary {
-      background: linear-gradient(145deg, #E8B4A8, #C47D6E);
+      background: linear-gradient(145deg, #C47D6E, #A86458);
       color: #fff;
       border: 1px solid rgba(255,255,255,0.4);
       box-shadow:
-        4px 6px 14px rgba(196, 125, 110, 0.3),
+        4px 6px 14px rgba(168, 100, 88, 0.32),
         -2px -2px 8px rgba(255, 255, 255, 0.5);
+    }
+    @media print {
+      .fam-float-nav, .fam-float-nav-v, .app-header, .modal-backdrop {
+        display: none !important;
+      }
     }
     
     .neo-btn-danger {
