@@ -1,5 +1,5 @@
 const { useState, useEffect, useMemo, Component, useRef } = React;
-const APP_VERSION = "v6.4.5"; // Responsive shell: mobile/tablet/desktop
+const APP_VERSION = "v6.4.6"; // UI stability pass
 const BUG_REPORT_FORM_URL = "https://forms.gle/F6GQaBneSXsLqEKs8";
 const APP_RELEASE_DATE = "2026-12-10";
 const APP_BUILD_ID = "bld-20261210-v643";
@@ -4926,9 +4926,7 @@ function BabyCareView({
         )
       ) : null
     ),
-    /* M3 Today summary + actions — master/detail on wide screens */
-    /* @__PURE__ */ React.createElement("div", { className: "childcare-day-layout" },
-    /* @__PURE__ */ React.createElement("div", { className: "childcare-day-main space-y-3" },
+    /* M3 Today summary + actions */
     /* @__PURE__ */ React.createElement("div", { className: "neo-card p-3.5 shadow-sm space-y-3" },
       /* @__PURE__ */ React.createElement("p", { className: "m3-section-title mb-0" }, t.babySummaryStrip || (lang === "zh" ? "今日摘要" : "Today at a glance")),
       /* @__PURE__ */ React.createElement("div", { className: "space-y-3" },
@@ -5056,8 +5054,7 @@ function BabyCareView({
       )
     )
   ),
-  ), /* close childcare-day-main */
-  /* @__PURE__ */ React.createElement("div", { className: "childcare-day-timeline neo-card p-4" },
+  /* @__PURE__ */ React.createElement("div", { className: "neo-card p-4" },
     /* @__PURE__ */ React.createElement("p", { className: "m3-section-title" }, lang === "zh" ? "今日時間軸" : "Today's timeline", " · ", dayEvents.length),
     /* @__PURE__ */ React.createElement(
     TimelineList,
@@ -5073,7 +5070,7 @@ function BabyCareView({
       )
     }
   )
-  ))) : viewMode === "tools" ? /* @__PURE__ */ React.createElement("div", { className: "space-y-3 childcare-compact" },
+  )) : viewMode === "tools" ? /* @__PURE__ */ React.createElement("div", { className: "space-y-3 childcare-compact" },
     /* @__PURE__ */ React.createElement("p", { className: "m3-section-title" }, lang === "zh" ? "進階照護工具" : "Care tools"),
     /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-[#5E526A] -mt-1 mb-1 px-0.5" },
       lang === "zh" ? "心情、疫苗、生長百分位與睡眠趨勢集中於此，保持今日頁簡潔。" : "Mood, vaccines, growth percentiles and sleep trends live here so Today stays focused."),
@@ -6049,7 +6046,7 @@ function DashboardView({ member, memberCases, activeCases, memberMeds, cases, lo
       if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (_) {}
   };
-  return /* @__PURE__ */ React.createElement("div", { className: "page-stack page-stack-dashboard" }, onBackToFamily && /* @__PURE__ */ React.createElement("button", { onClick: onBackToFamily, className: "neo-btn text-xs font-semibold text-cedar-500 px-3 py-1.5 rounded-xl flex items-center gap-1" }, /* @__PURE__ */ React.createElement(Icon, { name: "ArrowLeft", className: "w-3.5 h-3.5" }), lang === "zh" ? "\u8FD4\u56DE\u5BB6\u5EAD\u7E3D\u89BD" : "Back to family"), /* @__PURE__ */ React.createElement("div", { className: "flex gap-2 overflow-x-auto no-scrollbar py-0.5" }, (family || []).map((m) => {
+  return /* @__PURE__ */ React.createElement("div", { className: "page-stack" }, onBackToFamily && /* @__PURE__ */ React.createElement("button", { onClick: onBackToFamily, className: "neo-btn text-xs font-semibold text-cedar-500 px-3 py-1.5 rounded-xl flex items-center gap-1" }, /* @__PURE__ */ React.createElement(Icon, { name: "ArrowLeft", className: "w-3.5 h-3.5" }), lang === "zh" ? "\u8FD4\u56DE\u5BB6\u5EAD\u7E3D\u89BD" : "Back to family"), /* @__PURE__ */ React.createElement("div", { className: "flex gap-2 overflow-x-auto no-scrollbar py-0.5" }, (family || []).map((m) => {
     const sel = m.id === member.id;
     const activeCount = (cases || []).filter((cs) => cs.memberId === m.id && cs.status === "Active").length;
     return /* @__PURE__ */ React.createElement(
@@ -6217,7 +6214,7 @@ function CasesListView({ member, cases, logs, family, onSelectMember, onSelectCa
   });
   const years = Object.keys(grouped).map(Number).sort((a, b) => b - a);
   const monthNames = lang === "zh" ? ["1\u6708", "2\u6708", "3\u6708", "4\u6708", "5\u6708", "6\u6708", "7\u6708", "8\u6708", "9\u6708", "10\u6708", "11\u6708", "12\u6708"] : ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-  return /* @__PURE__ */ React.createElement("div", { className: "space-y-4 page-stack-cases" }, /* @__PURE__ */ React.createElement(MemberPageHeader, {
+  return /* @__PURE__ */ React.createElement("div", { className: "space-y-4" }, /* @__PURE__ */ React.createElement(MemberPageHeader, {
     member,
     family,
     cases,
@@ -6828,12 +6825,13 @@ function ConfigView({
           onClick: () => {
             setCfgFocus(tab.id);
             if (tab.target) setTimeout(() => jumpCfg(tab.target), 40);
+            else try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch (_) {}
           }
         }, lang === "zh" ? tab.zh : tab.en))
       )
     ),
     /* System group: install + notifications */
-    /* @__PURE__ */ React.createElement("div", { id: "cfg-system", "data-sec": "system", className: "settings-sec neo-card overflow-hidden scroll-mt-20" },
+    /* @__PURE__ */ React.createElement("div", { id: "cfg-system", "data-sec": "system", className: "settings-sec neo-card p-4 space-y-3 overflow-hidden scroll-mt-20" },
       /* @__PURE__ */ React.createElement("div", { className: "settings-sec-head" },
         /* @__PURE__ */ React.createElement("div", { className: "settings-sec-icon" }, "⚙️"),
         /* @__PURE__ */ React.createElement("div", null,

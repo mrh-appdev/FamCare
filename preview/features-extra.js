@@ -612,7 +612,7 @@
         );
       }
     };
-    return React.createElement("div", { className: "rounded-2xl border border-[#D5C6E0] bg-white p-4 shadow-sm space-y-3" },
+    return React.createElement("div", { className: "rounded-xl border border-[#D5C6E0]/80 bg-[#FFFDF8] p-3.5 space-y-3" },
       React.createElement("h3", { className: "text-sm font-semibold text-[#3B3146]" },
         lang === "zh" ? "本機通知" : "Local notifications"
       ),
