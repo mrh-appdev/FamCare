@@ -1,8 +1,8 @@
 const { useState, useEffect, useMemo, Component, useRef } = React;
-const APP_VERSION = "v6.3.2"; // Material 3 Konpeito Sugar Candy
+const APP_VERSION = "v6.4.0"; // Material 3 + Vaccines, Growth %, Sleep charts, Mood, Local notifs
 const BUG_REPORT_FORM_URL = "https://forms.gle/F6GQaBneSXsLqEKs8";
-const APP_RELEASE_DATE = "2026-12-09";
-const APP_BUILD_ID = "bld-20261209-v632";
+const APP_RELEASE_DATE = "2026-12-10";
+const APP_BUILD_ID = "bld-20261210-v640";
 function hasValidTemp(val) {
   return val !== null && val !== void 0 && val !== "" && !isNaN(Number(val));
 }
@@ -1478,6 +1478,9 @@ function App() {
   const [logs, setLogs] = useState([]);
   const [medicines, setMedicines] = useState([]);
   const [babyEvents, setBabyEvents] = useState([]);
+  const [vaccines, setVaccines] = useState([]);
+  const [moods, setMoods] = useState([]);
+  const [notifEnabled, setNotifEnabled] = useState(false);
   const [lastDataModified, setLastDataModified] = useState(null);
   const [showBabyCare, setShowBabyCare] = useState(false);
   const [babyCareMemberId, setBabyCareMemberId] = useState(null);
@@ -1539,6 +1542,9 @@ function App() {
           lg,
           med,
           babyEv,
+          vax,
+          moodList,
+          notifPref,
           pin,
           memId,
           unit,
@@ -1554,6 +1560,9 @@ function App() {
           idbGet("fam_health_logs"),
           idbGet("fam_health_meds"),
           idbGet("fam_health_baby_events"),
+          idbGet("fam_health_vaccines"),
+          idbGet("fam_health_moods"),
+          idbGet("fam_health_notif_enabled"),
           idbGet("fam_health_pin"),
           idbGet("fam_health_selected_mem"),
           idbGet("fam_health_temp_unit"),
@@ -1570,6 +1579,9 @@ function App() {
         if (Array.isArray(lg)) setLogs(lg);
         if (Array.isArray(med)) setMedicines(med.map((m) => ensureMedOutcomes(m)));
         if (Array.isArray(babyEv)) setBabyEvents(babyEv);
+        if (Array.isArray(vax)) setVaccines(vax);
+        if (Array.isArray(moodList)) setMoods(moodList);
+        if (notifPref === true || notifPref === "true") setNotifEnabled(true);
         if (typeof lastMod === "string" && lastMod) setLastDataModified(lastMod);
         if (typeof pin === "string") setSecurityPin(pin);
         if (unit === "C" || unit === "F") setTempUnit(unit);
@@ -1696,12 +1708,15 @@ function App() {
     idbSet("fam_health_logs", logs);
     idbSet("fam_health_meds", medicines);
     idbSet("fam_health_baby_events", babyEvents);
+    idbSet("fam_health_vaccines", vaccines);
+    idbSet("fam_health_moods", moods);
+    idbSet("fam_health_notif_enabled", notifEnabled);
     idbSet("fam_health_pin", securityPin);
     idbSet("fam_health_selected_mem", selectedMemberId);
     idbSet("fam_health_temp_unit", tempUnit);
     idbSet("fam_health_lang", lang);
     idbSet("fam_health_font_scale", fontScale);
-  }, [dbReady, dataHydrated, family, cases, logs, medicines, babyEvents, securityPin, selectedMemberId, tempUnit, lang, fontScale]);
+  }, [dbReady, dataHydrated, family, cases, logs, medicines, babyEvents, vaccines, moods, notifEnabled, securityPin, selectedMemberId, tempUnit, lang, fontScale]);
   
 function famcareRecordTime(rec) {
   if (!rec || typeof rec !== "object") return 0;
@@ -2302,6 +2317,41 @@ useEffect(() => {
       }
     });
   };
+  const handleSaveVaccine = (rec) => {
+    if (!rec || !rec.memberId) return;
+    setVaccines((prev) => {
+      const exists = prev.some((x) => x.id === rec.id);
+      return exists ? prev.map((x) => x.id === rec.id ? rec : x) : [rec, ...prev];
+    });
+    showToast(lang === "zh" ? "疫苗紀錄已儲存" : "Vaccination record saved");
+  };
+  const handleDeleteVaccine = (id) => {
+    setVaccines((prev) => prev.filter((x) => x.id !== id));
+    showToast(lang === "zh" ? "已刪除疫苗紀錄" : "Vaccination record deleted");
+  };
+  const handleSaveMood = (rec) => {
+    if (!rec || !rec.memberId) return;
+    setMoods((prev) => [rec, ...prev]);
+    showToast(lang === "zh" ? "心情紀錄已儲存" : "Mood log saved");
+  };
+  const handleDeleteMood = (id) => {
+    setMoods((prev) => prev.filter((x) => x.id !== id));
+  };
+  useEffect(() => {
+    if (!notifEnabled || !dataHydrated) return;
+    try {
+      if (window.FamCareExtra && window.FamCareExtra.refreshMedicineReminders) {
+        window.FamCareExtra.refreshMedicineReminders(medicines, lang);
+      }
+    } catch (_) {}
+    return () => {
+      try {
+        if (window.FamCareExtra && window.FamCareExtra.clearAllLocalReminders) {
+          window.FamCareExtra.clearAllLocalReminders();
+        }
+      } catch (_) {}
+    };
+  }, [notifEnabled, medicines, lang, dataHydrated]);
   const executeWithPinProtection = (onSuccessAction) => {
     if (!securityPin) onSuccessAction();
     else setPinPromptConfig({ onSuccess: onSuccessAction });
@@ -3153,7 +3203,13 @@ toastMessage && /* @__PURE__ */ React.createElement(
       cases,
       formatTemp,
       t,
-      lang
+      lang,
+      vaccines,
+      moods,
+      onSaveVaccine: handleSaveVaccine,
+      onDeleteVaccine: handleDeleteVaccine,
+      onSaveMood: handleSaveMood,
+      onDeleteMood: handleDeleteMood
     }
   ), !showBabyCare && activeTab === "dashboard" && !dashboardFocus && /* @__PURE__ */ React.createElement(
     FamilyOverview,
@@ -3377,7 +3433,18 @@ toastMessage && /* @__PURE__ */ React.createElement(
         idbSet("fam_health_font_scale", next);
       },
       t,
-      lang
+      lang,
+      medicines,
+      notifEnabled,
+      onToggleNotif: (val) => {
+        setNotifEnabled(!!val);
+        idbSet("fam_health_notif_enabled", !!val);
+        showToast(
+          val
+            ? (lang === "zh" ? "本機用藥提醒已開啟（應用程式開啟時）" : "Local medicine reminders on (while app is open)")
+            : (lang === "zh" ? "本機提醒已關閉" : "Local reminders off")
+        );
+      }
     }
   )))), /* Floating bottom navigation (mobile / tablet) */
   /* @__PURE__ */ React.createElement("nav", {
@@ -4203,7 +4270,13 @@ function BabyCareView({
   cases,
   formatTemp,
   t,
-  lang
+  lang,
+  vaccines = [],
+  moods = [],
+  onSaveVaccine,
+  onDeleteVaccine,
+  onSaveMood,
+  onDeleteMood
 }) {
   const [dayStr, setDayStr] = useState(getLocalDateString());
   const [viewMode, setViewMode] = useState("day");
@@ -4894,7 +4967,16 @@ function BabyCareView({
         /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => openCreate("feed"), className: "mt-1 min-h-[44px] px-4 rounded-xl bg-[#D5C6E0] text-white text-xs font-semibold" }, lang === "zh" ? "記錄飲食" : "Log a feed")
       )
     }
-  )))) : (
+  ),
+  /* Extra care tools: mood, vaccines, growth %, sleep charts */
+  window.FamCareExtra ? /* @__PURE__ */ React.createElement("div", { className: "space-y-3 mt-3" },
+    /* @__PURE__ */ React.createElement("p", { className: "text-[10px] font-bold uppercase tracking-wide text-[#7E6896] px-0.5" }, lang === "zh" ? "進階照護工具" : "Extra care tools"),
+    /* @__PURE__ */ React.createElement(window.FamCareExtra.MoodQuickLog, { member, moods, onSave: onSaveMood, onDelete: onDeleteMood, lang }),
+    /* @__PURE__ */ React.createElement(window.FamCareExtra.VaccinationLog, { member, vaccines, onSave: onSaveVaccine, onDelete: onDeleteVaccine, lang }),
+    /* @__PURE__ */ React.createElement(window.FamCareExtra.GrowthPercentileCard, { member, events, lang }),
+    /* @__PURE__ */ React.createElement(window.FamCareExtra.SleepAnalyticsChart, { events, memberId: member.id, lang, daysBack: 14 })
+  ) : null
+  ))) : (
     /* Insights View */
     /* @__PURE__ */ React.createElement("div", { className: "space-y-4" },
       /* @__PURE__ */ React.createElement("div", { className: "neo-card p-3 space-y-3" },
@@ -6419,7 +6501,9 @@ function ConfigView({
   fontScale,
   onFontScaleChange,
   t,
-  lang
+  lang,
+  notifEnabled = false,
+  onToggleNotif
 }) {
   // Live P2P sync status for Local Network Sync card
   const [syncStatus, setSyncStatus] = useState({
@@ -6506,7 +6590,7 @@ function ConfigView({
       if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (_) {}
   };
-  return /* @__PURE__ */ React.createElement("div", { className: "space-y-6" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h2", { className: "text-lg font-bold text-slate-900" }, t.settings), /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-500" }, lang === "zh" ? "\u6210\u54E1\u3001\u5B89\u5168\u3001\u66F4\u65B0\u8207\u8CC7\u6599\u7BA1\u7406" : "Members, security, updates & data")), /* @__PURE__ */ React.createElement("div", { className: "neo-card p-4 space-y-3" },
+  return /* @__PURE__ */ React.createElement("div", { className: "space-y-6" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h2", { className: "text-lg font-bold text-slate-900" }, t.settings), /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-500" }, lang === "zh" ? "\u6210\u54E1\u3001\u5B89\u5168\u3001\u66F4\u65B0\u8207\u8CC7\u6599\u7BA1\u7406" : "Members, security, updates & data")), window.FamCareExtra ? /* @__PURE__ */ React.createElement(window.FamCareExtra.NotificationPanel, { medicines, lang, enabled: notifEnabled, onToggle: onToggleNotif }) : null, /* @__PURE__ */ React.createElement("div", { className: "neo-card p-4 space-y-3" },
     /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-1.5 flex-wrap" },
       /* @__PURE__ */ React.createElement("span", { className: "text-[11px] font-semibold px-2.5 py-1 rounded-full bg-white border border-[#D5C6E0] text-[#3B3146]" }, `${(family || []).length} ${lang === "zh" ? "\u4F4D\u6210\u54E1" : "member(s)"}`),
       /* @__PURE__ */ React.createElement("span", { className: "text-[11px] font-semibold px-2.5 py-1 rounded-full bg-white border border-[#D5C6E0] text-[#3B3146]" }, securityPin ? (lang === "zh" ? "PIN \u5DF2\u555F\u7528" : "PIN On") : (lang === "zh" ? "PIN \u672A\u8A2D" : "PIN Off")),

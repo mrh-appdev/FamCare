@@ -1,10 +1,11 @@
-/* FamCare Service Worker v6.3.2 — Material 3 Konpeito Sugar Candy release */
-const CACHE = 'famcare-v6.3.2';
+/* FamCare Service Worker v6.4.0 — Vaccines, Growth %, Sleep charts, Mood, Local notifs */
+const CACHE = 'famcare-v6.4.0';
 const LOCAL_CORE = [
   './',
   './index.html',
   './manifest.json',
   './app.js',
+  './features-extra.js',
   './sync-trystero.js',
   './sw.js',
   './icon/icon.svg',
