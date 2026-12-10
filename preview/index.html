@@ -1182,13 +1182,34 @@
     .settings-sec-body {
       padding: 0.25rem 1.1rem 1.1rem;
     }
+    /* Hide non-matching sections only when a specific tab is selected (not All) */
     .settings-page[data-focus="members"] .settings-sec:not([data-sec="members"]),
     .settings-page[data-focus="display"] .settings-sec:not([data-sec="display"]),
     .settings-page[data-focus="security"] .settings-sec:not([data-sec="security"]),
     .settings-page[data-focus="backup"] .settings-sec:not([data-sec="backup"]),
     .settings-page[data-focus="sync"] .settings-sec:not([data-sec="sync"]),
     .settings-page[data-focus="system"] .settings-sec:not([data-sec="system"]) {
-      display: none;
+      display: none !important;
+    }
+    .settings-page[data-focus="all"] .settings-sec {
+      display: block;
+    }
+    /* settings-sec may also use neo-card; avoid double border clash */
+    .settings-sec.neo-card {
+      border-radius: 1.5rem;
+    }
+    .settings-sec-body {
+      padding: 0.15rem 1.1rem 1.1rem;
+    }
+    /* When system card has no neo-card padding, body provides spacing */
+    #cfg-system.settings-sec {
+      padding: 0;
+    }
+    #cfg-system .settings-sec-head {
+      padding: 1rem 1.1rem 0.5rem;
+    }
+    #cfg-system .settings-sec-body {
+      padding: 0.25rem 1.1rem 1.1rem;
     }
     .settings-row {
       display: flex;
@@ -1231,13 +1252,227 @@
     .childcare-compact .neo-card {
       border-radius: 1.25rem;
     }
+
+
+    /* ========== Responsive app shell (mobile / tablet / desktop) ========== */
+    :root {
+      --app-rail: 5.5rem;
+      --app-max: 90rem;
+      --app-gutter: 1rem;
+      --app-density: 1;
+      --bottom-nav-clearance: calc(5.75rem + env(safe-area-inset-bottom, 0px));
+    }
+    @media (min-width: 640px) {
+      :root { --app-gutter: 1.35rem; }
+    }
+    @media (min-width: 1024px) {
+      :root {
+        --app-gutter: 1.75rem;
+        --app-density: 0.92;
+      }
+      body {
+        --m3-card-pad: 1rem;
+      }
+    }
+
+    /* Shell */
+    .neo-page.app-shell {
+      min-height: 100dvh;
+      width: 100%;
+    }
+
+    /* Desktop navigation rail — fixed left, full height */
+    @media (min-width: 1024px) {
+      .fam-float-nav-v {
+        left: 0 !important;
+        top: 0 !important;
+        bottom: 0 !important;
+        transform: none !important;
+        width: var(--app-rail) !important;
+        display: flex !important;
+        align-items: center;
+        justify-content: center;
+        padding: 0.75rem 0;
+        pointer-events: none;
+      }
+      .fam-float-nav-v > * {
+        pointer-events: auto;
+      }
+      .fam-float-nav-v > div {
+        height: auto;
+        max-height: calc(100dvh - 1.5rem);
+      }
+      .app-main-shift {
+        padding-left: var(--app-rail) !important;
+      }
+      /* Compact density on large screens */
+      .app-main-shift .neo-card {
+        border-radius: 1.25rem;
+      }
+      .app-main-shift .settings-page,
+      .app-main-shift .page-stack,
+      .app-main-shift .childcare-theme {
+        gap: 0.85rem;
+      }
+    }
+
+    /* Main content container */
+    .app-content {
+      width: 100%;
+      max-width: 48rem; /* mobile / tablet readable */
+      margin-left: auto;
+      margin-right: auto;
+      padding-left: var(--app-gutter);
+      padding-right: var(--app-gutter);
+      padding-top: 1.25rem;
+      padding-bottom: var(--bottom-nav-clearance);
+      flex: 1;
+      min-width: 0;
+    }
+    @media (min-width: 768px) {
+      .app-content {
+        max-width: 52rem;
+        padding-top: 1.5rem;
+      }
+    }
+    @media (min-width: 1024px) {
+      .app-content {
+        max-width: var(--app-max);
+        padding-bottom: 2rem; /* no bottom nav */
+      }
+    }
+    @media (min-width: 1280px) {
+      .app-content {
+        padding-left: 2rem;
+        padding-right: 2rem;
+      }
+    }
+
+    /* Page grids — Dashboard / Cases / generic page-stack */
+    .page-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 1.15rem;
+    }
+    @media (min-width: 1024px) {
+      .page-stack.page-stack-dashboard {
+        display: grid;
+        grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+        gap: 1rem 1.15rem;
+        align-items: start;
+      }
+      /* First block (member chips / back) spans full width */
+      .page-stack-dashboard > .dash-full,
+      .page-stack-dashboard > button:first-child,
+      .page-stack-dashboard > .flex.gap-2.overflow-x-auto {
+        grid-column: 1 / -1;
+      }
+      .page-stack-cases {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.85rem 1rem;
+        align-items: start;
+      }
+      .page-stack-cases > .cases-full {
+        grid-column: 1 / -1;
+      }
+    }
+    @media (min-width: 1400px) {
+      .page-stack-dashboard {
+        grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+      }
+    }
+
+    /* Settings already has 2-col; strengthen */
+    @media (min-width: 1024px) {
+      .settings-page[data-focus="all"] {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1rem;
+        align-items: start;
+      }
+      .settings-page[data-focus="all"] > .settings-hero,
+      .settings-page[data-focus="all"] > .settings-nav-wrap,
+      .settings-page[data-focus="all"] > .text-center {
+        grid-column: 1 / -1;
+      }
+    }
+    @media (min-width: 768px) and (max-width: 1023px) {
+      .settings-page {
+        max-width: 40rem;
+        margin-left: auto;
+        margin-right: auto;
+      }
+    }
+
+    /* Childcare master–detail */
+    @media (min-width: 900px) {
+      .childcare-day-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 17.5rem) minmax(0, 1fr);
+        gap: 1rem;
+        align-items: start;
+      }
+      .childcare-day-layout > .childcare-day-main {
+        display: flex;
+        flex-direction: column;
+        gap: 0.85rem;
+      }
+      .childcare-day-layout > .childcare-day-timeline {
+        min-width: 0;
+      }
+      /* Sticky summary column on tall screens */
+      .childcare-day-main {
+        position: sticky;
+        top: 0.75rem;
+      }
+    }
+    @media (min-width: 1200px) {
+      .childcare-day-layout {
+        grid-template-columns: minmax(0, 20rem) minmax(0, 1fr);
+      }
+    }
+    /* Insights wider charts on desktop */
+    @media (min-width: 1024px) {
+      .childcare-theme .m3-stat-row {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+
+    /* Medicines / reminders list denser on desktop */
+    @media (min-width: 1024px) {
+      .meds-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.75rem;
+      }
+    }
+    @media (min-width: 1400px) {
+      .meds-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    /* Bottom nav only mobile/tablet */
+    @media (min-width: 1024px) {
+      .fam-float-nav {
+        display: none !important;
+      }
+    }
+
+    /* Header: keep mobile header; desktop can use rail labels */
+    @media (min-width: 1024px) {
+      .app-header.lg-hide-desktop {
+        display: none;
+      }
+    }
 </style>
 </head>
 <body class="bg-[#FAF5EB] text-[#3B3146] antialiased">
   <div id="root"></div>
   <!-- Precompiled app (no Babel in browser) -->
-  <script src="./features-extra.js?v=6.4.3"></script>
-  <script src="./app.js?v=6.4.3"></script>
-  <script type="module" src="./sync-trystero.js?v=6.4.3"></script>
+  <script src="./features-extra.js?v=6.4.5"></script>
+  <script src="./app.js?v=6.4.5"></script>
+  <script type="module" src="./sync-trystero.js?v=6.4.5"></script>
 </body>
 </html>
