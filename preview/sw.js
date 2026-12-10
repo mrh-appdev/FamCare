@@ -1,5 +1,5 @@
-/* FamCare Service Worker v6.2.0 — Material 3 Sage release */
-const CACHE = 'famcare-v6.2.0';
+/* FamCare Service Worker v6.3.1 — Material 3 Konpeito Sugar Candy release */
+const CACHE = 'famcare-v6.3.1';
 const LOCAL_CORE = [
   './',
   './index.html',
@@ -7,6 +7,10 @@ const LOCAL_CORE = [
   './app.js',
   './sync-trystero.js',
   './sw.js',
+  './icon/icon.svg',
+  './icon/apple-touch-icon.png',
+  './icon/icon-192.png',
+  './icon/icon-512.png',
   './vendor/react.production.min.js',
   './vendor/react-dom.production.min.js',
   './vendor/tailwindcss.js'

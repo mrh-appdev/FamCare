@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>FamCare - Family Health Tracker</title>
 
-  <meta name="theme-color" content="#B8C5B1">
+  <meta name="theme-color" content="#D5C6E0">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -15,7 +15,14 @@
   <meta http-equiv="Pragma" content="no-cache">
   <meta name="description" content="Personal non-commercial offline family illness and care logbook. Not a medical device or health product.">
 
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23879B8A'/%3E%3Crect x='6' y='6' width='88' height='88' rx='20' fill='%23B8C5B1' fill-opacity='0.35'/%3E%3Cpath d='M50 76C50 76 22 58 22 39a15 15 0 0 1 28-7.5A15 15 0 0 1 78 39c0 19-28 37-28 37Z' fill='white' fill-opacity='0.22' stroke='white' stroke-width='3.5' stroke-linejoin='round'/%3E%3Cpath d='M31 48h10l5-10 6 19 6-13 4 4h7' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="./icon/icon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="./icon/favicon-32.png">
+  <link rel="apple-touch-icon" href="./icon/apple-touch-icon.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icon/icon-180.png">
+  <link rel="apple-touch-icon" sizes="167x167" href="./icon/icon-167.png">
+  <link rel="apple-touch-icon" sizes="152x152" href="./icon/icon-152.png">
+  <link rel="apple-touch-icon" sizes="120x120" href="./icon/icon-120.png">
+  <link rel="apple-touch-icon" sizes="76x76" href="./icon/icon-76.png">
   <link rel="manifest" href="./manifest.json">
 
   <!-- Offline-first: local Tailwind (browser build), no CDN required after install -->
@@ -25,77 +32,77 @@
       theme: {
         extend: {
           colors: {
-            /* Material 3 Gentle Sage & Muted Eucalyptus palette */
+            /* Konpeito Sugar Candy Material 3 Palette */
             sakura: {
-              50: "#F7F4ED",
-              100: "#EAECE4",
-              200: "#D7DFD1",
-              300: "#B8C5B1",
-              400: "#879B8A",
-              500: "#6F8472",
-              600: "#5A6E5D",
-              700: "#47584A",
-              800: "#3E4841",
-              900: "#272E29"
+              50: "#FAF5EB",
+              100: "#EFE7F5",
+              200: "#E4D8EE",
+              300: "#D5C6E0",
+              400: "#A893BC",
+              500: "#7E6896",
+              600: "#6B5682",
+              700: "#544268",
+              800: "#3B3146",
+              900: "#261E2E"
             },
             blossom: {
-              50: "#F7F4ED",
-              100: "#EAECE4",
-              200: "#D7DFD1",
-              300: "#B8C5B1",
-              400: "#879B8A",
-              500: "#6F8472",
-              600: "#5A6E5D",
-              700: "#3E4841",
-              800: "#2F3731",
-              900: "#1F2420"
+              50: "#FAF5EB",
+              100: "#EFE7F5",
+              200: "#E4D8EE",
+              300: "#D5C6E0",
+              400: "#A893BC",
+              500: "#7E6896",
+              600: "#6B5682",
+              700: "#3B3146",
+              800: "#2E2538",
+              900: "#1F1826"
             },
             honey: {
-              50: "#F7F4ED",
-              100: "#F2EFE6",
-              200: "#E6E1D3",
-              300: "#D3CBB8",
-              400: "#B8C5B1",
-              500: "#879B8A",
-              600: "#6F8472",
-              700: "#3E4841",
-              800: "#2F3731",
-              900: "#1F2420"
+              50: "#FAF5EB",
+              100: "#F6EFE2",
+              200: "#EADBC6",
+              300: "#D7B690",
+              400: "#C49E72",
+              500: "#9E7850",
+              600: "#7D5E3C",
+              700: "#5E462C",
+              800: "#3D2D1C",
+              900: "#241A10"
             },
             matcha: {
-              50: "#F7F4ED",
-              100: "#EAECE4",
-              200: "#D7DFD1",
-              300: "#B8C5B1",
-              400: "#879B8A",
-              500: "#6F8472",
-              600: "#5A6E5D",
-              700: "#3E4841",
-              800: "#2F3731",
-              900: "#1F2420"
+              50: "#FAF5EB",
+              100: "#E7F2EC",
+              200: "#D6E9DF",
+              300: "#C3DDD1",
+              400: "#8FB8A6",
+              500: "#5C8A76",
+              600: "#456C5B",
+              700: "#2B463B",
+              800: "#1F332A",
+              900: "#14211B"
             },
             cedar: {
-              50: "#F7F4ED",
-              100: "#EFECE3",
-              200: "#DFDBD0",
-              300: "#B8C5B1",
-              400: "#879B8A",
-              500: "#5B665E",
-              600: "#3E4841",
-              700: "#343D37",
-              800: "#272E29",
-              900: "#1B201D"
+              50: "#FAF5EB",
+              100: "#F3ECE0",
+              200: "#E6DEC9",
+              300: "#D7B690",
+              400: "#9E7850",
+              500: "#5E526A",
+              600: "#3B3146",
+              700: "#31283B",
+              800: "#261E2E",
+              900: "#19131F"
             },
             washi: {
-              50: "#F7F4ED",
-              100: "#F2EFE6",
-              200: "#EAE6DA",
-              300: "#B8C5B1"
+              50: "#FAF5EB",
+              100: "#F4EDE1",
+              200: "#EBE2D2",
+              300: "#D7B690"
             },
             care: {
-              50: "#F7F4ED",
-              100: "#DCE5D7",
-              200: "#B8C5B1"
+              50: "#FAF5EB",
+              100: "#E7F2EC",
+              200: "#C3DDD1"
             }
           },
           fontFamily: {
@@ -127,8 +134,8 @@
       top: 0;
       z-index: 50;
       padding-top: env(safe-area-inset-top, 0px);
-      background: #F7F4ED;
-      border-bottom: 1px solid rgba(62, 72, 65, 0.10);
+      background: #FAF5EB;
+      border-bottom: 1px solid rgba(59, 49, 70, 0.10);
     }
     .safe-pb {
       /* Room for floating nav pill + home indicator */
@@ -376,91 +383,91 @@
   
     /* ========== Google Material 3 Design System (Gentle Sage & Warm Ivory) ========== */
     :root {
-      --m3-core: #B8C5B1;          /* Gentle Sage */
-      --m3-primary: #879B8A;       /* Muted Eucalyptus */
-      --m3-primary-hover: #748877;
-      --m3-primary-container: #DCE5D7;
+      --m3-core: #D5C6E0;          /* Gentle Sage */
+      --m3-primary: #7E6896;       /* Muted Eucalyptus */
+      --m3-primary-hover: #6B5682;
+      --m3-primary-container: #E9E0F0;
       --m3-on-primary: #FFFFFF;
-      --m3-on-primary-container: #27312A;
-      --m3-bg: #F7F4ED;            /* Warm Ivory */
-      --m3-surface-low: #FCFBF7;
-      --m3-surface: #F2EFE6;
-      --m3-surface-high: #EAE6DA;
-      --m3-text: #3E4841;          /* Warm Charcoal */
-      --m3-text-muted: #5B665E;
-      --m3-outline: rgba(62, 72, 65, 0.22);
-      --m3-outline-variant: rgba(62, 72, 65, 0.11);
-      --core: #B8C5B1;
-      --cedar: #3E4841;
-      --neo-bg: #F7F4ED;
-      --neo-card: #FCFBF7;
+      --m3-on-primary-container: #2E2538;
+      --m3-bg: #FAF5EB;            /* Warm Ivory */
+      --m3-surface-low: #FFFDF8;
+      --m3-surface: #F4EDE1;
+      --m3-surface-high: #EDE4D6;
+      --m3-text: #3B3146;          /* Warm Charcoal */
+      --m3-text-muted: #5E526A;
+      --m3-outline: rgba(59, 49, 70, 0.22);
+      --m3-outline-variant: rgba(59, 49, 70, 0.11);
+      --core: #D5C6E0;
+      --cedar: #3B3146;
+      --neo-bg: #FAF5EB;
+      --neo-card: #FFFDF8;
     }
     body, .min-h-screen.bg-slate-50, .neo-page {
-      background-color: #F7F4ED !important;
+      background-color: #FAF5EB !important;
       background-image: none !important;
-      color: #3E4841;
+      color: #3B3146;
     }
     /* Material 3 Elevated / Outlined Cards */
     .neo-card {
-      background: #FCFBF7;
+      background: #FFFDF8;
       border-radius: 1.5rem;
-      border: 1px solid rgba(62, 72, 65, 0.10);
-      box-shadow: 0 1px 3px rgba(62, 72, 65, 0.08), 0 4px 12px rgba(62, 72, 65, 0.04);
+      border: 1px solid rgba(59, 49, 70, 0.10);
+      box-shadow: 0 1px 3px rgba(59, 49, 70, 0.08), 0 4px 12px rgba(59, 49, 70, 0.04);
     }
     .neo-card-sm {
-      background: #FCFBF7;
+      background: #FFFDF8;
       border-radius: 1rem;
-      border: 1px solid rgba(62, 72, 65, 0.10);
-      box-shadow: 0 1px 2px rgba(62, 72, 65, 0.06);
+      border: 1px solid rgba(59, 49, 70, 0.10);
+      box-shadow: 0 1px 2px rgba(59, 49, 70, 0.06);
     }
     .neo-tile {
-      background: #FCFBF7;
+      background: #FFFDF8;
       border-radius: 1.25rem;
-      border: 1px solid rgba(62, 72, 65, 0.12);
-      box-shadow: 0 1px 3px rgba(62, 72, 65, 0.07);
+      border: 1px solid rgba(59, 49, 70, 0.12);
+      box-shadow: 0 1px 3px rgba(59, 49, 70, 0.07);
       transition: transform 0.18s cubic-bezier(0.2, 0, 0, 1), box-shadow 0.18s ease, background-color 0.18s ease;
     }
     .neo-tile:hover {
-      background: #F2EFE6;
-      box-shadow: 0 2px 8px rgba(62, 72, 65, 0.10);
+      background: #F4EDE1;
+      box-shadow: 0 2px 8px rgba(59, 49, 70, 0.10);
     }
     .neo-tile:active {
       transform: scale(0.985);
     }
     .neo-inset {
-      background: #EFECE3;
+      background: #F3ECE0;
       border-radius: 1rem;
-      border: 1px solid rgba(62, 72, 65, 0.08);
+      border: 1px solid rgba(59, 49, 70, 0.08);
       box-shadow: none;
     }
     .neo-btn {
-      background: #EFECE3;
-      color: #3E4841;
+      background: #F3ECE0;
+      color: #3B3146;
       border-radius: 9999px;
-      border: 1px solid rgba(62, 72, 65, 0.16);
+      border: 1px solid rgba(59, 49, 70, 0.16);
       box-shadow: none;
       transition: background-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s cubic-bezier(0.2, 0, 0, 1);
     }
     .neo-btn:hover {
-      background: #E4E0D4;
+      background: #EAE1D2;
     }
     .neo-btn:active, .neo-btn.is-active {
-      background: #DCE5D7;
+      background: #E9E0F0;
       transform: scale(0.98);
     }
     .neo-pill {
-      background: #EFECE3;
-      color: #3E4841;
+      background: #F3ECE0;
+      color: #3B3146;
       border-radius: 9999px;
-      border: 1px solid rgba(62, 72, 65, 0.14);
+      border: 1px solid rgba(59, 49, 70, 0.14);
       box-shadow: none;
     }
     /* Material 3 Navigation Bar & Rail */
     .fam-float-nav > div,
     .fam-float-nav-v > div {
-      background: #F2EFE6 !important;
-      border: 1px solid rgba(62, 72, 65, 0.12) !important;
-      box-shadow: 0 3px 12px rgba(62, 72, 65, 0.12), 0 1px 3px rgba(62, 72, 65, 0.08) !important;
+      background: #F4EDE1 !important;
+      border: 1px solid rgba(59, 49, 70, 0.12) !important;
+      box-shadow: 0 3px 12px rgba(59, 49, 70, 0.12), 0 1px 3px rgba(59, 49, 70, 0.08) !important;
     }
     .fam-float-nav, .fam-float-nav-v {
       pointer-events: none;
@@ -518,14 +525,14 @@
       visibility: visible !important;
     }
     .surface-card {
-      background: #FCFBF7;
+      background: #FFFDF8;
       border-radius: 1.25rem;
-      border: 1px solid rgba(62, 72, 65, 0.10);
-      box-shadow: 0 1px 3px rgba(62, 72, 65, 0.08);
+      border: 1px solid rgba(59, 49, 70, 0.10);
+      box-shadow: 0 1px 3px rgba(59, 49, 70, 0.08);
     }
-    .accent-sakura { color: #879B8A; }
-    .accent-peach { color: #6F8472; }
-    .accent-matcha { color: #879B8A; }
+    .accent-sakura { color: #7E6896; }
+    .accent-peach { color: #7E6896; }
+    .accent-matcha { color: #7E6896; }
     .chip {
       display: inline-flex;
       align-items: center;
@@ -538,14 +545,14 @@
       white-space: nowrap;
       max-width: 100%;
     }
-    .chip-sakura { background: #DCE5D7; color: #3E4841; border: 1px solid #B8C5B1; }
-    .chip-matcha { background: #EFECE3; color: #3E4841; border: 1px solid #B8C5B1; }
+    .chip-sakura { background: #E9E0F0; color: #3B3146; border: 1px solid #D5C6E0; }
+    .chip-matcha { background: #F3ECE0; color: #3B3146; border: 1px solid #D5C6E0; }
     .chip-warn { background: #F5E8C7; color: #5C4716; border: 1px solid #DFC582; }
     .chip-danger { background: #F9DEDC; color: #8C1D18; border: 1px solid #E2B4B0; }
     /* Type scale */
-    .val-primary { font-size: 1.125rem; font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; color: #3E4841; }
-    .val-secondary { font-size: 0.875rem; font-weight: 600; line-height: 1.25; color: #3E4841; }
-    .label-meta { font-size: 0.6875rem; font-weight: 600; line-height: 1.3; color: #5B665E; }
+    .val-primary { font-size: 1.125rem; font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; color: #3B3146; }
+    .val-secondary { font-size: 0.875rem; font-weight: 600; line-height: 1.25; color: #3B3146; }
+    .label-meta { font-size: 0.6875rem; font-weight: 600; line-height: 1.3; color: #5E526A; }
     /* Summary tiles hierarchy */
     .summary-tile {
       border-radius: 1rem;
@@ -556,11 +563,11 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      background: #FCFBF7;
-      border: 1px solid rgba(62, 72, 65, 0.12);
-      box-shadow: 0 1px 2px rgba(62, 72, 65, 0.05);
+      background: #FFFDF8;
+      border: 1px solid rgba(59, 49, 70, 0.12);
+      box-shadow: 0 1px 2px rgba(59, 49, 70, 0.05);
     }
-    .summary-tile.is-primary { min-height: 5rem; background: #DCE5D7; border-color: #B8C5B1; }
+    .summary-tile.is-primary { min-height: 5rem; background: #E9E0F0; border-color: #D5C6E0; }
     .summary-tile.is-primary .val-primary { font-size: 1.35rem; }
     /* Empty state */
     .empty-state {
@@ -579,8 +586,8 @@
       align-items: center;
       justify-content: center;
       font-size: 1.5rem;
-      background: #DCE5D7;
-      color: #3E4841;
+      background: #E9E0F0;
+      color: #3B3146;
     }
     /* Time quick chips */
     .time-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.35rem; }
@@ -590,13 +597,13 @@
       border-radius: 9999px;
       font-size: 0.75rem;
       font-weight: 600;
-      border: 1px solid rgba(62, 72, 65, 0.18);
-      background: #FCFBF7;
-      color: #3E4841;
+      border: 1px solid rgba(59, 49, 70, 0.18);
+      background: #FFFDF8;
+      color: #3B3146;
       transition: background-color 0.15s ease;
     }
-    .time-chips button:hover { background: #DCE5D7; }
-    .time-chips button:active { background: #B8C5B1; }
+    .time-chips button:hover { background: #E9E0F0; }
+    .time-chips button:active { background: #D5C6E0; }
     /* Temp legend */
     .temp-legend {
       display: flex;
@@ -605,7 +612,7 @@
       margin-top: 0.5rem;
       font-size: 0.65rem;
       font-weight: 600;
-      color: #5B665E;
+      color: #5E526A;
     }
     .temp-legend span { display: inline-flex; align-items: center; gap: 0.3rem; }
     .temp-legend i {
@@ -621,15 +628,15 @@
       gap: 0.35rem;
       padding: 0.3rem;
       border-radius: 9999px;
-      background: #EFECE3;
-      border: 1px solid rgba(62, 72, 65, 0.14);
+      background: #F3ECE0;
+      border: 1px solid rgba(59, 49, 70, 0.14);
     }
     .care-switcher button {
       min-height: 44px;
       border-radius: 9999px;
       font-size: 0.72rem;
       font-weight: 700;
-      color: #5B665E;
+      color: #5E526A;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -638,7 +645,7 @@
       transition: color 0.15s ease, background-color 0.15s ease;
     }
     .care-switcher button.is-active {
-      background: #879B8A;
+      background: #7E6896;
       color: #FFFFFF;
     }
     /* Material 3 Snackbar (Toast with undo) */
@@ -651,12 +658,12 @@
       z-index: 100;
       max-width: min(24rem, calc(100% - 2rem));
       width: max-content;
-      background: #3E4841;
-      color: #F7F4ED;
+      background: #3B3146;
+      color: #FAF5EB;
       padding: 0.85rem 1.15rem;
       border-radius: 0.75rem;
       border: none;
-      box-shadow: 0 4px 14px rgba(62, 72, 65, 0.24);
+      box-shadow: 0 4px 14px rgba(59, 49, 70, 0.24);
       display: flex;
       align-items: center;
       gap: 0.75rem;
@@ -667,7 +674,7 @@
     }
     .toast-undo button {
       margin-left: auto;
-      color: #B8C5B1;
+      color: #D5C6E0;
       font-weight: 700;
       text-transform: uppercase;
       font-size: 0.72rem;
@@ -680,7 +687,7 @@
       border-radius: 0.5rem;
     }
     .toast-undo button:hover {
-      background: rgba(184, 197, 177, 0.16);
+      background: rgba(213, 198, 224, 0.16);
     }
     @keyframes toastIn {
       from { opacity: 0; transform: translateX(-50%) translateY(-10px); }
@@ -689,8 +696,8 @@
     @media (min-width: 1024px) {
       .toast-undo { top: 1.5rem; bottom: auto; }
     }
-    .text-slate-400 { color: #5B665E !important; }
-    .text-slate-500 { color: #4A554D !important; }
+    .text-slate-400 { color: #5E526A !important; }
+    .text-slate-500 { color: #4D4258 !important; }
     @media (prefers-reduced-motion: reduce) {
       body.modal-open .fam-float-nav,
       body.modal-open .fam-float-nav-v,
@@ -701,34 +708,34 @@
 
     /* ========== Material 3 Dialogs, Buttons, Inputs & Switches ========== */
     .modal-sheet {
-      background: #F7F4ED !important;
+      background: #FAF5EB !important;
       border-radius: 1.75rem !important;
-      border: 1px solid rgba(62, 72, 65, 0.12) !important;
-      box-shadow: 0 8px 32px rgba(62, 72, 65, 0.22), 0 2px 8px rgba(62, 72, 65, 0.10) !important;
+      border: 1px solid rgba(59, 49, 70, 0.12) !important;
+      box-shadow: 0 8px 32px rgba(59, 49, 70, 0.22), 0 2px 8px rgba(59, 49, 70, 0.10) !important;
     }
     .modal-sheet .modal-footer-safe,
     .modal-footer-safe {
-      background: #F2EFE6 !important;
-      border-top: 1px solid rgba(62, 72, 65, 0.10) !important;
+      background: #F4EDE1 !important;
+      border-top: 1px solid rgba(59, 49, 70, 0.10) !important;
     }
     .modal-sheet > .shrink-0.flex.items-center {
-      background: #EAE6DA !important;
-      border-bottom: 1px solid rgba(62, 72, 65, 0.10) !important;
+      background: #EDE4D6 !important;
+      border-bottom: 1px solid rgba(59, 49, 70, 0.10) !important;
     }
     .neo-btn-primary {
-      background: #879B8A !important;
+      background: #7E6896 !important;
       color: #FFFFFF !important;
       border: none !important;
       border-radius: 9999px;
-      box-shadow: 0 1px 3px rgba(62, 72, 65, 0.18) !important;
+      box-shadow: 0 1px 3px rgba(59, 49, 70, 0.18) !important;
       transition: background-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s cubic-bezier(0.2, 0, 0, 1);
     }
     .neo-btn-primary:hover {
-      background: #748877 !important;
-      box-shadow: 0 2px 6px rgba(62, 72, 65, 0.22) !important;
+      background: #6B5682 !important;
+      box-shadow: 0 2px 6px rgba(59, 49, 70, 0.22) !important;
     }
     .neo-btn-primary:active {
-      background: #647767 !important;
+      background: #544268 !important;
       transform: scale(0.98);
     }
     .neo-btn-danger {
@@ -751,11 +758,11 @@
     input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
     select,
     textarea {
-      background: #FCFBF7 !important;
-      border: 1.5px solid rgba(62, 72, 65, 0.26) !important;
+      background: #FFFDF8 !important;
+      border: 1.5px solid rgba(59, 49, 70, 0.26) !important;
       border-radius: 0.75rem !important;
       box-shadow: none !important;
-      color: #3E4841 !important;
+      color: #3B3146 !important;
       transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
       padding: 0.65rem 0.9rem !important;
     }
@@ -772,14 +779,14 @@
     textarea:focus {
       outline: none !important;
       background: #FFFFFF !important;
-      border-color: #879B8A !important;
-      box-shadow: 0 0 0 2px rgba(135, 155, 138, 0.28) !important;
+      border-color: #7E6896 !important;
+      box-shadow: 0 0 0 2px rgba(126, 104, 150, 0.28) !important;
     }
     input::placeholder, textarea::placeholder {
-      color: #77827A;
+      color: #7D708A;
     }
     label, .field-label {
-      color: #3E4841;
+      color: #3B3146;
       font-weight: 600;
     }
     /* Material 3 Segmented Buttons */
@@ -787,8 +794,8 @@
       display: inline-flex;
       padding: 0.25rem;
       border-radius: 9999px;
-      background: #EFECE3;
-      border: 1px solid rgba(62, 72, 65, 0.14);
+      background: #F3ECE0;
+      border: 1px solid rgba(59, 49, 70, 0.14);
       gap: 0.2rem;
     }
     .neo-seg button {
@@ -796,7 +803,7 @@
       padding: 0.42rem 0.9rem;
       font-size: 0.72rem;
       font-weight: 700;
-      color: #5B665E;
+      color: #5E526A;
       min-height: 36px;
       display: inline-flex;
       align-items: center;
@@ -804,27 +811,27 @@
       transition: background-color 0.16s ease, color 0.16s ease;
     }
     .neo-seg button.is-active {
-      background: #879B8A;
+      background: #7E6896;
       color: #FFFFFF;
     }
     /* Material 3 List Rows */
     .neo-row {
-      background: #FCFBF7;
+      background: #FFFDF8;
       border-radius: 1rem;
-      border: 1px solid rgba(62, 72, 65, 0.10);
-      box-shadow: 0 1px 2px rgba(62, 72, 65, 0.04);
+      border: 1px solid rgba(59, 49, 70, 0.10);
+      box-shadow: 0 1px 2px rgba(59, 49, 70, 0.04);
     }
     .section-title {
       font-size: 0.8rem;
       font-weight: 700;
       letter-spacing: 0.02em;
-      color: #3E4841;
+      color: #3B3146;
     }
     /* Material 3 Active Navigation Indicator */
     .fam-float-nav button.is-active,
     .fam-float-nav-v button.is-active {
-      background: #B8C5B1 !important;
-      color: #27312A !important;
+      background: #D5C6E0 !important;
+      color: #2E2538 !important;
       border-radius: 9999px;
     }
     .action-bar {
@@ -838,10 +845,10 @@
     .page-stack { display: flex; flex-direction: column; gap: 1.25rem; }
     .childcare-theme .neo-card,
     .childcare-theme .neo-card-sm {
-      border-color: rgba(62, 72, 65, 0.12);
+      border-color: rgba(59, 49, 70, 0.12);
     }
     .childcare-theme h2, .childcare-theme h3, .childcare-theme h4 {
-      color: #3E4841;
+      color: #3B3146;
     }
     /* Google Material 3 Switch for checkboxes */
     input[type="checkbox"]:not(.sr-only) {
@@ -852,8 +859,8 @@
       min-width: 52px;
       padding: 0 !important;
       border-radius: 9999px !important;
-      background: #EFECE3 !important;
-      border: 2px solid #737E76 !important;
+      background: #F3ECE0 !important;
+      border: 2px solid #7D708A !important;
       box-shadow: none !important;
       position: relative;
       cursor: pointer;
@@ -868,13 +875,13 @@
       width: 16px;
       height: 16px;
       border-radius: 9999px;
-      background: #737E76;
+      background: #7D708A;
       transform: translateY(-50%);
       transition: transform 0.2s cubic-bezier(0.2, 0, 0, 1), width 0.2s ease, height 0.2s ease, background-color 0.2s ease;
     }
     input[type="checkbox"]:not(.sr-only):checked {
-      background: #879B8A !important;
-      border-color: #879B8A !important;
+      background: #7E6896 !important;
+      border-color: #7E6896 !important;
     }
     input[type="checkbox"]:not(.sr-only):checked::after {
       width: 22px;
@@ -882,12 +889,20 @@
       background: #FFFFFF;
       transform: translate(18px, -50%);
     }
+    .childcare-theme .neo-card,
+    .childcare-theme .neo-card-sm {
+      border-color: rgba(143, 184, 166, 0.45);
+    }
+    .childcare-theme .summary-tile.is-primary {
+      background: #E7F2EC;
+      border-color: #C3DDD1;
+    }
 </style>
 </head>
-<body class="bg-[#F7F4ED] text-[#3E4841] antialiased">
+<body class="bg-[#FAF5EB] text-[#3B3146] antialiased">
   <div id="root"></div>
   <!-- Precompiled app (no Babel in browser) -->
-  <script src="./app.js?v=6.2.0"></script>
-  <script type="module" src="./sync-trystero.js?v=6.2.0"></script>
+  <script src="./app.js?v=6.3.1"></script>
+  <script type="module" src="./sync-trystero.js?v=6.3.1"></script>
 </body>
 </html>
