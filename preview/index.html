@@ -5,17 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>FamCare - Family Health Tracker</title>
 
-  <meta name="theme-color" content="#E8B4A8">
+  <meta name="theme-color" content="#B8C5B1">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="FamCare">
   <meta name="application-name" content="FamCare Tracker">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta name="description" content="Personal non-commercial offline family illness and care logbook. Not a medical device or health product.">
 
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23F4A292'/%3E%3Cstop offset='55%25' stop-color='%23D67662'/%3E%3Cstop offset='100%25' stop-color='%23A85243'/%3E%3C/linearGradient%3E%3ClinearGradient id='gl' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='white' stop-opacity='0.55'/%3E%3Cstop offset='100%25' stop-color='white' stop-opacity='0.05'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100' height='100' rx='24' fill='url(%23g)'/%3E%3Crect x='4' y='4' width='92' height='46' rx='20' fill='url(%23gl)'/%3E%3Cpath d='M50 76C50 76 22 58 22 39a15 15 0 0 1 28-7.5A15 15 0 0 1 78 39c0 19-28 37-28 37Z' fill='white' fill-opacity='0.28' stroke='white' stroke-width='3.5' stroke-linejoin='round'/%3E%3Cpath d='M31 48h10l5-10 6 19 6-13 4 4h7' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23879B8A'/%3E%3Crect x='6' y='6' width='88' height='88' rx='20' fill='%23B8C5B1' fill-opacity='0.35'/%3E%3Cpath d='M50 76C50 76 22 58 22 39a15 15 0 0 1 28-7.5A15 15 0 0 1 78 39c0 19-28 37-28 37Z' fill='white' fill-opacity='0.22' stroke='white' stroke-width='3.5' stroke-linejoin='round'/%3E%3Cpath d='M31 48h10l5-10 6 19 6-13 4 4h7' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="manifest" href="./manifest.json">
 
   <!-- Offline-first: local Tailwind (browser build), no CDN required after install -->
@@ -25,81 +25,77 @@
       theme: {
         extend: {
           colors: {
-            /* Warm caring primary - soft peach rose */
+            /* Material 3 Gentle Sage & Muted Eucalyptus palette */
             sakura: {
-              50: "#FFF8F5",
-              100: "#FDEEE8",
-              200: "#F8D9CE",
-              300: "#F0C4B8",
-              400: "#E8B4A8",
-              500: "#D99A8C",
-              600: "#C47D6E",
-              700: "#A86458",
-              800: "#7A4A42",
-              900: "#4D2E29"
+              50: "#F7F4ED",
+              100: "#EAECE4",
+              200: "#D7DFD1",
+              300: "#B8C5B1",
+              400: "#879B8A",
+              500: "#6F8472",
+              600: "#5A6E5D",
+              700: "#47584A",
+              800: "#3E4841",
+              900: "#272E29"
             },
-            /* Soft blush pink */
             blossom: {
-              50: "#FFF6F5",
-              100: "#FBEAE8",
-              200: "#F5D5D0",
-              300: "#EFC0B8",
-              400: "#E0A8A0",
-              500: "#C98B82",
-              600: "#A86E66",
-              700: "#82544E",
-              800: "#5C3B37",
-              900: "#3A2624"
+              50: "#F7F4ED",
+              100: "#EAECE4",
+              200: "#D7DFD1",
+              300: "#B8C5B1",
+              400: "#879B8A",
+              500: "#6F8472",
+              600: "#5A6E5D",
+              700: "#3E4841",
+              800: "#2F3731",
+              900: "#1F2420"
             },
-            /* Warm honey cream */
             honey: {
-              50: "#FFFBF5",
-              100: "#FDF3E6",
-              200: "#F8E6C8",
-              300: "#F0D4A0",
-              400: "#E0BE78",
-              500: "#C9A05A",
-              600: "#A88242",
-              700: "#7A6030",
-              800: "#4D3C1E",
-              900: "#2A2010"
+              50: "#F7F4ED",
+              100: "#F2EFE6",
+              200: "#E6E1D3",
+              300: "#D3CBB8",
+              400: "#B8C5B1",
+              500: "#879B8A",
+              600: "#6F8472",
+              700: "#3E4841",
+              800: "#2F3731",
+              900: "#1F2420"
             },
-            /* Soft sage for calm accents */
             matcha: {
-              50: "#F6F8F5",
-              100: "#E8EDE4",
-              200: "#D0D9C8",
-              300: "#B0BDA6",
-              400: "#8F9F82",
-              500: "#738066",
-              600: "#5A6650",
-              700: "#444E3C",
-              800: "#2E3528",
-              900: "#1A1F16"
+              50: "#F7F4ED",
+              100: "#EAECE4",
+              200: "#D7DFD1",
+              300: "#B8C5B1",
+              400: "#879B8A",
+              500: "#6F8472",
+              600: "#5A6E5D",
+              700: "#3E4841",
+              800: "#2F3731",
+              900: "#1F2420"
             },
-            /* Warm cedar brown */
             cedar: {
-              50: "#F8F5F2",
-              100: "#EDE6E0",
-              200: "#D6C8BC",
-              300: "#B8A492",
-              400: "#8F7562",
-              500: "#735C4A",
-              600: "#5C4A3B",
-              700: "#46382D",
-              800: "#2F261E",
-              900: "#1A1511"
+              50: "#F7F4ED",
+              100: "#EFECE3",
+              200: "#DFDBD0",
+              300: "#B8C5B1",
+              400: "#879B8A",
+              500: "#5B665E",
+              600: "#3E4841",
+              700: "#343D37",
+              800: "#272E29",
+              900: "#1B201D"
             },
             washi: {
-              50: "#FFFBF5",
-              100: "#FDF3E6",
-              200: "#F8E6C8",
-              300: "#E8B4A8"
+              50: "#F7F4ED",
+              100: "#F2EFE6",
+              200: "#EAE6DA",
+              300: "#B8C5B1"
             },
             care: {
-              50: "#FFF8F5",
-              100: "#F0C4B8",
-              200: "#E8B4A8"
+              50: "#F7F4ED",
+              100: "#DCE5D7",
+              200: "#B8C5B1"
             }
           },
           fontFamily: {
@@ -131,9 +127,8 @@
       top: 0;
       z-index: 50;
       padding-top: env(safe-area-inset-top, 0px);
-      background: rgba(255, 255, 255, 0.97);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
+      background: #F7F4ED;
+      border-bottom: 1px solid rgba(62, 72, 65, 0.10);
     }
     .safe-pb {
       /* Room for floating nav pill + home indicator */
@@ -146,9 +141,9 @@
       padding-bottom: max(0.65rem, env(safe-area-inset-bottom, 0px));
       z-index: 45;
     }
-    /* Floating bottom navigation */
+    /* Material 3 Bottom Navigation Bar */
     .fam-float-nav {
-      pointer-events: none; /* let outer nav not block; re-enable on bar */
+      pointer-events: none;
     }
     .fam-float-nav > * {
       pointer-events: auto;
@@ -157,13 +152,7 @@
       -webkit-tap-highlight-color: transparent;
       touch-action: manipulation;
     }
-    @supports ((-webkit-backdrop-filter: blur(20px)) or (backdrop-filter: blur(20px))) {
-      .fam-float-nav > div {
-        -webkit-backdrop-filter: saturate(1.4) blur(20px);
-        backdrop-filter: saturate(1.4) blur(20px);
-      }
-    }
-    /* Floating vertical nav — tablet / PC */
+    /* Material 3 Navigation Rail — tablet / PC */
     .fam-float-nav-v {
       pointer-events: none;
     }
@@ -173,12 +162,6 @@
     .fam-float-nav-v button {
       -webkit-tap-highlight-color: transparent;
       touch-action: manipulation;
-    }
-    @supports ((-webkit-backdrop-filter: blur(20px)) or (backdrop-filter: blur(20px))) {
-      .fam-float-nav-v > div {
-        -webkit-backdrop-filter: saturate(1.4) blur(20px);
-        backdrop-filter: saturate(1.4) blur(20px);
-      }
     }
     @media (min-width: 1024px) {
       .safe-pb { padding-bottom: 2rem !important; }
@@ -391,124 +374,93 @@
       display: inline-block;
     }
   
-    /* ========== Neumorphic soft UI (global) ========== */
+    /* ========== Google Material 3 Design System (Gentle Sage & Warm Ivory) ========== */
     :root {
-      --core: #E8B4A8;
-      --gold: #FFD700;
-      --coral: #FF6437;
-      --peach: #E8B4A8;
-      --sakura-pink: #EBC3A7;
-      --honey: #FFD700;
-      --matcha: #EBC3A7;
-      --cedar: #3D4A4A;
-      --neo-bg: #FAF6F3;
-      --neo-card: #FFFFFF;
-      --neo-shadow-dark: rgba(10, 186, 181, 0.14);
-      --neo-shadow-light: rgba(255, 255, 255, 0.92);
-      --neo-inset-dark: rgba(7, 138, 134, 0.12);
-      --neo-inset-light: rgba(255, 255, 255, 0.88);
+      --m3-core: #B8C5B1;          /* Gentle Sage */
+      --m3-primary: #879B8A;       /* Muted Eucalyptus */
+      --m3-primary-hover: #748877;
+      --m3-primary-container: #DCE5D7;
+      --m3-on-primary: #FFFFFF;
+      --m3-on-primary-container: #27312A;
+      --m3-bg: #F7F4ED;            /* Warm Ivory */
+      --m3-surface-low: #FCFBF7;
+      --m3-surface: #F2EFE6;
+      --m3-surface-high: #EAE6DA;
+      --m3-text: #3E4841;          /* Warm Charcoal */
+      --m3-text-muted: #5B665E;
+      --m3-outline: rgba(62, 72, 65, 0.22);
+      --m3-outline-variant: rgba(62, 72, 65, 0.11);
+      --core: #B8C5B1;
+      --cedar: #3E4841;
+      --neo-bg: #F7F4ED;
+      --neo-card: #FCFBF7;
     }
     body, .min-h-screen.bg-slate-50, .neo-page {
-      background-color: #F9F4F0 !important;
-      background-image:
-        radial-gradient(at 8% 8%, rgba(244, 186, 172, 0.58) 0px, transparent 46%),
-        radial-gradient(at 92% 10%, rgba(246, 224, 184, 0.52) 0px, transparent 44%),
-        radial-gradient(at 85% 86%, rgba(196, 214, 198, 0.45) 0px, transparent 48%),
-        radial-gradient(at 15% 88%, rgba(248, 214, 210, 0.55) 0px, transparent 46%) !important;
-      background-attachment: fixed !important;
-      color: #1D1D1F;
+      background-color: #F7F4ED !important;
+      background-image: none !important;
+      color: #3E4841;
     }
-    /* Apple Liquid Glass primary surfaces */
+    /* Material 3 Elevated / Outlined Cards */
     .neo-card {
-      background: rgba(255, 255, 255, 0.58);
-      backdrop-filter: blur(28px) saturate(1.85);
-      -webkit-backdrop-filter: blur(28px) saturate(1.85);
-      border-radius: 1.75rem;
-      border: 1px solid rgba(255, 255, 255, 0.8);
-      box-shadow:
-        0 12px 34px rgba(105, 62, 54, 0.08),
-        0 2px 8px rgba(105, 62, 54, 0.04),
-        inset 0 1.5px 0 rgba(255, 255, 255, 0.95),
-        inset 0 -1px 0 rgba(255, 255, 255, 0.28);
+      background: #FCFBF7;
+      border-radius: 1.5rem;
+      border: 1px solid rgba(62, 72, 65, 0.10);
+      box-shadow: 0 1px 3px rgba(62, 72, 65, 0.08), 0 4px 12px rgba(62, 72, 65, 0.04);
     }
     .neo-card-sm {
-      background: rgba(255, 255, 255, 0.56);
-      backdrop-filter: blur(22px) saturate(1.75);
-      -webkit-backdrop-filter: blur(22px) saturate(1.75);
-      border-radius: 1.25rem;
-      border: 1px solid rgba(255, 255, 255, 0.78);
-      box-shadow:
-        0 6px 22px rgba(105, 62, 54, 0.07),
-        inset 0 1.5px 0 rgba(255, 255, 255, 0.92),
-        inset 0 -1px 0 rgba(255, 255, 255, 0.2);
+      background: #FCFBF7;
+      border-radius: 1rem;
+      border: 1px solid rgba(62, 72, 65, 0.10);
+      box-shadow: 0 1px 2px rgba(62, 72, 65, 0.06);
     }
     .neo-tile {
-      background: rgba(255, 255, 255, 0.6);
-      backdrop-filter: blur(24px) saturate(1.8);
-      -webkit-backdrop-filter: blur(24px) saturate(1.8);
-      border-radius: 1.5rem;
-      border: 1px solid rgba(255, 255, 255, 0.82);
-      box-shadow:
-        0 10px 28px rgba(105, 62, 54, 0.08),
-        inset 0 1.5px 0 rgba(255, 255, 255, 0.95),
-        inset 0 -1px 0 rgba(255, 255, 255, 0.22);
-      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, background-color 0.18s ease;
+      background: #FCFBF7;
+      border-radius: 1.25rem;
+      border: 1px solid rgba(62, 72, 65, 0.12);
+      box-shadow: 0 1px 3px rgba(62, 72, 65, 0.07);
+      transition: transform 0.18s cubic-bezier(0.2, 0, 0, 1), box-shadow 0.18s ease, background-color 0.18s ease;
     }
     .neo-tile:hover {
-      background: rgba(255, 255, 255, 0.76);
-      transform: translateY(-1px);
-      box-shadow:
-        0 14px 32px rgba(105, 62, 54, 0.11),
-        inset 0 1.5px 0 rgba(255, 255, 255, 0.98);
+      background: #F2EFE6;
+      box-shadow: 0 2px 8px rgba(62, 72, 65, 0.10);
     }
     .neo-tile:active {
-      transform: scale(0.982);
+      transform: scale(0.985);
     }
     .neo-inset {
-      background: rgba(253, 238, 232, 0.55);
-      backdrop-filter: blur(14px) saturate(1.4);
-      -webkit-backdrop-filter: blur(14px) saturate(1.4);
+      background: #EFECE3;
       border-radius: 1rem;
-      border: 1px solid rgba(255, 255, 255, 0.65);
-      box-shadow: inset 0 2px 6px rgba(168, 100, 88, 0.08);
+      border: 1px solid rgba(62, 72, 65, 0.08);
+      box-shadow: none;
     }
     .neo-btn {
-      background: rgba(255, 255, 255, 0.66);
-      backdrop-filter: blur(18px) saturate(1.6);
-      -webkit-backdrop-filter: blur(18px) saturate(1.6);
+      background: #EFECE3;
+      color: #3E4841;
       border-radius: 9999px;
-      border: 1px solid rgba(255, 255, 255, 0.85);
-      box-shadow:
-        0 4px 14px rgba(105, 62, 54, 0.08),
-        inset 0 1.5px 0 rgba(255, 255, 255, 0.95);
-      transition: box-shadow 0.2s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease;
+      border: 1px solid rgba(62, 72, 65, 0.16);
+      box-shadow: none;
+      transition: background-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s cubic-bezier(0.2, 0, 0, 1);
     }
     .neo-btn:hover {
-      background: rgba(255, 255, 255, 0.88);
+      background: #E4E0D4;
     }
     .neo-btn:active, .neo-btn.is-active {
-      box-shadow: inset 0 2px 6px rgba(105, 62, 54, 0.14);
-      transform: scale(0.97);
+      background: #DCE5D7;
+      transform: scale(0.98);
     }
     .neo-pill {
-      background: rgba(255, 255, 255, 0.68);
-      backdrop-filter: blur(16px) saturate(1.6);
-      -webkit-backdrop-filter: blur(16px) saturate(1.6);
+      background: #EFECE3;
+      color: #3E4841;
       border-radius: 9999px;
-      border: 1px solid rgba(255, 255, 255, 0.85);
-      box-shadow: 0 4px 14px rgba(105, 62, 54, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+      border: 1px solid rgba(62, 72, 65, 0.14);
+      box-shadow: none;
     }
-    /* Liquid Glass Floating Dock */
+    /* Material 3 Navigation Bar & Rail */
     .fam-float-nav > div,
     .fam-float-nav-v > div {
-      background: rgba(255, 255, 255, 0.66) !important;
-      backdrop-filter: blur(32px) saturate(1.9) !important;
-      -webkit-backdrop-filter: blur(32px) saturate(1.9) !important;
-      border: 1px solid rgba(255, 255, 255, 0.86) !important;
-      box-shadow:
-        0 16px 42px rgba(95, 55, 48, 0.14),
-        inset 0 1.5px 0 rgba(255, 255, 255, 0.96),
-        inset 0 -1px 0 rgba(255, 255, 255, 0.25) !important;
+      background: #F2EFE6 !important;
+      border: 1px solid rgba(62, 72, 65, 0.12) !important;
+      box-shadow: 0 3px 12px rgba(62, 72, 65, 0.12), 0 1px 3px rgba(62, 72, 65, 0.08) !important;
     }
     .fam-float-nav, .fam-float-nav-v {
       pointer-events: none;
@@ -540,13 +492,10 @@
       width: 9.5rem;
       height: 9.5rem;
     }
-
-
-    /* ========== UX polish v5.1 ========== */
     /* Hide floating nav while any modal is open */
     .fam-float-nav, .fam-float-nav-v {
       opacity: 1;
-      pointer-events: none; /* children re-enable */
+      pointer-events: none;
       transition: opacity 0.2s ease, transform 0.22s ease;
       z-index: 70;
     }
@@ -568,23 +517,20 @@
       opacity: 1 !important;
       visibility: visible !important;
     }
-    /* Unified surface: neo is primary; sakura/matcha accents only */
     .surface-card {
-      background: var(--neo-card, #f4f6fa);
+      background: #FCFBF7;
       border-radius: 1.25rem;
-      border: 1px solid rgba(255,255,255,0.65);
-      box-shadow:
-        6px 6px 14px var(--neo-shadow-dark, rgba(163,177,198,0.4)),
-        -4px -4px 12px var(--neo-shadow-light, rgba(255,255,255,0.9));
+      border: 1px solid rgba(62, 72, 65, 0.10);
+      box-shadow: 0 1px 3px rgba(62, 72, 65, 0.08);
     }
-    .accent-sakura { color: #D9A796; }
-    .accent-peach { color: #C47D6E; }
-    .accent-matcha { color: #D9A796; }
+    .accent-sakura { color: #879B8A; }
+    .accent-peach { color: #6F8472; }
+    .accent-matcha { color: #879B8A; }
     .chip {
       display: inline-flex;
       align-items: center;
       gap: 0.25rem;
-      padding: 0.2rem 0.55rem;
+      padding: 0.25rem 0.65rem;
       border-radius: 9999px;
       font-size: 0.6875rem;
       font-weight: 600;
@@ -592,14 +538,14 @@
       white-space: nowrap;
       max-width: 100%;
     }
-    .chip-sakura { background: #F5EDE4; color: #C49580; border: 1px solid #EBC3A7; }
-    .chip-matcha { background: #F8F4EC; color: #C49580; border: 1px solid #EBC3A7; }
-    .chip-warn { background: #FFF4C2; color: #997F00; border: 1px solid #FFD700; }
-    .chip-danger { background: #FFD9CC; color: #A82E0C; border: 1px solid #FF6437; }
+    .chip-sakura { background: #DCE5D7; color: #3E4841; border: 1px solid #B8C5B1; }
+    .chip-matcha { background: #EFECE3; color: #3E4841; border: 1px solid #B8C5B1; }
+    .chip-warn { background: #F5E8C7; color: #5C4716; border: 1px solid #DFC582; }
+    .chip-danger { background: #F9DEDC; color: #8C1D18; border: 1px solid #E2B4B0; }
     /* Type scale */
-    .val-primary { font-size: 1.125rem; font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; }
-    .val-secondary { font-size: 0.875rem; font-weight: 600; line-height: 1.25; }
-    .label-meta { font-size: 0.6875rem; font-weight: 600; line-height: 1.3; color: #64748b; }
+    .val-primary { font-size: 1.125rem; font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; color: #3E4841; }
+    .val-secondary { font-size: 0.875rem; font-weight: 600; line-height: 1.25; color: #3E4841; }
+    .label-meta { font-size: 0.6875rem; font-weight: 600; line-height: 1.3; color: #5B665E; }
     /* Summary tiles hierarchy */
     .summary-tile {
       border-radius: 1rem;
@@ -610,10 +556,11 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      border: 1px solid rgba(255,255,255,0.6);
-      box-shadow: 4px 4px 10px rgba(163,177,198,0.35), -3px -3px 8px rgba(255,255,255,0.85);
+      background: #FCFBF7;
+      border: 1px solid rgba(62, 72, 65, 0.12);
+      box-shadow: 0 1px 2px rgba(62, 72, 65, 0.05);
     }
-    .summary-tile.is-primary { min-height: 5rem; }
+    .summary-tile.is-primary { min-height: 5rem; background: #DCE5D7; border-color: #B8C5B1; }
     .summary-tile.is-primary .val-primary { font-size: 1.35rem; }
     /* Empty state */
     .empty-state {
@@ -632,8 +579,8 @@
       align-items: center;
       justify-content: center;
       font-size: 1.5rem;
-      background: #F3F6EB;
-      color: #5C6B3A;
+      background: #DCE5D7;
+      color: #3E4841;
     }
     /* Time quick chips */
     .time-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.35rem; }
@@ -643,14 +590,13 @@
       border-radius: 9999px;
       font-size: 0.75rem;
       font-weight: 600;
-      border: 1px solid rgba(255,255,255,0.85);
-      background: var(--neo-card);
-      color: #3D4A4A;
-      box-shadow: 3px 3px 8px rgba(138,111,90,0.12), -2px -2px 6px rgba(255,255,255,0.9);
+      border: 1px solid rgba(62, 72, 65, 0.18);
+      background: #FCFBF7;
+      color: #3E4841;
+      transition: background-color 0.15s ease;
     }
-    .time-chips button:active {
-      box-shadow: inset 2px 2px 5px rgba(138,111,90,0.14), inset -1px -1px 4px rgba(255,255,255,0.85);
-    }
+    .time-chips button:hover { background: #DCE5D7; }
+    .time-chips button:active { background: #B8C5B1; }
     /* Temp legend */
     .temp-legend {
       display: flex;
@@ -659,7 +605,7 @@
       margin-top: 0.5rem;
       font-size: 0.65rem;
       font-weight: 600;
-      color: #64748b;
+      color: #5B665E;
     }
     .temp-legend span { display: inline-flex; align-items: center; gap: 0.3rem; }
     .temp-legend i {
@@ -674,29 +620,28 @@
       grid-template-columns: repeat(3, 1fr);
       gap: 0.35rem;
       padding: 0.3rem;
-      border-radius: 1.25rem;
-      background: #FDEEE8;
-      box-shadow: inset 2px 2px 5px rgba(163,177,198,0.28), inset -2px -2px 5px rgba(255,255,255,0.85);
+      border-radius: 9999px;
+      background: #EFECE3;
+      border: 1px solid rgba(62, 72, 65, 0.14);
     }
     .care-switcher button {
-      min-height: 48px;
-      border-radius: 1rem;
-      font-size: 0.7rem;
+      min-height: 44px;
+      border-radius: 9999px;
+      font-size: 0.72rem;
       font-weight: 700;
-      color: #64748b;
+      color: #5B665E;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       gap: 0.15rem;
-      transition: box-shadow 0.15s ease, color 0.15s ease, background 0.15s ease;
+      transition: color 0.15s ease, background-color 0.15s ease;
     }
     .care-switcher button.is-active {
-      background: var(--neo-card);
-      color: #C47D6E;
-      box-shadow: 4px 5px 12px rgba(163,177,198,0.28), -2px -2px 8px rgba(255,255,255,0.95);
+      background: #879B8A;
+      color: #FFFFFF;
     }
-    /* Toast with undo — top of screen */
+    /* Material 3 Snackbar (Toast with undo) */
     .toast-undo {
       position: fixed;
       left: 50%;
@@ -706,26 +651,26 @@
       z-index: 100;
       max-width: min(24rem, calc(100% - 2rem));
       width: max-content;
-      background: #FFFFFF;
-      color: #532D25;
-      padding: 0.85rem 1.1rem;
-      border-radius: 1.25rem;
-      border: 1px solid #E9B7A8;
-      box-shadow: 0 10px 28px rgba(233, 183, 168, 0.28), 0 2px 8px rgba(0,0,0,0.06);
+      background: #3E4841;
+      color: #F7F4ED;
+      padding: 0.85rem 1.15rem;
+      border-radius: 0.75rem;
+      border: none;
+      box-shadow: 0 4px 14px rgba(62, 72, 65, 0.24);
       display: flex;
       align-items: center;
       gap: 0.75rem;
       font-size: 0.8125rem;
       font-weight: 600;
       pointer-events: auto;
-      animation: toastIn 0.25s ease-out;
+      animation: toastIn 0.22s cubic-bezier(0.2, 0, 0, 1);
     }
     .toast-undo button {
       margin-left: auto;
-      color: #C06B55;
+      color: #B8C5B1;
       font-weight: 700;
       text-transform: uppercase;
-      font-size: 0.7rem;
+      font-size: 0.72rem;
       letter-spacing: 0.04em;
       white-space: nowrap;
       background: transparent;
@@ -735,18 +680,17 @@
       border-radius: 0.5rem;
     }
     .toast-undo button:hover {
-      background: #F6E8E3;
+      background: rgba(184, 197, 177, 0.16);
     }
     @keyframes toastIn {
-      from { opacity: 0; transform: translateX(-50%) translateY(-12px); }
+      from { opacity: 0; transform: translateX(-50%) translateY(-10px); }
       to { opacity: 1; transform: translateX(-50%) translateY(0); }
     }
     @media (min-width: 1024px) {
       .toast-undo { top: 1.5rem; bottom: auto; }
     }
-    /* Contrast helpers */
-    .text-slate-400 { color: #64748b !important; }
-    /* Reduced motion already partially handled; strengthen */
+    .text-slate-400 { color: #5B665E !important; }
+    .text-slate-500 { color: #4A554D !important; }
     @media (prefers-reduced-motion: reduce) {
       body.modal-open .fam-float-nav,
       body.modal-open .fam-float-nav-v,
@@ -755,91 +699,68 @@
       }
     }
 
-
-    /* Apple Liquid Glass modals, buttons & switches */
+    /* ========== Material 3 Dialogs, Buttons, Inputs & Switches ========== */
     .modal-sheet {
-      background: rgba(255, 253, 251, 0.82) !important;
-      backdrop-filter: blur(40px) saturate(1.9) !important;
-      -webkit-backdrop-filter: blur(40px) saturate(1.9) !important;
-      border-radius: 2rem !important;
-      border: 1px solid rgba(255, 255, 255, 0.88) !important;
-      box-shadow:
-        0 24px 64px rgba(58, 34, 29, 0.22),
-        inset 0 1.5px 0 rgba(255, 255, 255, 0.96) !important;
+      background: #F7F4ED !important;
+      border-radius: 1.75rem !important;
+      border: 1px solid rgba(62, 72, 65, 0.12) !important;
+      box-shadow: 0 8px 32px rgba(62, 72, 65, 0.22), 0 2px 8px rgba(62, 72, 65, 0.10) !important;
     }
     .modal-sheet .modal-footer-safe,
     .modal-footer-safe {
-      background: rgba(255, 252, 249, 0.86) !important;
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
-      border-top: 1px solid rgba(255, 255, 255, 0.7) !important;
+      background: #F2EFE6 !important;
+      border-top: 1px solid rgba(62, 72, 65, 0.10) !important;
     }
-    .neo-btn {
-      background: rgba(255, 255, 255, 0.68);
-      backdrop-filter: blur(18px) saturate(1.6);
-      -webkit-backdrop-filter: blur(18px) saturate(1.6);
-      border-radius: 9999px;
-      border: 1px solid rgba(255, 255, 255, 0.85);
-      box-shadow:
-        0 4px 14px rgba(105, 62, 54, 0.08),
-        inset 0 1.5px 0 rgba(255, 255, 255, 0.95);
-      transition: box-shadow 0.2s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease;
-    }
-    .neo-btn:hover {
-      background: rgba(255, 255, 255, 0.9);
-    }
-    .neo-btn:active {
-      box-shadow: inset 0 2px 6px rgba(105, 62, 54, 0.14);
-      transform: scale(0.97);
+    .modal-sheet > .shrink-0.flex.items-center {
+      background: #EAE6DA !important;
+      border-bottom: 1px solid rgba(62, 72, 65, 0.10) !important;
     }
     .neo-btn-primary {
-      background: linear-gradient(135deg, rgba(206, 114, 98, 0.95), rgba(168, 86, 72, 0.98)) !important;
-      color: #fff !important;
-      border: 1px solid rgba(255, 255, 255, 0.5) !important;
-      box-shadow:
-        0 8px 22px rgba(168, 86, 72, 0.3),
-        inset 0 1.5px 0 rgba(255, 255, 255, 0.45) !important;
+      background: #879B8A !important;
+      color: #FFFFFF !important;
+      border: none !important;
+      border-radius: 9999px;
+      box-shadow: 0 1px 3px rgba(62, 72, 65, 0.18) !important;
+      transition: background-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s cubic-bezier(0.2, 0, 0, 1);
+    }
+    .neo-btn-primary:hover {
+      background: #748877 !important;
+      box-shadow: 0 2px 6px rgba(62, 72, 65, 0.22) !important;
+    }
+    .neo-btn-primary:active {
+      background: #647767 !important;
+      transform: scale(0.98);
+    }
+    .neo-btn-danger {
+      background: #BA1A1A !important;
+      color: #FFFFFF !important;
+      border: none !important;
+      border-radius: 9999px;
+      box-shadow: 0 1px 3px rgba(186, 26, 26, 0.2) !important;
+    }
+    .neo-btn-danger:hover {
+      background: #9E1515 !important;
     }
     @media print {
       .fam-float-nav, .fam-float-nav-v, .app-header, .modal-backdrop {
         display: none !important;
       }
     }
-    .neo-btn-danger {
-      background: linear-gradient(135deg, rgba(255, 100, 55, 0.95), rgba(209, 58, 15, 0.98)) !important;
-      color: #fff !important;
-      border: 1px solid rgba(255, 255, 255, 0.45) !important;
-      box-shadow:
-        0 8px 22px rgba(209, 58, 15, 0.3),
-        inset 0 1.5px 0 rgba(255, 255, 255, 0.4) !important;
-    }
-    .neo-btn-danger:active {
-      box-shadow: inset 2px 2px 6px rgba(168, 46, 12, 0.35);
-    }
-    .neo-btn-danger:hover,
-    .neo-btn-primary:hover {
-      filter: brightness(1.05);
-    }
-    .neo-btn-primary:active {
-      box-shadow: inset 2px 2px 6px rgba(122, 74, 66, 0.35);
-    }
 
-    /* ========== Apple Liquid Glass forms, dropdowns & switches ========== */
+    /* Material 3 Outlined Text Fields & Selects */
     input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
     select,
     textarea {
-      background: rgba(255, 255, 255, 0.74) !important;
-      backdrop-filter: blur(14px) saturate(1.4);
-      -webkit-backdrop-filter: blur(14px) saturate(1.4);
-      border: 1px solid rgba(217, 154, 140, 0.42) !important;
-      border-radius: 1rem !important;
-      box-shadow: 0 2px 10px rgba(105, 62, 54, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
-      color: #1D1D1F !important;
-      transition: box-shadow 0.18s ease, border-color 0.18s ease, background-color 0.18s ease;
+      background: #FCFBF7 !important;
+      border: 1.5px solid rgba(62, 72, 65, 0.26) !important;
+      border-radius: 0.75rem !important;
+      box-shadow: none !important;
+      color: #3E4841 !important;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
       padding: 0.65rem 0.9rem !important;
     }
     select {
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23A85648' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%233E4841' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
       background-repeat: no-repeat !important;
       background-position: right 0.8rem center !important;
       background-size: 12px !important;
@@ -850,80 +771,61 @@
     select:focus,
     textarea:focus {
       outline: none !important;
-      background: rgba(255, 255, 255, 0.94) !important;
-      border-color: #C47D6E !important;
-      box-shadow: 0 0 0 3.5px rgba(217, 154, 140, 0.32), inset 0 1px 0 rgba(255, 255, 255, 1) !important;
+      background: #FFFFFF !important;
+      border-color: #879B8A !important;
+      box-shadow: 0 0 0 2px rgba(135, 155, 138, 0.28) !important;
     }
     input::placeholder, textarea::placeholder {
-      color: #7D7470;
+      color: #77827A;
     }
     label, .field-label {
-      color: #1D1D1F;
+      color: #3E4841;
       font-weight: 600;
     }
-    /* Liquid Glass Segmented controls */
-    .neo-seg, .care-switcher {
+    /* Material 3 Segmented Buttons */
+    .neo-seg {
       display: inline-flex;
       padding: 0.25rem;
       border-radius: 9999px;
-      background: rgba(255, 255, 255, 0.52);
-      backdrop-filter: blur(20px) saturate(1.6);
-      -webkit-backdrop-filter: blur(20px) saturate(1.6);
-      border: 1px solid rgba(255, 255, 255, 0.8);
-      box-shadow: inset 0 1px 4px rgba(105, 62, 54, 0.08), 0 4px 12px rgba(105, 62, 54, 0.05);
+      background: #EFECE3;
+      border: 1px solid rgba(62, 72, 65, 0.14);
       gap: 0.2rem;
     }
-    .neo-seg button, .care-switcher button {
+    .neo-seg button {
       border-radius: 9999px;
       padding: 0.42rem 0.9rem;
       font-size: 0.72rem;
       font-weight: 700;
-      color: #5C4A42;
+      color: #5B665E;
       min-height: 36px;
       display: inline-flex;
       align-items: center;
       gap: 0.35rem;
-      transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: background-color 0.16s ease, color 0.16s ease;
     }
-    .neo-seg button.is-active, .care-switcher button.is-active {
-      background: rgba(255, 255, 255, 0.92);
-      color: #A85648;
-      box-shadow: 0 4px 12px rgba(105, 62, 54, 0.12), inset 0 1px 0 rgba(255, 255, 255, 1);
+    .neo-seg button.is-active {
+      background: #879B8A;
+      color: #FFFFFF;
     }
-    /* List rows / timeline soft glass */
+    /* Material 3 List Rows */
     .neo-row {
-      background: rgba(255, 255, 255, 0.6);
-      backdrop-filter: blur(18px) saturate(1.6);
-      -webkit-backdrop-filter: blur(18px) saturate(1.6);
-      border-radius: 1.15rem;
-      border: 1px solid rgba(255, 255, 255, 0.85);
-      box-shadow: 0 4px 16px rgba(105, 62, 54, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      background: #FCFBF7;
+      border-radius: 1rem;
+      border: 1px solid rgba(62, 72, 65, 0.10);
+      box-shadow: 0 1px 2px rgba(62, 72, 65, 0.04);
     }
     .section-title {
       font-size: 0.8rem;
       font-weight: 700;
       letter-spacing: 0.02em;
-      color: #1D1D1F;
+      color: #3E4841;
     }
-    /* Liquid Glass Floating Dock */
-    .fam-float-nav > div,
-    .fam-float-nav-v > div {
-      background: rgba(255, 255, 255, 0.66) !important;
-      backdrop-filter: blur(32px) saturate(1.9) !important;
-      -webkit-backdrop-filter: blur(32px) saturate(1.9) !important;
-      border: 1px solid rgba(255, 255, 255, 0.86) !important;
-      box-shadow:
-        0 16px 42px rgba(95, 55, 48, 0.14),
-        inset 0 1.5px 0 rgba(255, 255, 255, 0.96) !important;
-    }
+    /* Material 3 Active Navigation Indicator */
     .fam-float-nav button.is-active,
     .fam-float-nav-v button.is-active {
-      color: #A85648 !important;
-    }
-    /* Modal header glass strip */
-    .modal-sheet > .shrink-0.flex.items-center {
-      background: linear-gradient(135deg, rgba(253, 238, 232, 0.72) 0%, rgba(255, 255, 255, 0.65) 100%) !important;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.7) !important;
+      background: #B8C5B1 !important;
+      color: #27312A !important;
+      border-radius: 9999px;
     }
     .action-bar {
       display: flex;
@@ -933,59 +835,59 @@
     .action-bar > button {
       min-height: 44px;
     }
-    .text-slate-400 { color: #525B5B !important; }
-    .text-slate-500 { color: #3D4545 !important; }
     .page-stack { display: flex; flex-direction: column; gap: 1.25rem; }
     .childcare-theme .neo-card,
     .childcare-theme .neo-card-sm {
-      border-color: rgba(255, 255, 255, 0.82);
+      border-color: rgba(62, 72, 65, 0.12);
     }
     .childcare-theme h2, .childcare-theme h3, .childcare-theme h4 {
-      color: #8F473A;
+      color: #3E4841;
     }
-    /* Apple Liquid Glass Toggle Switch for checkboxes */
+    /* Google Material 3 Switch for checkboxes */
     input[type="checkbox"]:not(.sr-only) {
       -webkit-appearance: none;
       appearance: none;
-      width: 44px !important;
-      height: 26px !important;
-      min-width: 44px;
+      width: 52px !important;
+      height: 32px !important;
+      min-width: 52px;
       padding: 0 !important;
       border-radius: 9999px !important;
-      background: rgba(120, 120, 128, 0.24) !important;
-      border: 1px solid rgba(255, 255, 255, 0.72) !important;
-      box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.05) !important;
+      background: #EFECE3 !important;
+      border: 2px solid #737E76 !important;
+      box-shadow: none !important;
       position: relative;
       cursor: pointer;
       vertical-align: middle;
-      transition: background 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+      transition: background-color 0.2s ease, border-color 0.2s ease;
     }
     input[type="checkbox"]:not(.sr-only)::after {
       content: "";
       position: absolute;
-      top: 2px;
-      left: 2px;
-      width: 20px;
-      height: 20px;
+      top: 50%;
+      left: 6px;
+      width: 16px;
+      height: 16px;
       border-radius: 9999px;
-      background: linear-gradient(180deg, #FFFFFF 0%, #F4F5F7 100%);
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 1);
-      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      background: #737E76;
+      transform: translateY(-50%);
+      transition: transform 0.2s cubic-bezier(0.2, 0, 0, 1), width 0.2s ease, height 0.2s ease, background-color 0.2s ease;
     }
     input[type="checkbox"]:not(.sr-only):checked {
-      background: linear-gradient(135deg, #D98272 0%, #34C759 100%) !important;
-      border-color: rgba(255, 255, 255, 0.85) !important;
-      box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.35), 0 4px 12px rgba(52, 199, 89, 0.25) !important;
+      background: #879B8A !important;
+      border-color: #879B8A !important;
     }
     input[type="checkbox"]:not(.sr-only):checked::after {
-      transform: translateX(18px);
+      width: 22px;
+      height: 22px;
+      background: #FFFFFF;
+      transform: translate(18px, -50%);
     }
 </style>
 </head>
-<body class="bg-[#F9F4F0] text-slate-900 antialiased">
+<body class="bg-[#F7F4ED] text-[#3E4841] antialiased">
   <div id="root"></div>
   <!-- Precompiled app (no Babel in browser) -->
-  <script src="./app.js?v=6.1.0"></script>
-  <script type="module" src="./sync-trystero.js?v=6.1.0"></script>
+  <script src="./app.js?v=6.2.0"></script>
+  <script type="module" src="./sync-trystero.js?v=6.2.0"></script>
 </body>
 </html>

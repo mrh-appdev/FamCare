@@ -6,41 +6,17 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#FAF6F3",
-  "theme_color": "#E8B4A8",
+  "background_color": "#F7F4ED",
+  "theme_color": "#B8C5B1",
   "lang": "en",
   "dir": "ltr",
   "icons": [
     {
-      "src": "./icon-48.png",
-      "sizes": "48x48",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "./icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "./icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "./icon-192-maskable.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "maskable"
-    },
-    {
-      "src": "./icon-512-maskable.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "maskable"
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23879B8A'/%3E%3Crect x='6' y='6' width='88' height='88' rx='20' fill='%23B8C5B1' fill-opacity='0.35'/%3E%3Cpath d='M50 76C50 76 22 58 22 39a15 15 0 0 1 28-7.5A15 15 0 0 1 78 39c0 19-28 37-28 37Z' fill='white' fill-opacity='0.22' stroke='white' stroke-width='3.5' stroke-linejoin='round'/%3E%3Cpath d='M31 48h10l5-10 6 19 6-13 4 4h7' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
     }
   ],
-  "version": "6.1.0"
+  "version": "6.2.0"
 }

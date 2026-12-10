@@ -1,5 +1,5 @@
-/* FamCare Service Worker v6.1.0 — Apple Liquid Glass release */
-const CACHE = 'famcare-v6.1.0';
+/* FamCare Service Worker v6.2.0 — Material 3 Sage release */
+const CACHE = 'famcare-v6.2.0';
 const LOCAL_CORE = [
   './',
   './index.html',
