@@ -891,19 +891,189 @@
     }
     .childcare-theme .neo-card,
     .childcare-theme .neo-card-sm {
-      border-color: rgba(143, 184, 166, 0.45);
+      border-color: rgba(59, 49, 70, 0.10);
     }
     .childcare-theme .summary-tile.is-primary {
-      background: #E7F2EC;
-      border-color: #C3DDD1;
+      background: var(--m3-primary-container);
+      border-color: transparent;
+    }
+
+    /* ========== Material 3 extended components ========== */
+    .m3-seg {
+      display: flex;
+      padding: 4px;
+      gap: 4px;
+      border-radius: 9999px;
+      background: var(--m3-surface);
+      border: 1px solid var(--m3-outline-variant);
+    }
+    .m3-seg button {
+      flex: 1;
+      min-height: 40px;
+      border-radius: 9999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--m3-text-muted);
+      background: transparent;
+      border: none;
+      transition: background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .m3-seg button.is-active {
+      background: var(--m3-primary-container);
+      color: var(--m3-on-primary-container);
+      box-shadow: 0 1px 2px rgba(59, 49, 70, 0.08);
+    }
+    .m3-fab-row {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.5rem;
+    }
+    @media (min-width: 480px) {
+      .m3-fab-row { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    }
+    .m3-fab-action {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35rem;
+      min-height: 4.5rem;
+      padding: 0.5rem 0.25rem;
+      border-radius: 1.25rem;
+      background: var(--m3-primary-container);
+      color: var(--m3-on-primary-container);
+      border: none;
+      font-size: 0.6875rem;
+      font-weight: 600;
+      transition: transform 0.16s cubic-bezier(0.2, 0, 0, 1), background-color 0.16s ease;
+    }
+    .m3-fab-action:active { transform: scale(0.96); }
+    .m3-fab-action .m3-fab-icon {
+      width: 2.5rem;
+      height: 2.5rem;
+      border-radius: 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.15rem;
+      background: #FFFDF8;
+      box-shadow: 0 1px 3px rgba(59, 49, 70, 0.08);
+    }
+    .m3-stat-row {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.5rem;
+    }
+    .m3-stat {
+      border-radius: 1.25rem;
+      padding: 0.75rem 0.5rem;
+      text-align: center;
+      background: var(--m3-surface-low);
+      border: 1px solid var(--m3-outline-variant);
+    }
+    .m3-stat .m3-stat-label {
+      font-size: 0.625rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--m3-text-muted);
+    }
+    .m3-stat .m3-stat-value {
+      font-size: 1.125rem;
+      font-weight: 700;
+      color: var(--m3-text);
+      margin-top: 0.15rem;
+      line-height: 1.2;
+    }
+    .m3-app-bar {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.75rem 1rem;
+      border-radius: 1.5rem;
+      background: var(--m3-surface-low);
+      border: 1px solid var(--m3-outline-variant);
+      box-shadow: 0 1px 3px rgba(59, 49, 70, 0.06);
+    }
+    .m3-chip-row {
+      display: flex;
+      gap: 0.5rem;
+      overflow-x: auto;
+      padding-bottom: 0.15rem;
+      -webkit-overflow-scrolling: touch;
+    }
+    .m3-chip-row::-webkit-scrollbar { display: none; }
+    .m3-filter-chip {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      min-height: 2rem;
+      padding: 0 0.85rem;
+      border-radius: 9999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      border: 1px solid var(--m3-outline);
+      background: transparent;
+      color: var(--m3-text);
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .m3-filter-chip.is-selected {
+      background: var(--m3-secondary-container, #E7F2EC);
+      border-color: transparent;
+      color: var(--m3-on-primary-container);
+    }
+    .m3-section-title {
+      font-size: 0.6875rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--m3-text-muted);
+      margin-bottom: 0.5rem;
+      padding-left: 0.15rem;
+    }
+    /* Global M3 button refinements */
+    button.neo-btn-primary,
+    .neo-btn-primary {
+      background: var(--m3-primary) !important;
+      color: var(--m3-on-primary) !important;
+      border: none !important;
+      border-radius: 9999px !important;
+      box-shadow: 0 1px 3px rgba(59, 49, 70, 0.16);
+    }
+    input[type="text"], input[type="number"], input[type="date"], input[type="time"],
+    input[type="datetime-local"], select, textarea {
+      border-radius: 0.75rem !important;
+      border-color: var(--m3-outline-variant) !important;
+      background: var(--m3-surface-low) !important;
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: 2px solid var(--m3-primary) !important;
+      outline-offset: 1px;
+      border-color: transparent !important;
+    }
+    /* Modal sheets → M3 */
+    .modal-sheet {
+      background: var(--m3-surface-low) !important;
+      border-radius: 1.75rem 1.75rem 0 0 !important;
+      box-shadow: 0 -4px 24px rgba(59, 49, 70, 0.12);
+    }
+    @media (min-width: 640px) {
+      .modal-sheet { border-radius: 1.75rem !important; }
+    }
+    .childcare-theme {
+      --m3-secondary-container: #E7F2EC;
+    }
+    .childcare-compact .neo-card {
+      border-radius: 1.25rem;
     }
 </style>
 </head>
 <body class="bg-[#FAF5EB] text-[#3B3146] antialiased">
   <div id="root"></div>
   <!-- Precompiled app (no Babel in browser) -->
-  <script src="./features-extra.js?v=6.4.0"></script>
-  <script src="./app.js?v=6.4.0"></script>
-  <script type="module" src="./sync-trystero.js?v=6.4.0"></script>
+  <script src="./features-extra.js?v=6.4.2"></script>
+  <script src="./app.js?v=6.4.2"></script>
+  <script type="module" src="./sync-trystero.js?v=6.4.2"></script>
 </body>
 </html>

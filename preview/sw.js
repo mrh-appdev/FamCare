@@ -1,5 +1,5 @@
-/* FamCare Service Worker v6.4.0 — Vaccines, Growth %, Sleep charts, Mood, Local notifs */
-const CACHE = 'famcare-v6.4.0';
+/* FamCare Service Worker v6.4.2 — Vaccines, Growth %, Sleep charts, Mood, Local notifs */
+const CACHE = 'famcare-v6.4.2';
 const LOCAL_CORE = [
   './',
   './index.html',
