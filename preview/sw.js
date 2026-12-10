@@ -1,5 +1,5 @@
-/* FamCare Service Worker v6.3.1 — Material 3 Konpeito Sugar Candy release */
-const CACHE = 'famcare-v6.3.1';
+/* FamCare Service Worker v6.3.2 — Material 3 Konpeito Sugar Candy release */
+const CACHE = 'famcare-v6.3.2';
 const LOCAL_CORE = [
   './',
   './index.html',
@@ -51,6 +51,7 @@ function shellName(url) {
     name === '' ||
     name === 'index.html' ||
     name === 'app.js' ||
+    name === 'sync-trystero.js' ||
     name === 'sw.js' ||
     name === 'manifest.json' ||
     url.pathname.endsWith('/')
@@ -67,34 +68,39 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  const isUpdateCheck = url.searchParams.has('update_check');
   const navigate = req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html');
   const isShell = navigate || shellName(url);
 
-  // App shell: always try network first (ignore query string for cache key of app.js)
+  // App shell: always try network first (do not cache or fall back on explicit update checks)
   if (isShell) {
     event.respondWith((async () => {
       try {
-        const net = await fetch(req, { cache: 'no-store' });
+        const net = await fetch(req.url, { cache: 'no-store', credentials: 'same-origin' });
         if (net && net.ok) {
-          const cache = await caches.open(CACHE);
-          // Store under both the request URL and clean path for offline
-          try { await cache.put(req, net.clone()); } catch (_) {}
-          if (url.pathname.endsWith('app.js') || url.pathname.endsWith('/app.js')) {
-            try {
-              const clean = new Request(new URL('app.js', self.registration.scope).href, { credentials: 'same-origin' });
-              await cache.put(clean, net.clone());
-            } catch (_) {}
-          }
-          if (navigate || url.pathname.endsWith('index.html') || url.pathname.endsWith('/')) {
-            try {
-              const cleanIdx = new Request(new URL('index.html', self.registration.scope).href, { credentials: 'same-origin' });
-              await cache.put(cleanIdx, net.clone());
-              await cache.put(new Request(self.registration.scope), net.clone());
-            } catch (_) {}
+          if (!isUpdateCheck) {
+            const cache = await caches.open(CACHE);
+            try { await cache.put(req, net.clone()); } catch (_) {}
+            if (url.pathname.endsWith('app.js') || url.pathname.endsWith('/app.js')) {
+              try {
+                const clean = new Request(new URL('app.js', self.registration.scope).href, { credentials: 'same-origin' });
+                await cache.put(clean, net.clone());
+              } catch (_) {}
+            }
+            if (navigate || url.pathname.endsWith('index.html') || url.pathname.endsWith('/')) {
+              try {
+                const cleanIdx = new Request(new URL('index.html', self.registration.scope).href, { credentials: 'same-origin' });
+                await cache.put(cleanIdx, net.clone());
+                await cache.put(new Request(self.registration.scope), net.clone());
+              } catch (_) {}
+            }
           }
           return net;
         }
       } catch (_) {}
+      if (isUpdateCheck) {
+        return new Response('Offline', { status: 200, statusText: 'OK', headers: { 'X-FamCare-Offline': '1' } });
+      }
       // Offline fallback
       const cached = await caches.match(req);
       if (cached) return cached;
