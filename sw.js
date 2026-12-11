@@ -1,5 +1,5 @@
-/* FamCare Service Worker v6.7.2 — Material 3 Mobile Schedule & Member Carousel */
-const CACHE = 'famcare-v6.7.2';
+/* FamCare Service Worker v6.7.3 — Material 3 Mobile Schedule & Member Carousel */
+const CACHE = 'famcare-v6.7.3';
 const LOCAL_CORE = [
   './',
   './index.html',

@@ -1,8 +1,8 @@
 const { useState, useEffect, useMemo, Component, useRef } = React;
-const APP_VERSION = "v6.7.2"; // Fix PIN layout, childcare all-members, header align
+const APP_VERSION = "v6.7.3"; // Fix data wipe on update/PIN unlock
 const BUG_REPORT_FORM_URL = "https://forms.gle/F6GQaBneSXsLqEKs8";
 const APP_RELEASE_DATE = "2026-12-11";
-const APP_BUILD_ID = "bld-20261211-v672";
+const APP_BUILD_ID = "bld-20261211-v673";
 function hasValidTemp(val) {
   return val !== null && val !== void 0 && val !== "" && !isNaN(Number(val));
 }
@@ -1673,9 +1673,21 @@ function App() {
         }
         await idbSet("fam_health_version", APP_VERSION);
         await idbSet("fam_health_last_migrated", (/* @__PURE__ */ new Date()).toISOString());
+        if (!cancelled) {
+          setDbReady(true);
+          // CRITICAL: when PIN is required, sensitive collections are still empty in React state.
+          // Marking dataHydrated=true here would let persist effects overwrite IndexedDB with [].
+          // Only mark fully hydrated when there is no PIN, or after successful unlock.
+          if (!pinRequired) {
+            setDataHydrated(true);
+            setSessionUnlocked(true);
+          } else {
+            // Prefs are loaded; sensitive data waits for unlock.
+            setDataHydrated(false);
+          }
+        }
       } catch (e) {
         console.warn("IDB boot error", e);
-      } finally {
         if (!cancelled) {
           setDbReady(true);
           setDataHydrated(true);
@@ -1745,8 +1757,12 @@ function App() {
     (async () => {
       const onboarded = await idbGet("fam_health_onboarded");
       const lastVer = await idbGet("fam_health_last_onboard_ver");
-      if (!onboarded || lastVer !== APP_VERSION) {
+      // Only show full onboarding for true first-run. Version bumps must NOT reset the
+      // user into a "start fresh" flow — that was a common cause of perceived data loss.
+      if (!onboarded) {
         setShowOnboarding(true);
+      } else if (lastVer !== APP_VERSION) {
+        try { await idbSet("fam_health_last_onboard_ver", APP_VERSION); } catch (_) {}
       }
     })();
   }, [dbReady]);
@@ -1779,13 +1795,16 @@ function App() {
     }
   }, [family, selectedMemberId, securityPin, sessionUnlocked]);
   // Per-collection IDB persistence (avoids re-encrypting large stores on preference changes)
-  useEffect(() => { if (dbReady && dataHydrated) idbSet("fam_health_family", family); }, [dbReady, dataHydrated, family]);
-  useEffect(() => { if (dbReady && dataHydrated) idbSet("fam_health_cases", cases); }, [dbReady, dataHydrated, cases]);
-  useEffect(() => { if (dbReady && dataHydrated) idbSet("fam_health_logs", logs); }, [dbReady, dataHydrated, logs]);
-  useEffect(() => { if (dbReady && dataHydrated) idbSet("fam_health_meds", medicines); }, [dbReady, dataHydrated, medicines]);
-  useEffect(() => { if (dbReady && dataHydrated) idbSet("fam_health_baby_events", babyEvents); }, [dbReady, dataHydrated, babyEvents]);
-  useEffect(() => { if (dbReady && dataHydrated) idbSet("fam_health_vaccines", vaccines); }, [dbReady, dataHydrated, vaccines]);
-  useEffect(() => { if (dbReady && dataHydrated) idbSet("fam_health_moods", moods); }, [dbReady, dataHydrated, moods]);
+  // Persist sensitive collections only after a real unlock/hydrate. Never write while PIN-locked
+  // with empty React state — that used to wipe encrypted IndexedDB on every cold start / update.
+  const canPersistSensitive = dbReady && dataHydrated && (!securityPin || sessionUnlocked);
+  useEffect(() => { if (canPersistSensitive) idbSet("fam_health_family", family); }, [canPersistSensitive, family]);
+  useEffect(() => { if (canPersistSensitive) idbSet("fam_health_cases", cases); }, [canPersistSensitive, cases]);
+  useEffect(() => { if (canPersistSensitive) idbSet("fam_health_logs", logs); }, [canPersistSensitive, logs]);
+  useEffect(() => { if (canPersistSensitive) idbSet("fam_health_meds", medicines); }, [canPersistSensitive, medicines]);
+  useEffect(() => { if (canPersistSensitive) idbSet("fam_health_baby_events", babyEvents); }, [canPersistSensitive, babyEvents]);
+  useEffect(() => { if (canPersistSensitive) idbSet("fam_health_vaccines", vaccines); }, [canPersistSensitive, vaccines]);
+  useEffect(() => { if (canPersistSensitive) idbSet("fam_health_moods", moods); }, [canPersistSensitive, moods]);
   useEffect(() => { if (dbReady && dataHydrated) idbSet("fam_health_notif_enabled", notifEnabled); }, [dbReady, dataHydrated, notifEnabled]);
   useEffect(() => { if (dbReady && dataHydrated) idbSetRaw("fam_health_pin", securityPin); }, [dbReady, dataHydrated, securityPin]);
   useEffect(() => { if (dbReady && dataHydrated) idbSet("fam_health_selected_mem", selectedMemberId); }, [dbReady, dataHydrated, selectedMemberId]);
@@ -3027,17 +3046,33 @@ ${c.doctorComments}
           try {
             if (window.FamCareCrypto && plainPin) {
               const wrap = await idbGetRaw("fam_health_dek");
-              await window.FamCareCrypto.unlockDataKeyFromPin(plainPin, wrap || null);
+              // Detect existing encrypted envelopes so we never mint a fresh DEK over them
+              let hasEncrypted = false;
+              try {
+                for (const k of ["fam_health_family", "fam_health_cases", "fam_health_logs", "fam_health_meds", "fam_health_baby_events"]) {
+                  const raw = await idbGetRaw(k);
+                  if (window.FamCareCrypto.isIdbEnvelope(raw)) { hasEncrypted = true; break; }
+                }
+              } catch (_) {}
+              if (!wrap && hasEncrypted) {
+                console.error("FamCare: encrypted data present but DEK wrap missing — refusing to create a new key (would lose data)");
+                throw new Error("DEK_MISSING");
+              }
+              const unlockedWrap = await window.FamCareCrypto.unlockDataKeyFromPin(plainPin, wrap || null);
               // migrate plaintext PIN → hash once
               if (typeof securityPin === "string" && securityPin.length > 0) {
                 const hashed = await window.FamCareCrypto.hashPin(plainPin);
                 setSecurityPin(hashed);
                 await idbSetRaw("fam_health_pin", hashed);
-                if (!wrap) {
-                  const w = await window.FamCareCrypto.unlockDataKeyFromPin(plainPin, null);
-                  await idbSetRaw("fam_health_dek", w);
+                if (!wrap && unlockedWrap) {
+                  await idbSetRaw("fam_health_dek", unlockedWrap);
                 }
-                await reencryptAllSensitiveIdb();
+                // Only re-encrypt when we have a working key and (ideally) just migrated
+                try { await reencryptAllSensitiveIdb(); } catch (re) { console.warn("reencrypt", re); }
+              } else if (!wrap && unlockedWrap) {
+                // First-time DEK for already-hashed PIN with plaintext data
+                await idbSetRaw("fam_health_dek", unlockedWrap);
+                try { await reencryptAllSensitiveIdb(); } catch (re) { console.warn("reencrypt", re); }
               }
               // load sensitive collections after unlock
               const [fam, cas, lg, med, babyEv, vax, moodList] = await Promise.all([
@@ -3056,9 +3091,13 @@ ${c.doctorComments}
               if (Array.isArray(babyEv)) setBabyEvents(babyEv);
               if (Array.isArray(vax)) setVaccines(vax);
               if (Array.isArray(moodList)) setMoods(moodList);
+              // Safe to persist from now on
+              setDataHydrated(true);
             }
           } catch (e) { console.warn("unlock", e); }
           setSessionUnlocked(true);
+          // Even if crypto path skipped, allow prefs persistence; sensitive stays guarded by canPersistSensitive
+          setDataHydrated(true);
         },
         onForgot: () => setShowForgotConfirm(true),
         showForgotConfirm,
