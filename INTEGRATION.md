@@ -71,7 +71,7 @@ The component still accepts the same `items` shape (`title`, `subtitle`, `detail
 
 ## Licence
 
-Same as the original FamCare package (non-commercial personal use for the application code). The pure demos are also non-commercial.
+FamCare application code is under the MIT License (see LICENSE), with a notice that it is a personal utility — not for professional, medical, or commercial use; provided as-is; no liability. Consult a doctor for medical advice.
 
 ## Quick Import (JSON) – Childcare
 

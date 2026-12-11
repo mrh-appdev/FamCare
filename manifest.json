@@ -1,7 +1,7 @@
 {
   "name": "FamCare - Family Health Tracker",
   "short_name": "FamCare",
-  "description": "Personal non-commercial offline log for family illness and care notes. Not a medical device or health product.",
+  "description": "Personal offline family care notes utility. Not for professional, medical, or commercial use. Not a medical product — consult your doctor. Provided as-is.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
@@ -66,5 +66,5 @@
       "purpose": "any"
     }
   ],
-  "version": "6.4.6"
+  "version": "6.4.8"
 }

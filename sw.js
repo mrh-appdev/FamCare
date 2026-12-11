@@ -1,5 +1,5 @@
-/* FamCare Service Worker v6.4.6 — Vaccines, Growth %, Sleep charts, Mood, Local notifs */
-const CACHE = 'famcare-v6.4.6';
+/* FamCare Service Worker v6.4.8 — Vaccines, Growth %, Sleep charts, Mood, Local notifs */
+const CACHE = 'famcare-v6.4.8';
 const LOCAL_CORE = [
   './',
   './index.html',
@@ -8,7 +8,7 @@ const LOCAL_CORE = [
   './features-extra.js',
   './sync-trystero.js',
   './sw.js',
-  './icon/icon.svg',
+  './icon/favicon-32.png',
   './icon/apple-touch-icon.png',
   './icon/icon-192.png',
   './icon/icon-512.png',
