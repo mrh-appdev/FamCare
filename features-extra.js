@@ -402,8 +402,9 @@
     const [open, setOpen] = React.useState(false);
     const [selected, setSelected] = React.useState([]);
     const [note, setNote] = React.useState("");
-    const today = new Date().toISOString().slice(0, 10);
+    const today = (typeof getLocalDateString === "function" ? getLocalDateString() : new Date().toISOString().slice(0, 10));
     const todayMoods = (moods || []).filter((m) => m.memberId === member.id && String(m.at || "").slice(0, 10) === today)
+      .filter((m) => (m.tags && m.tags.length) || (m.note && String(m.note).trim()))
       .sort((a, b) => new Date(b.at) - new Date(a.at));
 
     const toggle = (id) => {
