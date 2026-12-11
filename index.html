@@ -1422,13 +1422,213 @@
         grid-template-columns: repeat(5, minmax(0, 1fr));
       }
     }
+
+    /* ========== Material 3 Date & Time fields ========== */
+    input[type="date"],
+    input[type="time"],
+    input[type="datetime-local"] {
+      -webkit-appearance: none;
+      appearance: none;
+      display: block;
+      width: 100%;
+      min-height: 3rem;
+      padding: 0.65rem 0.9rem !important;
+      border-radius: 0.75rem !important;
+      border: 1px solid var(--m3-outline, rgba(59, 49, 70, 0.22)) !important;
+      background: var(--m3-surface-low, #FFFDF8) !important;
+      color: var(--m3-text, #3B3146) !important;
+      font-size: 0.9375rem !important;
+      font-weight: 500;
+      line-height: 1.25;
+      box-shadow: none !important;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+    }
+    input[type="date"]:hover,
+    input[type="time"]:hover,
+    input[type="datetime-local"]:hover {
+      background: #F7F1E8 !important;
+    }
+    input[type="date"]:focus,
+    input[type="time"]:focus,
+    input[type="datetime-local"]:focus {
+      outline: none !important;
+      border-color: transparent !important;
+      box-shadow: 0 0 0 2px var(--m3-primary, #7E6896) !important;
+      background: #FFFDF8 !important;
+    }
+    input[type="date"]::-webkit-calendar-picker-indicator,
+    input[type="time"]::-webkit-calendar-picker-indicator,
+    input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+      cursor: pointer;
+      opacity: 0.65;
+      padding: 0.25rem;
+      margin-left: 0.35rem;
+      border-radius: 0.35rem;
+    }
+    input[type="date"]::-webkit-calendar-picker-indicator:hover,
+    input[type="time"]::-webkit-calendar-picker-indicator:hover,
+    input[type="datetime-local"]::-webkit-calendar-picker-indicator:hover {
+      opacity: 1;
+      background: var(--m3-primary-container, #E9E0F0);
+    }
+    .m3-field-label {
+      display: block;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--m3-text-muted, #5E526A);
+      margin-bottom: 0.35rem;
+    }
+    /* Assist chips under datetime (Material 3) */
+    .time-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-top: 0.5rem;
+    }
+    .time-chips button {
+      min-height: 2rem;
+      padding: 0.3rem 0.85rem;
+      border-radius: 9999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      border: 1px solid var(--m3-outline, rgba(59, 49, 70, 0.22));
+      background: transparent;
+      color: var(--m3-text, #3B3146);
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .time-chips button:hover {
+      background: var(--m3-primary-container, #E9E0F0);
+      border-color: transparent;
+    }
+    .time-chips button:active {
+      background: #D5C6E0;
+    }
+
+    /* ========== Material 3 Button Group (Taken / Time / Skip) ========== */
+    .m3-btn-group {
+      display: inline-flex;
+      align-items: stretch;
+      border-radius: 9999px;
+      border: 1px solid var(--m3-outline, rgba(59, 49, 70, 0.22));
+      background: var(--m3-surface-low, #FFFDF8);
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .m3-btn-group > button {
+      min-height: 2.25rem;
+      padding: 0.35rem 0.75rem;
+      border: none !important;
+      border-radius: 0 !important;
+      background: transparent !important;
+      box-shadow: none !important;
+      font-size: 0.6875rem;
+      font-weight: 600;
+      color: var(--m3-text, #3B3146);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.25rem;
+      transition: background-color 0.15s ease, color 0.15s ease;
+      border-right: 1px solid var(--m3-outline-variant, rgba(59, 49, 70, 0.11)) !important;
+    }
+    .m3-btn-group > button:last-child {
+      border-right: none !important;
+    }
+    .m3-btn-group > button:hover {
+      background: var(--m3-primary-container, #E9E0F0) !important;
+    }
+    .m3-btn-group > button:active {
+      background: #D5C6E0 !important;
+    }
+    .m3-btn-group > button.is-primary,
+    .m3-btn-group > button.m3-btn-filled {
+      background: var(--m3-primary, #7E6896) !important;
+      color: #fff !important;
+    }
+    .m3-btn-group > button.is-primary:hover,
+    .m3-btn-group > button.m3-btn-filled:hover {
+      background: var(--m3-primary-hover, #6B5682) !important;
+    }
+    .m3-btn-group > button.is-muted {
+      color: var(--m3-text-muted, #5E526A);
+    }
+
+    /* Page hero (Settings-style header, reusable) */
+    .page-hero {
+      border-radius: 1.5rem;
+      padding: 1rem 1.1rem;
+      background: var(--m3-surface-low, #FFFDF8);
+      border: 1px solid var(--m3-outline-variant, rgba(59, 49, 70, 0.11));
+      box-shadow: 0 1px 3px rgba(59, 49, 70, 0.06);
+    }
+    .page-hero h2 {
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--m3-text, #3B3146);
+      line-height: 1.25;
+    }
+    .page-hero .page-hero-sub {
+      font-size: 0.75rem;
+      color: var(--m3-text-muted, #5E526A);
+      margin-top: 0.25rem;
+      line-height: 1.4;
+    }
+    .page-hero .page-hero-meta {
+      font-size: 0.625rem;
+      color: #8A7E96;
+      font-family: ui-monospace, monospace;
+      margin-top: 0.2rem;
+    }
+
+
+    /* Material 3 icon buttons */
+    .m3-icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 2.5rem;
+      height: 2.5rem;
+      min-width: 2.5rem;
+      min-height: 2.5rem;
+      padding: 0;
+      border-radius: 9999px;
+      border: none;
+      background: transparent;
+      color: var(--m3-text-muted, #5E526A);
+      transition: background-color 0.15s ease, color 0.15s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .m3-icon-btn:hover {
+      background: var(--m3-primary-container, #E9E0F0);
+      color: var(--m3-text, #3B3146);
+    }
+    .m3-icon-btn:active {
+      background: #D5C6E0;
+    }
+    .m3-icon-btn.is-danger {
+      color: #B3261E;
+    }
+    .m3-icon-btn.is-danger:hover {
+      background: #FCE8E6;
+      color: #9E1515;
+    }
+    .m3-icon-btn.is-tonal {
+      background: var(--m3-surface-low, #FFFDF8);
+      border: 1px solid var(--m3-outline-variant, rgba(59, 49, 70, 0.12));
+    }
+    .m3-icon-btn.is-tonal:hover {
+      background: var(--m3-primary-container, #E9E0F0);
+      border-color: transparent;
+    }
+
 </style>
 </head>
 <body class="bg-[#FAF5EB] text-[#3B3146] antialiased">
   <div id="root"></div>
   <!-- Precompiled app (no Babel in browser) -->
-  <script src="./features-extra.js?v=6.4.8"></script>
-  <script src="./app.js?v=6.4.8"></script>
-  <script type="module" src="./sync-trystero.js?v=6.4.8"></script>
+  <script src="./features-extra.js?v=6.5.0"></script>
+  <script src="./app.js?v=6.5.0"></script>
+  <script type="module" src="./sync-trystero.js?v=6.5.0"></script>
 </body>
 </html>
