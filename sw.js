@@ -1,10 +1,13 @@
-/* FamCare Service Worker v6.5.0 — Vaccines, Growth %, Sleep charts, Mood, Local notifs */
-const CACHE = 'famcare-v6.5.0';
+/* FamCare Service Worker v6.7.1 — Material 3 Mobile Schedule & Member Carousel */
+const CACHE = 'famcare-v6.7.1';
 const LOCAL_CORE = [
   './',
   './index.html',
   './manifest.json',
+  './m3-theme.css',
   './app.js',
+  './dashboard-m3.js',
+  './security-crypto.js',
   './features-extra.js',
   './sync-trystero.js',
   './sw.js',
@@ -51,7 +54,11 @@ function shellName(url) {
   return (
     name === '' ||
     name === 'index.html' ||
+    name === 'm3-theme.css' ||
     name === 'app.js' ||
+    name === 'dashboard-m3.js' ||
+    name === 'features-extra.js' ||
+    name === 'security-crypto.js' ||
     name === 'sync-trystero.js' ||
     name === 'sw.js' ||
     name === 'manifest.json' ||

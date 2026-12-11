@@ -58,9 +58,23 @@
     [60, 99.9, 103.3, 109.4, 115.5, 119.8]
   ];
 
+  const WHO_HEAD_BOYS = [
+    [0, 32.1, 33.2, 34.5, 35.7, 36.9], [1, 35.1, 36.1, 37.3, 38.5, 39.5], [2, 36.9, 37.9, 39.1, 40.3, 41.3],
+    [3, 38.3, 39.3, 40.5, 41.7, 42.7], [4, 39.4, 40.4, 41.6, 42.9, 43.9], [6, 41.0, 42.0, 43.3, 44.6, 45.6],
+    [9, 42.6, 43.7, 45.0, 46.3, 47.4], [12, 43.6, 44.7, 46.1, 47.4, 48.5], [18, 44.9, 46.0, 47.4, 48.8, 49.9],
+    [24, 45.7, 46.9, 48.3, 49.7, 50.9], [36, 46.8, 48.0, 49.5, 51.0, 52.2]
+  ];
+  const WHO_HEAD_GIRLS = [
+    [0, 31.7, 32.7, 33.9, 35.1, 36.1], [1, 34.3, 35.3, 36.5, 37.7, 38.8], [2, 36.0, 37.0, 38.3, 39.5, 40.5],
+    [3, 37.2, 38.2, 39.5, 40.8, 41.9], [4, 38.2, 39.3, 40.6, 41.9, 43.0], [6, 39.8, 40.9, 42.2, 43.5, 44.6],
+    [9, 41.4, 42.5, 43.8, 45.2, 46.3], [12, 42.4, 43.5, 44.9, 46.3, 47.4], [18, 43.8, 44.9, 46.2, 47.7, 48.8],
+    [24, 44.6, 45.8, 47.2, 48.6, 49.8], [36, 45.8, 47.0, 48.5, 50.0, 51.2]
+  ];
+
   function interpTable(table, month) {
     if (month == null || month < 0) return null;
-    if (month > 60) month = 60;
+    const maxM = table[table.length - 1][0];
+    if (month > maxM) month = maxM;
     let lo = table[0], hi = table[table.length - 1];
     for (let i = 0; i < table.length - 1; i++) {
       if (month >= table[i][0] && month <= table[i + 1][0]) {
@@ -91,21 +105,25 @@
     return 97;
   }
 
-  function growthPercentiles(mem, weightKg, heightCm, onDate) {
+  function growthPercentiles(mem, weightKg, heightCm, onDate, headCm) {
     const months = ageInMonths(mem, onDate);
     if (months == null) return null;
     const sex = (mem.sex || mem.gender || "").toString().toLowerCase();
     const isGirl = sex === "f" || sex === "female" || sex === "girl" || sex === "女";
     const wTable = isGirl ? WHO_WEIGHT_GIRLS : WHO_WEIGHT_BOYS;
     const hTable = isGirl ? WHO_HEIGHT_GIRLS : WHO_HEIGHT_BOYS;
+    const hcTable = isGirl ? WHO_HEAD_GIRLS : WHO_HEAD_BOYS;
     const wBand = interpTable(wTable, months);
     const hBand = interpTable(hTable, months);
+    const hcBand = months <= 36 ? interpTable(hcTable, months) : null;
     return {
       months,
       weightPct: estimatePercentile(weightKg, wBand),
       heightPct: estimatePercentile(heightCm, hBand),
+      headPct: estimatePercentile(headCm, hcBand),
       weightBand: wBand,
       heightBand: hBand,
+      headBand: hcBand,
       note: "Approximate reference curves for personal charting only — not a clinical assessment."
     };
   }
@@ -645,6 +663,54 @@
     );
   }
 
+  function downloadDoseIcs(med, lang) {
+    if (!med || !med.name) return false;
+    const times = Array.isArray(med.doseTimes) && med.doseTimes.length ? med.doseTimes : ["09:00"];
+    const pad = (n) => String(n).padStart(2, "0");
+    const now = new Date();
+    const y = now.getFullYear(), m = pad(now.getMonth() + 1), d = pad(now.getDate());
+    const count = Math.max(1, Math.min(30, parseInt(med.durationDays, 10) || 7));
+    const lines = [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//FamCare//Offline Reminder//EN"
+    ];
+    times.forEach((tm, idx) => {
+      const parts = String(tm).split(":");
+      const hh = pad(parseInt(parts[0], 10) || 9);
+      const mm = pad(parseInt(parts[1], 10) || 0);
+      const dtStart = `${y}${m}${d}T${hh}${mm}00`;
+      const summary = `${med.name}${med.dosage ? " (" + med.dosage + ")" : ""}`;
+      lines.push(
+        "BEGIN:VEVENT",
+        `UID:famcare-${med.id || "med"}-${idx}-${Date.now()}@famcare.local`,
+        `DTSTART:${dtStart}`,
+        "DURATION:PT15M",
+        `RRULE:FREQ=DAILY;COUNT=${count}`,
+        `SUMMARY:${summary}`,
+        `DESCRIPTION:${lang === "zh" ? "FamCare 用藥提醒" : "FamCare medicine reminder"}`,
+        "BEGIN:VALARM",
+        "TRIGGER:-PT0M",
+        "ACTION:DISPLAY",
+        `DESCRIPTION:${summary}`,
+        "END:VALARM",
+        "END:VEVENT"
+      );
+    });
+    lines.push("END:VCALENDAR");
+    const blob = new Blob([lines.join("\r\n")], { type: "text/calendar;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${String(med.name).replace(/[^a-zA-Z0-9_-]+/g, "_")}-reminder.ics`;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+      try { document.body.removeChild(a); URL.revokeObjectURL(url); } catch (_) {}
+    }, 1000);
+    return true;
+  }
+
   // Export API
   global.FamCareExtra = {
     uid,
@@ -660,6 +726,7 @@
     clearLocalReminder,
     clearAllLocalReminders,
     refreshMedicineReminders,
+    downloadDoseIcs,
     GrowthPercentileCard,
     SleepAnalyticsChart,
     MoodQuickLog,

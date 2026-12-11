@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="en" data-font="standard">
 <head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://esm.sh; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://cdn.jsdelivr.net https://esm.sh https: wss: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>FamCare - Family Health Tracker</title>
@@ -25,6 +27,7 @@
   <link rel="apple-touch-icon" sizes="120x120" href="./icon/icon-120.png">
   <link rel="apple-touch-icon" sizes="76x76" href="./icon/icon-76.png">
   <link rel="manifest" href="./manifest.json">
+  <link rel="stylesheet" href="./m3-theme.css?v=6.7.1">
 
   <!-- Offline-first: local Tailwind (browser build), no CDN required after install -->
   <script src="./vendor/tailwindcss.js"></script>
@@ -1627,8 +1630,10 @@
 <body class="bg-[#FAF5EB] text-[#3B3146] antialiased">
   <div id="root"></div>
   <!-- Precompiled app (no Babel in browser) -->
-  <script src="./features-extra.js?v=6.5.0"></script>
-  <script src="./app.js?v=6.5.0"></script>
-  <script type="module" src="./sync-trystero.js?v=6.5.0"></script>
+  <script src="./security-crypto.js?v=6.7.1"></script>
+  <script src="./features-extra.js?v=6.7.1"></script>
+  <script src="./dashboard-m3.js?v=6.7.1"></script>
+  <script src="./app.js?v=6.7.1"></script>
+  <script type="module" src="./sync-trystero.js?v=6.7.1"></script>
 </body>
 </html>
