@@ -63,12 +63,12 @@ async function loadTrystero() {
 
   // [url, strategyLabel]
   const candidates = [
-    ["https://esm.sh/trystero@0.20.0", "nostr"],
+    // Prefer same-origin vendor when present (CSP-friendly). Fallback CDNs for sub-deps.
+    [new URL("./vendor/trystero.esm.js", import.meta.url).href, "nostr-local"],
     ["https://cdn.jsdelivr.net/npm/trystero@0.20.0/+esm", "nostr"],
-    ["https://esm.sh/trystero@0.20.0/torrent", "torrent"],
+    ["https://esm.sh/trystero@0.20.0", "nostr"],
     ["https://cdn.jsdelivr.net/npm/trystero@0.20.0/torrent/+esm", "torrent"],
-    ["https://esm.sh/trystero@0.22.0", "nostr"],
-    ["https://esm.sh/trystero@0.22.0/torrent", "torrent"]
+    ["https://esm.sh/trystero@0.20.0/torrent", "torrent"]
   ];
 
   let lastErr = null;
@@ -281,10 +281,10 @@ export async function join(roomCode, getData, onRemoteData) {
   joinedAt = Date.now();
 
   const code = String(roomCode || "")
-    .trim()
+    .replace(/[^A-Za-z0-9]/g, "")
     .toUpperCase();
-  if (!code || code.length < 4) {
-    throw new Error("Room code must be at least 4 characters");
+  if (!code || code.length < 12) {
+    throw new Error("Room code must be at least 12 characters");
   }
 
   const loaded = await loadTrystero();
