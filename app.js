@@ -1,8 +1,8 @@
 const { useState, useEffect, useMemo, Component, useRef } = React;
-const APP_VERSION = "v6.7.3"; // Fix data wipe on update/PIN unlock
+const APP_VERSION = "v6.7.4"; // Fix IDB/PIN data-loss bugs & sync SW versions
 const BUG_REPORT_FORM_URL = "https://forms.gle/F6GQaBneSXsLqEKs8";
-const APP_RELEASE_DATE = "2026-12-11";
-const APP_BUILD_ID = "bld-20261211-v673";
+const APP_RELEASE_DATE = "2026-12-12";
+const APP_BUILD_ID = "bld-20261212-v674";
 function hasValidTemp(val) {
   return val !== null && val !== void 0 && val !== "" && !isNaN(Number(val));
 }
@@ -567,8 +567,10 @@ function fromDatetimeLocalValue(val) {
 const IDB_NAME = "FamCareDB";
 const IDB_VER = 1;
 const STORE_DATA = "appData";
+let _idbPromise = null;
 function openFamCareDB() {
-  return new Promise((resolve, reject) => {
+  if (_idbPromise) return _idbPromise;
+  _idbPromise = new Promise((resolve, reject) => {
     const req = indexedDB.open(IDB_NAME, IDB_VER);
     req.onupgradeneeded = (e) => {
       const db = e.target.result;
@@ -576,9 +578,27 @@ function openFamCareDB() {
         db.createObjectStore(STORE_DATA, { keyPath: "key" });
       }
     };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+    req.onblocked = () => {
+      _idbPromise = null;
+      reject(new Error("IndexedDB blocked"));
+    };
+    req.onsuccess = () => {
+      const db = req.result;
+      db.onversionchange = () => {
+        try { db.close(); } catch (_) {}
+        _idbPromise = null;
+      };
+      db.onclose = () => {
+        _idbPromise = null;
+      };
+      resolve(db);
+    };
+    req.onerror = () => {
+      _idbPromise = null;
+      reject(req.error);
+    };
   });
+  return _idbPromise;
 }
 const FAMCARE_SENSITIVE_KEYS = new Set([
   "fam_health_family",
@@ -735,10 +755,10 @@ async function migrateLocalStorageToIDB() {
   await idbSet("_migrated_from_ls", true);
   if (any) console.log("FamCare: migrated localStorage \u2192 IndexedDB");
 }
-const SW_VERSION = "famcare-v6.3.2";
+const SW_VERSION = "famcare-v6.7.4";
 function registerFamCareServiceWorker() {
   if (!("serviceWorker" in navigator)) return;
-  navigator.serviceWorker.register("./sw.js?v=6.3.2", { scope: "./" }).then((reg) => {
+  navigator.serviceWorker.register("./sw.js?v=6.7.4", { scope: "./" }).then((reg) => {
     console.log("FamCare SW registered", reg.scope);
     try { reg.update(); } catch (_) {}
   }).catch((err) => {
@@ -1671,6 +1691,11 @@ function App() {
           if (memId && list.some((f) => f.id === memId)) setSelectedMemberId(memId);
           else if (list.length) setSelectedMemberId(list[0].id);
         }
+        try {
+          if (navigator.storage && typeof navigator.storage.persist === "function") {
+            navigator.storage.persist().catch(() => {});
+          }
+        } catch (_) {}
         await idbSet("fam_health_version", APP_VERSION);
         await idbSet("fam_health_last_migrated", (/* @__PURE__ */ new Date()).toISOString());
         if (!cancelled) {
@@ -1690,7 +1715,8 @@ function App() {
         console.warn("IDB boot error", e);
         if (!cancelled) {
           setDbReady(true);
-          setDataHydrated(true);
+          // Never mark dataHydrated=true on IDB boot failure — doing so would overwrite stored data with []
+          setDataHydrated(false);
         }
       }
     })();
@@ -3044,6 +3070,14 @@ ${c.doctorComments}
         t,
         onSuccess: async (plainPin) => {
           try {
+            if (!window.FamCareCrypto) {
+              for (const k of ["fam_health_family", "fam_health_cases", "fam_health_logs", "fam_health_meds", "fam_health_baby_events"]) {
+                const raw = await idbGetRaw(k);
+                if (raw && typeof raw === "object" && raw.__famcare_enc) {
+                  throw new Error("CRYPTO_UNAVAILABLE");
+                }
+              }
+            }
             if (window.FamCareCrypto && plainPin) {
               const wrap = await idbGetRaw("fam_health_dek");
               // Detect existing encrypted envelopes so we never mint a fresh DEK over them
@@ -3074,30 +3108,41 @@ ${c.doctorComments}
                 await idbSetRaw("fam_health_dek", unlockedWrap);
                 try { await reencryptAllSensitiveIdb(); } catch (re) { console.warn("reencrypt", re); }
               }
-              // load sensitive collections after unlock
-              const [fam, cas, lg, med, babyEv, vax, moodList] = await Promise.all([
-                idbGet("fam_health_family"),
-                idbGet("fam_health_cases"),
-                idbGet("fam_health_logs"),
-                idbGet("fam_health_meds"),
-                idbGet("fam_health_baby_events"),
-                idbGet("fam_health_vaccines"),
-                idbGet("fam_health_moods")
-              ]);
-              if (Array.isArray(fam)) setFamily(fam);
-              if (Array.isArray(cas)) setCases(cas);
-              if (Array.isArray(lg)) setLogs(lg);
-              if (Array.isArray(med)) setMedicines(med.map((m) => ensureMedOutcomes(m)));
-              if (Array.isArray(babyEv)) setBabyEvents(babyEv);
-              if (Array.isArray(vax)) setVaccines(vax);
-              if (Array.isArray(moodList)) setMoods(moodList);
-              // Safe to persist from now on
-              setDataHydrated(true);
             }
-          } catch (e) { console.warn("unlock", e); }
-          setSessionUnlocked(true);
-          // Even if crypto path skipped, allow prefs persistence; sensitive stays guarded by canPersistSensitive
-          setDataHydrated(true);
+            // Always load sensitive collections after unlock
+            const [fam, cas, lg, med, babyEv, vax, moodList, savedMemId] = await Promise.all([
+              idbGet("fam_health_family"),
+              idbGet("fam_health_cases"),
+              idbGet("fam_health_logs"),
+              idbGet("fam_health_meds"),
+              idbGet("fam_health_baby_events"),
+              idbGet("fam_health_vaccines"),
+              idbGet("fam_health_moods"),
+              idbGet("fam_health_selected_mem")
+            ]);
+            if (Array.isArray(fam)) {
+              setFamily(fam);
+              if (savedMemId && fam.some((f) => f.id === savedMemId)) setSelectedMemberId(savedMemId);
+              else if (fam.length) setSelectedMemberId(fam[0].id);
+            }
+            if (Array.isArray(cas)) setCases(cas);
+            if (Array.isArray(lg)) setLogs(lg);
+            if (Array.isArray(med)) setMedicines(med.map((m) => ensureMedOutcomes(m)));
+            if (Array.isArray(babyEv)) setBabyEvents(babyEv);
+            if (Array.isArray(vax)) setVaccines(vax);
+            if (Array.isArray(moodList)) setMoods(moodList);
+            setSessionUnlocked(true);
+            setDataHydrated(true);
+          } catch (e) {
+            console.warn("unlock", e);
+            setSessionUnlocked(false);
+            setDataHydrated(false);
+            setDialogConfig({
+              title: lang === "zh" ? "無法解鎖本機加密資料" : "Unable to unlock encrypted data",
+              message: lang === "zh" ? "解密本機資料失敗，已鎖定寫入以保護現有紀錄。請重試 PIN 碼或從備份還原。" : "Failed to decrypt local storage. Writing was paused to protect your existing records. Please retry your PIN or restore from backup.",
+              type: "error"
+            });
+          }
         },
         onForgot: () => setShowForgotConfirm(true),
         showForgotConfirm,
@@ -4085,8 +4130,7 @@ toastMessage && /* @__PURE__ */ React.createElement(
           let record = newPin;
           if (window.FamCareCrypto) {
             record = await window.FamCareCrypto.hashPin(newPin);
-            const prevWrap = await idbGetRaw("fam_health_dek");
-            const wrap = await window.FamCareCrypto.unlockDataKeyFromPin(newPin, prevWrap || null);
+            const wrap = await window.FamCareCrypto.rewrapDataKeyWithPin(newPin);
             await idbSetRaw("fam_health_dek", wrap);
             await reencryptAllSensitiveIdb();
           }
@@ -4095,7 +4139,13 @@ toastMessage && /* @__PURE__ */ React.createElement(
           setSessionUnlocked(true);
         } catch (err) {
           console.warn("PIN save/encrypt", err);
-          setSecurityPin(newPin);
+          setIsPinSetupOpen(false);
+          setDialogConfig({
+            title: lang === "zh" ? "PIN 儲存失敗" : "Failed to save PIN",
+            message: lang === "zh" ? "加密金鑰更新失敗，原本的 PIN 設定維持不變。" : "Could not update encryption key. Your previous PIN remains unchanged.",
+            type: "error"
+          });
+          return;
         }
         setIsPinSetupOpen(false);
         setDialogConfig({
@@ -7597,7 +7647,7 @@ function ConfigView({
     /* @__PURE__ */ React.createElement(Icon, { name: "FileText", className: "w-4 h-4" }),
     /* @__PURE__ */ React.createElement("span", null, t.reportBugOpen)
   ), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-slate-400 text-center pt-2 space-y-1" },
-  /* @__PURE__ */ React.createElement("p", null, "FamCare v6.3.2"),
+  /* @__PURE__ */ React.createElement("p", null, "FamCare v6.7.4"),
   /* @__PURE__ */ React.createElement("p", null, "© 2026 Mr H · Non-commercial personal use · Not a medical product"),
   /* @__PURE__ */ React.createElement("p", null, "Local sync: Trystero (MIT) by Dan Motzenbecker — peer-to-peer only, no FamCare health cloud")
 )), /* @__PURE__ */ React.createElement("div", { className: "bg-white border border-sakura-100 rounded-2xl p-5 shadow-sm space-y-3 overflow-hidden" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between gap-3 -mx-5 -mt-5 mb-3 px-5 py-3.5 rounded-t-2xl bg-gradient-to-r from-[#EEF6EE] via-[#F8FBF8] to-washi-50 border-b border-care-200/70" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center space-x-3 min-w-0" }, /* @__PURE__ */ React.createElement("div", { className: "p-2.5 rounded-xl bg-white/80 text-emerald-700 shadow-xs shrink-0" }, /* @__PURE__ */ React.createElement(Icon, { name: "Info", className: "w-5 h-5" })), /* @__PURE__ */ React.createElement("div", { className: "min-w-0" }, /* @__PURE__ */ React.createElement("h4", { className: "font-bold text-slate-900 text-sm leading-snug break-words" }, lang === "zh" ? "\u4F7F\u7528\u8AAA\u660E / \u7528\u6236\u624B\u518A" : "User Manual & Guide"), /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-500 leading-snug break-words" }, lang === "zh" ? "\u96E2\u7DDA\u904B\u4F5C\u3001\u75C5\u60C5\u8207\u5B30\u5152\u7167\u9867\u91CD\u9EDE" : "Offline use, illness & baby care")))), /* @__PURE__ */ React.createElement("div", { className: "space-y-2 text-xs text-slate-700 leading-relaxed" }, /* @__PURE__ */ React.createElement("p", { className: "font-semibold text-sakura-700" }, t.reminderQuestionTitle), /* @__PURE__ */ React.createElement("p", null, t.reminderQuestionAnswer), /* @__PURE__ */ React.createElement("p", { className: "font-semibold text-slate-800 pt-1" }, lang === "zh" ? "\u57FA\u672C\u6D41\u7A0B" : "Basics"), /* @__PURE__ */ React.createElement("ul", { className: "list-disc pl-4 space-y-1 text-[11px] text-slate-600" }, /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "\u5148\u65B0\u589E\u5BB6\u5EAD\u6210\u54E1\uFF08\u5EFA\u8B70\u586B\u5BEB\u51FA\u751F\u65E5\u671F\u4EE5\u81EA\u52D5\u8A08\u7B97\u5E74\u9F61\uFF09\u3002" : "Add family members first (date of birth recommended so age stays accurate)."), /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "\u75C5\u60C5\uFF1A\u70BA\u6210\u54E1\u5EFA\u7ACB\u500B\u6848 \u2192 \u8A18\u9304\u8A3A\u75C7\u3001\u9AD4\u6EAB\uFF0F\u75C7\u72C0\u3001\u8655\u65B9\u85E5\u3002" : "Illness: create a case \u2192 log visits, vitals/symptoms, prescribed medicines."), /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "\u85E5\u7269\u4EE5\u300C\u6BCF\u4E00\u5291\u300D\u8FFD\u8E64\uFF1B\u53EF\u6A19\u8A18\u5DF2\u670D\u3001\u7565\u904E\u6216\u64A4\u92B7\uFF0C\u4E26\u5BEB\u5165\u6642\u9593\u8EF8\u3002" : "Medicines are tracked per dose; mark taken, skipped, or undo \u2014 logged on the timeline."), /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "資料僅存本機；請用設定頁定期匯出 JSON 備份。可選本機網絡同步：同一 Wi‑Fi 配對兩部裝置，收到資料時可選合併或覆寫。" : "Data stays on device; export JSON backups regularly from Settings. Optional Local Network Sync pairs two devices on the same Wi‑Fi (Merge or Overwrite when data arrives)."), /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "\u53EF\u8A2D\u5B9A 6 \u4F4D\u6578 PIN \u4FDD\u8B77\u958B\u555F\u61C9\u7528\u8207\u654F\u611F\u64CD\u4F5C\u3002" : "Optional 6-digit PIN protects app open and sensitive actions.")), /* @__PURE__ */ React.createElement("p", { className: "font-semibold text-[#7E6896] pt-1" }, lang === "zh" ? "\u5B30\u5152\u7167\u9867\uFF08\u7D04 0\u20135 \u6B72\uFF09" : "Baby care (ages about 0\u20135)"), /* @__PURE__ */ React.createElement("ul", { className: "list-disc pl-4 space-y-1 text-[11px] text-slate-600" }, /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "\u7B26\u5408\u5E74\u9F61\u7684\u6210\u54E1\u6703\u5728\u5BB6\u5EAD\u7E3D\u89BD\u8207\u500B\u4EBA\u300C\u4ECA\u65E5\u7167\u9867\u300D\u770B\u5230\u5B30\u5152\u7167\u9867\u5165\u53E3\u3002" : "Eligible members show a baby-care entry on family overview and Today\u2019s Care."), /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "\u53EF\u8A18\u9304\u9935\u98DF\u3001\u63DB\u7247\uFF08\u542B\u60C5\u6CC1\u6A19\u7C64\uFF09\u3001\u7761\u7720\u6642\u6BB5\u8207\u751F\u9577\u6578\u64DA\u3002" : "Log feeds, nappies (with status tags), sleep stretches, and growth measurements."), /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "\u4EE5\u65E5\u671F\u700F\u89BD\u6642\u9593\u8EF8\uFF1B\u6709\u5169\u4F4D\u4EE5\u4E0A\u5E7C\u7AE5\u6642\u53EF\u5728\u9802\u90E8\u5207\u63DB\u6210\u54E1\u3002" : "Browse by day on the timeline; switch children in the top bar when more than one is under 6."), /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "\u751F\u9577\u7D00\u9304\u6703\u986F\u793A\u8868\u683C\uFF1B\u6709\u8DB3\u5920\u9AD4\u91CD\u9EDE\u6642\u6703\u986F\u793A\u7C21\u55AE\u8DA8\u52E2\u3002" : "Growth entries appear in a table; a simple weight trend shows when enough points exist.")), /* @__PURE__ */ React.createElement("div", { className: "pt-3 space-y-2 border-t border-sakura-100" }, /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-slate-500" }, t.tutorialReplayHint), /* @__PURE__ */ React.createElement(

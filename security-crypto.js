@@ -175,11 +175,29 @@
       wrapKey,
       b64decode(wrappedRecord.wrappedKey)
     );
-    sessionDek = await crypto.subtle.importKey("raw", raw, { name: "AES-GCM" }, false, [
+    sessionDek = await crypto.subtle.importKey("raw", raw, { name: "AES-GCM" }, true, [
       "encrypt",
       "decrypt"
     ]);
     return wrappedRecord;
+  }
+
+  async function rewrapDataKeyWithPin(newPin) {
+    if (!sessionDek) {
+      return unlockDataKeyFromPin(newPin, null);
+    }
+    const salt = randomBytes(16);
+    const iv = randomBytes(12);
+    const wrapKey = await pbkdf2Key(newPin, salt, IDB_ITERS, ["encrypt"]);
+    const raw = await crypto.subtle.exportKey("raw", sessionDek);
+    const wrapped = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, wrapKey, raw);
+    return {
+      v: 1,
+      salt: b64encode(salt),
+      iv: b64encode(iv),
+      wrappedKey: b64encode(wrapped),
+      iter: IDB_ITERS
+    };
   }
 
   function lockDataKey() {
@@ -273,6 +291,7 @@
     decryptJsonFromExport,
     isEncryptedExport,
     unlockDataKeyFromPin,
+    rewrapDataKeyWithPin,
     lockDataKey,
     hasDataKey,
     encryptForIdb,

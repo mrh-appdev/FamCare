@@ -1,5 +1,5 @@
-/* FamCare Service Worker v6.7.3 — Material 3 Mobile Schedule & Member Carousel */
-const CACHE = 'famcare-v6.7.3';
+/* FamCare Service Worker v6.7.4 — IDB & PIN Persistence Fix */
+const CACHE = 'famcare-v6.7.4';
 const LOCAL_CORE = [
   './',
   './index.html',
@@ -109,15 +109,11 @@ self.addEventListener('fetch', (event) => {
       if (isUpdateCheck) {
         return new Response('Offline', { status: 200, statusText: 'OK', headers: { 'X-FamCare-Offline': '1' } });
       }
-      // Offline fallback
-      const cached = await caches.match(req);
+      // Offline fallback (ignoreSearch so ?v=x.y.z matches precached ./file)
+      const cached = await caches.match(req, { ignoreSearch: true });
       if (cached) return cached;
-      if (url.pathname.endsWith('app.js')) {
-        const c = await caches.match('./app.js') || await caches.match(new URL('app.js', self.registration.scope).href);
-        if (c) return c;
-      }
       if (navigate) {
-        const c = await caches.match('./index.html') || await caches.match(self.registration.scope);
+        const c = await caches.match('./index.html', { ignoreSearch: true }) || await caches.match(self.registration.scope, { ignoreSearch: true });
         if (c) return c;
       }
       return new Response('Offline', { status: 503, statusText: 'Offline' });
@@ -127,7 +123,7 @@ self.addEventListener('fetch', (event) => {
 
   // Static assets: cache-first + background refresh
   event.respondWith(
-    caches.match(req).then((cached) => {
+    caches.match(req, { ignoreSearch: true }).then((cached) => {
       const refresh = fetch(req).then((res) => {
         if (res && res.ok) {
           caches.open(CACHE).then((c) => c.put(req, res.clone())).catch(() => {});
