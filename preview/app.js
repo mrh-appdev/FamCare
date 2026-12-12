@@ -1,8 +1,8 @@
 const { useState, useEffect, useMemo, Component, useRef } = React;
-const APP_VERSION = "v6.7.7"; // Local Network Sync: vaccines, moods, care goals
+const APP_VERSION = "v6.7.8"; // Insights flags merge + Today widget align
 const BUG_REPORT_FORM_URL = "https://forms.gle/F6GQaBneSXsLqEKs8";
-const APP_RELEASE_DATE = "2026-12-12";
-const APP_BUILD_ID = "bld-20261212-v677";
+const APP_RELEASE_DATE = "2026-12-13";
+const APP_BUILD_ID = "bld-20261213-v678";
 function hasValidTemp(val) {
   return val !== null && val !== void 0 && val !== "" && !isNaN(Number(val));
 }
@@ -755,10 +755,10 @@ async function migrateLocalStorageToIDB() {
   await idbSet("_migrated_from_ls", true);
   if (any) console.log("FamCare: migrated localStorage \u2192 IndexedDB");
 }
-const SW_VERSION = "famcare-v6.7.7";
+const SW_VERSION = "famcare-v6.7.8";
 function registerFamCareServiceWorker() {
   if (!("serviceWorker" in navigator)) return;
-  navigator.serviceWorker.register("./sw.js?v=6.7.7", { scope: "./" }).then((reg) => {
+  navigator.serviceWorker.register("./sw.js?v=6.7.8", { scope: "./" }).then((reg) => {
     console.log("FamCare SW registered", reg.scope);
     try { reg.update(); } catch (_) {}
   }).catch((err) => {
@@ -5592,52 +5592,150 @@ function BabyCareView({
         )
       ) : null
     ),
-    /* M3 Today summary + actions */
+    /* M3 Today summary + actions — aligned with Insights progress cards */
     /* @__PURE__ */ React.createElement("div", { className: "neo-card p-3.5 shadow-sm space-y-3" },
       /* @__PURE__ */ React.createElement("p", { className: "m3-section-title mb-0" }, t.babySummaryStrip || (lang === "zh" ? "今日摘要" : "Today at a glance")),
-      /* @__PURE__ */ React.createElement("div", { className: "space-y-3" },
-        /* @__PURE__ */ React.createElement("div", { className: "m3-stat-row" },
-          /* Primary: feeds */
-          /* @__PURE__ */ React.createElement("div", { className: "summary-tile is-primary bg-[#E7F2EC] border-[#C3DDD1]" },
-            /* @__PURE__ */ React.createElement("p", { className: "label-meta text-[#2B463B]" }, isOlder ? (lang === "zh" ? "正餐/點心" : "Meals") : t.babyFeeds),
-            /* @__PURE__ */ React.createElement("p", { className: "val-primary text-[#3B3146]" }, feedCount)
-          ),
-          /* Primary: milk/water */
-          /* @__PURE__ */ React.createElement("div", { className: "summary-tile is-primary bg-[#E7F2EC] border-[#C3DDD1]" },
-            /* @__PURE__ */ React.createElement("p", { className: "label-meta text-[#2B463B]" }, isOlder ? (lang === "zh" ? "飲水" : "Water") : (lang === "zh" ? "奶 / 水" : "Milk / Water")),
-            /* @__PURE__ */ React.createElement("p", { className: "val-secondary text-[#3B3146] truncate max-w-full px-0.5" }, isOlder ? (totalWaterMl ? totalWaterMl + " ml" : "\u2014") : [totalMilkMl ? (lang === "zh" ? "奶 " : "m ") + totalMilkMl + "ml" : null, totalWaterMl ? (lang === "zh" ? "水 " : "w ") + totalWaterMl + "ml" : null].filter(Boolean).join(" \xB7 ") || "\u2014")
-          ),
-          /* Primary: nappy */
-          /* @__PURE__ */ React.createElement("div", { className: "summary-tile is-primary bg-[#EFE7F5] border-[#D5C6E0]" },
-            /* @__PURE__ */ React.createElement("p", { className: "label-meta text-[#544268]" }, isOlder ? (lang === "zh" ? "排泄" : "Excretion") : (lang === "zh" ? "尿 / 便" : "Wet / Dirty")),
-            /* @__PURE__ */ React.createElement("p", { className: "val-primary text-[#3B3146]" }, wetCount, "/", dirtyCount)
-          ),
-          /* Sleep - always show */
-          /* @__PURE__ */ React.createElement("div", { className: "summary-tile bg-[#F6EFE2] border-[#D7B690]" },
-            /* @__PURE__ */ React.createElement("p", { className: "label-meta text-[#5E462C]" }, lang === "zh" ? "睡眠" : "Sleep"),
-            /* @__PURE__ */ React.createElement("p", { className: "val-secondary text-[#3B3146] font-mono" }, sleepDurationLabel),
-            !isOlder && lastFeedLabel && lastFeedLabel !== "\u2014" ? /* @__PURE__ */ React.createElement("span", { className: "label-meta text-[#5E526A] mt-0.5" }, lang === "zh" ? "上次餵食 " : "Last feed ", lastFeedLabel) : null
-          ),
-          /* Bath only if count > 0 */
-          !isOlder && bathCount > 0 ? /* @__PURE__ */ React.createElement("div", { className: "summary-tile bg-sakura-50 border-sakura-200" },
-            /* @__PURE__ */ React.createElement("p", { className: "label-meta text-sakura-700" }, lang === "zh" ? "沐浴" : "Bath"),
-            /* @__PURE__ */ React.createElement("p", { className: "val-primary text-sakura-900" }, bathCount)
-          ) : null,
-          /* Temp tile - hide when no data */
-          (() => {
-            const memberCaseIds = new Set((cases || []).filter((cs) => cs && cs.memberId === member.id).map((cs) => cs.id));
-            const withTemp = (logs || []).filter((l) => hasValidTemp(l.tempC) && memberCaseIds.has(l.caseId)).sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
-            const latest = withTemp.length ? withTemp[withTemp.length - 1] : null;
-            if (!latest) return null;
-            const st = getTempLevel(latest.tempC);
-            return /* @__PURE__ */ React.createElement("div", { className: `summary-tile border-2 ${st.box}` },
-              /* @__PURE__ */ React.createElement("p", { className: `label-meta ${st.text}` }, t.latestTempLabel || (lang === "zh" ? "體溫" : "Temp")),
-              /* @__PURE__ */ React.createElement("p", { className: `val-primary ${st.text}` }, formatTemp ? formatTemp(latest.tempC) : (Number(latest.tempC).toFixed(1) + "\u00b0C")),
-              /* @__PURE__ */ React.createElement("span", { className: `chip mt-0.5 ${st.level >= 3 ? "chip-danger" : st.level === 2 ? "chip-warn" : "chip-matcha"}` }, lang === "zh" ? st.labelZh : st.labelEn)
-            );
-          })()
-        )
-      ),
+      /* Progress-style metric cards (match Insights widget language) */
+      (() => {
+        const goals = memberGoals || {};
+        const pctOf = (val, g) => {
+          const n = Number(g);
+          if (!n || n <= 0 || isNaN(n)) return null;
+          return Math.min(100, Math.round((Number(val) || 0) / n * 100));
+        };
+        // Build compact progress cards
+        const cards = [];
+        // Sleep
+        {
+          const goal = goals.sleep;
+          const pct = pctOf(totalSleepMinutes, goal);
+          const disp = sleepDurationLabel;
+          cards.push({
+            key: "sleep",
+            icon: "😴",
+            label: lang === "zh" ? "睡眠" : "Sleep",
+            value: disp,
+            sub: lastFeedLabel && lastFeedLabel !== "\u2014" && !isOlder
+              ? ((lang === "zh" ? "上次餵食 " : "Last feed ") + lastFeedLabel)
+              : (goal ? (lang === "zh" ? `目標 ${Math.floor(goal/60)}h` : `Goal ${Math.floor(goal/60)}h`) : (lang === "zh" ? "點擊記錄" : "Tap to log")),
+            pct,
+            onClick: () => openCreate("sleep")
+          });
+        }
+        // Water / Milk
+        if (isOlder) {
+          const goal = goals.water;
+          const pct = pctOf(totalWaterMl, goal);
+          cards.push({
+            key: "water",
+            icon: "💧",
+            label: lang === "zh" ? "喝水" : "Water",
+            value: totalWaterMl ? totalWaterMl + " ml" : "—",
+            sub: goal ? `${totalWaterMl || 0} / ${goal} ml` : (lang === "zh" ? "點擊記錄" : "Tap to log"),
+            pct,
+            onClick: () => applyTemplate("water250")
+          });
+        } else {
+          const goal = goals.milk;
+          const pct = pctOf(totalMilkMl, goal);
+          cards.push({
+            key: "milk",
+            icon: "🍼",
+            label: lang === "zh" ? "奶量" : "Milk",
+            value: totalMilkMl ? totalMilkMl + " ml" : "—",
+            sub: totalWaterMl
+              ? ((lang === "zh" ? "水 " : "Water ") + totalWaterMl + " ml")
+              : (goal ? `${totalMilkMl || 0} / ${goal} ml` : (lang === "zh" ? "點擊記錄" : "Tap to log")),
+            pct,
+            onClick: () => openCreate("feed")
+          });
+        }
+        // Feeds / meals
+        {
+          const goal = goals.feeds;
+          const pct = pctOf(feedCount, goal);
+          cards.push({
+            key: "feeds",
+            icon: isOlder ? "🍽️" : "🍼",
+            label: isOlder ? (lang === "zh" ? "餐次" : "Meals") : (lang === "zh" ? "餵食" : "Feeds"),
+            value: String(feedCount),
+            sub: goal ? `${feedCount} / ${goal}` : (lang === "zh" ? "點擊記錄" : "Tap to log"),
+            pct,
+            onClick: () => openCreate("feed")
+          });
+        }
+        // Nappy
+        {
+          const goal = goals.nappy;
+          const pct = pctOf(nappyCount, goal);
+          cards.push({
+            key: "nappy",
+            icon: "🧷",
+            label: isOlder ? (lang === "zh" ? "排泄" : "Toilet") : (lang === "zh" ? "尿片" : "Nappy"),
+            value: wetCount + "/" + dirtyCount,
+            sub: goal ? `${nappyCount} / ${goal}` : (lang === "zh" ? `共 ${nappyCount} 次` : `${nappyCount} total`),
+            pct,
+            onClick: () => openCreate("nappy")
+          });
+        }
+        // Bath (only if logged)
+        if (!isOlder && bathCount > 0) {
+          cards.push({
+            key: "bath",
+            icon: "🛁",
+            label: lang === "zh" ? "沐浴" : "Bath",
+            value: String(bathCount),
+            sub: lang === "zh" ? "今日" : "Today",
+            pct: null,
+            onClick: () => openCreate("bath")
+          });
+        }
+        // Temp if present
+        const memberCaseIds = new Set((cases || []).filter((cs) => cs && cs.memberId === member.id).map((cs) => cs.id));
+        const withTemp = (logs || []).filter((l) => hasValidTemp(l.tempC) && memberCaseIds.has(l.caseId)).sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+        const latest = withTemp.length ? withTemp[withTemp.length - 1] : null;
+        if (latest) {
+          const st = getTempLevel(latest.tempC);
+          cards.push({
+            key: "temp",
+            icon: "🌡️",
+            label: t.latestTempLabel || (lang === "zh" ? "體溫" : "Temp"),
+            value: formatTemp ? formatTemp(latest.tempC) : (latest.tempC + "°C"),
+            sub: lang === "zh" ? st.labelZh : st.labelEn,
+            pct: null,
+            onClick: null,
+            accent: st.text
+          });
+        }
+        return /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 gap-2" },
+          cards.map((c) => /* @__PURE__ */ React.createElement(c.onClick ? "button" : "div", {
+            key: c.key,
+            type: c.onClick ? "button" : undefined,
+            onClick: c.onClick || undefined,
+            className: "rounded-2xl border border-[#E8DFD2] bg-[#FFFbf5] p-3 text-left transition active:scale-[0.99] hover:border-amber-300"
+          },
+            /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2 min-w-0" },
+              /* @__PURE__ */ React.createElement("span", { className: "w-8 h-8 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 text-sm" }, c.icon),
+              /* @__PURE__ */ React.createElement("div", { className: "min-w-0 flex-1" },
+                /* @__PURE__ */ React.createElement("p", { className: "text-[11px] font-semibold text-[#5E526A] truncate" }, c.label),
+                /* @__PURE__ */ React.createElement("p", { className: `text-lg font-black leading-tight truncate ${c.accent || "text-[#3B3146]"}` }, c.value)
+              ),
+              c.pct != null
+                ? /* @__PURE__ */ React.createElement("span", { className: "text-sm font-black text-amber-600 shrink-0" }, c.pct + "%")
+                : null
+            ),
+            /* @__PURE__ */ React.createElement("p", { className: "text-[10px] text-[#5E526A] mt-1 truncate" }, c.sub),
+            c.pct != null
+              ? /* @__PURE__ */ React.createElement("div", { className: "h-1.5 rounded-full bg-[#F0E8DC] overflow-hidden mt-2" },
+                  /* @__PURE__ */ React.createElement("div", {
+                    className: "h-full rounded-full",
+                    style: { width: c.pct + "%", background: "linear-gradient(90deg, #F5C06A 0%, #E8A23A 100%)" }
+                  })
+                )
+              : null
+          ))
+        );
+      })(),
       /* Bulk input — M3 tonal */
       /* @__PURE__ */ React.createElement("button", {
         type: "button",
@@ -5992,31 +6090,47 @@ function BabyCareView({
             return "rgba(217, 140, 32, 0.95)";
           };
           const cells = [];
+          const stickers = (insightsData && insightsData.stickers) || {};
           for (let i = 0; i < startPad; i++) cells.push(/* @__PURE__ */ React.createElement("div", { key: "pad" + i, className: "aspect-square" }));
           series.forEach((s) => {
             const raw = metric === "nappy" ? (s.nappy || 0) : (s[metric] || 0);
             const ratio = raw / maxV;
             const isToday = s.day === todayStrLocal;
             const isSel = s.day === dayStr;
+            const st = stickers[s.day] || {};
+            const flagBits = (st.fever ? "🌡️" : "") + (st.nappy ? "🧷" : "");
+            const titleBits = [
+              s.day + ": " + raw,
+              st.fever ? (lang === "zh" ? "發燒" : "fever") : null,
+              st.nappy ? (lang === "zh" ? "異常尿片" : "abnormal nappy") : null
+            ].filter(Boolean).join(" · ");
             cells.push(/* @__PURE__ */ React.createElement("button", {
               key: s.day,
               type: "button",
-              title: s.day + ": " + raw,
+              title: titleBits,
               onClick: () => { setDayStr(s.day); setViewMode("day"); },
-              className: `aspect-square rounded-lg text-[10px] font-bold relative flex items-center justify-center transition border ${isSel ? "border-[#7E6896] ring-2 ring-[#7E6896]/30" : isToday ? "border-amber-400" : "border-transparent"}`,
+              className: `aspect-square rounded-lg text-[10px] font-bold relative flex flex-col items-center justify-center transition border ${isSel ? "border-[#7E6896] ring-2 ring-[#7E6896]/30" : isToday ? "border-amber-400" : (st.fever || st.nappy) ? "border-[#7E6896]/40" : "border-transparent"}`,
               style: {
-                background: raw ? heatColor(ratio) : (isToday ? "rgba(245,192,106,0.12)" : "rgba(0,0,0,0.03)"),
+                background: raw ? heatColor(ratio) : ((st.fever || st.nappy) ? "rgba(233,224,240,0.85)" : (isToday ? "rgba(245,192,106,0.12)" : "rgba(0,0,0,0.03)")),
                 color: ratio >= 0.5 ? "#3B3146" : "#5E526A"
               }
-            }, s.label));
+            },
+              /* @__PURE__ */ React.createElement("span", { className: "leading-none" }, s.label),
+              flagBits ? /* @__PURE__ */ React.createElement("span", { className: "text-[8px] leading-none mt-0.5" }, flagBits) : null
+            ));
           });
           return /* @__PURE__ */ React.createElement("div", { className: "space-y-2" },
+            /* Flag counts (merged from former Flags this month calendar) */
+            /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-1.5 flex-wrap" },
+              /* @__PURE__ */ React.createElement("span", { className: "m3-filter-chip is-selected text-[10px]" }, "🌡️ ", lang === "zh" ? `發燒 ${insightsData.feverDays || 0}` : `Fever ${insightsData.feverDays || 0}`),
+              /* @__PURE__ */ React.createElement("span", { className: "m3-filter-chip text-[10px]" }, "🧷 ", lang === "zh" ? `異常 ${insightsData.nappyAbnormal || 0}` : `Nappy ${insightsData.nappyAbnormal || 0}`)
+            ),
             /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-7 gap-1" },
               weekLabels.map((w, i) => /* @__PURE__ */ React.createElement("div", { key: w + i, className: "text-center text-[10px] font-bold text-[#7E6896] py-0.5" }, w))
             ),
             /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-7 gap-1" }, cells),
             /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between gap-2 pt-1" },
-              /* @__PURE__ */ React.createElement("p", { className: "text-[10px] text-[#5E526A]" }, lang === "zh" ? "顏色越深表示當日數值越高 · 點日期開今日" : "Darker = higher that day · tap to open Today"),
+              /* @__PURE__ */ React.createElement("p", { className: "text-[10px] text-[#5E526A]" }, lang === "zh" ? "顏色越深＝數值越高 · 🌡️發燒 · 🧷異常尿片 · 點日期開今日" : "Darker = higher · 🌡️ fever · 🧷 abnormal nappy · tap day"),
               /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-1" },
                 /* @__PURE__ */ React.createElement("span", { className: "w-3 h-3 rounded", style: { background: "rgba(245,192,106,0.35)" } }),
                 /* @__PURE__ */ React.createElement("span", { className: "w-3 h-3 rounded", style: { background: "rgba(245,192,106,0.55)" } }),
@@ -6087,47 +6201,6 @@ function BabyCareView({
             )
           );
         })
-      ) : null,
-
-      /* Flags this month */
-      insightsData && insightsScope === "month" ? /* @__PURE__ */ React.createElement("div", { className: "neo-card p-3.5 space-y-3" },
-        /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between gap-2 flex-wrap" },
-          /* @__PURE__ */ React.createElement("p", { className: "m3-section-title mb-0" }, lang === "zh" ? "本月標記" : "Flags this month"),
-          /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-1.5 flex-wrap" },
-            /* @__PURE__ */ React.createElement("span", { className: "m3-filter-chip is-selected text-[10px]" }, "🌡️ ", lang === "zh" ? `發燒 ${insightsData.feverDays}` : `Fever ${insightsData.feverDays}`),
-            /* @__PURE__ */ React.createElement("span", { className: "m3-filter-chip text-[10px]" }, "🧷 ", lang === "zh" ? `異常 ${insightsData.nappyAbnormal}` : `Nappy ${insightsData.nappyAbnormal}`)
-          )
-        ),
-        /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-7 gap-1" },
-          ...(lang === "zh" ? ["日","一","二","三","四","五","六"] : ["S","M","T","W","T","F","S"]).map((w, i) =>
-            /* @__PURE__ */ React.createElement("div", { key: "iw" + i, className: "text-center text-[10px] font-bold text-[#7E6896]" }, w)
-          ),
-          ...(() => {
-            const key = (insightsData && insightsData.key) || getLocalDateString().slice(0, 7);
-            const [yy, mm] = key.split("-").map(Number);
-            const startPad = new Date(yy, mm - 1, 1).getDay();
-            const nDays = daysInYm(key);
-            const stickers = (insightsData && insightsData.stickers) || {};
-            const cells = [];
-            for (let i = 0; i < startPad; i++) cells.push(/* @__PURE__ */ React.createElement("div", { key: "ie" + i, className: "h-10" }));
-            for (let d = 1; d <= nDays; d++) {
-              const ds = key + "-" + pad2i(d);
-              const st = stickers[ds] || {};
-              const flagged = st.fever || st.nappy;
-              cells.push(/* @__PURE__ */ React.createElement("button", {
-                key: ds,
-                type: "button",
-                onClick: () => { setDayStr(ds); setViewMode("day"); setCalOpen(false); },
-                className: `h-10 rounded-xl flex flex-col items-center justify-center relative transition ${flagged ? "bg-[#E9E0F0] ring-1 ring-[#7E6896]/35" : st.hasLog ? "bg-[#FAF5EB]" : "bg-transparent hover:bg-[#FAF5EB]/80"}`
-              },
-                /* @__PURE__ */ React.createElement("span", { className: "text-[10px] font-bold text-[#3B3146]" }, d),
-                /* @__PURE__ */ React.createElement("span", { className: "text-[9px] leading-none" }, (st.fever ? "🌡️" : "") + (st.nappy ? "🧷" : "") || (st.hasLog ? "·" : ""))
-              ));
-            }
-            return cells;
-          })()
-        ),
-        /* @__PURE__ */ React.createElement("p", { className: "text-[10px] text-[#5E526A] text-center" }, lang === "zh" ? "點日期可跳到「今日」檢視該天紀錄" : "Tap a date to open that day on Today")
       ) : null,
 
       /* Growth snapshot */
@@ -8068,7 +8141,7 @@ function ConfigView({
     /* @__PURE__ */ React.createElement(Icon, { name: "FileText", className: "w-4 h-4" }),
     /* @__PURE__ */ React.createElement("span", null, t.reportBugOpen)
   ), /* @__PURE__ */ React.createElement("div", { className: "text-[10px] text-slate-400 text-center pt-2 space-y-1" },
-  /* @__PURE__ */ React.createElement("p", null, "FamCare v6.7.7"),
+  /* @__PURE__ */ React.createElement("p", null, "FamCare v6.7.8"),
   /* @__PURE__ */ React.createElement("p", null, "© 2026 Mr H · Non-commercial personal use · Not a medical product"),
   /* @__PURE__ */ React.createElement("p", null, "Local sync: Trystero (MIT) by Dan Motzenbecker — peer-to-peer only, no FamCare health cloud")
 )), /* @__PURE__ */ React.createElement("div", { className: "bg-white border border-sakura-100 rounded-2xl p-5 shadow-sm space-y-3 overflow-hidden" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between gap-3 -mx-5 -mt-5 mb-3 px-5 py-3.5 rounded-t-2xl bg-gradient-to-r from-[#EEF6EE] via-[#F8FBF8] to-washi-50 border-b border-care-200/70" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center space-x-3 min-w-0" }, /* @__PURE__ */ React.createElement("div", { className: "p-2.5 rounded-xl bg-white/80 text-emerald-700 shadow-xs shrink-0" }, /* @__PURE__ */ React.createElement(Icon, { name: "Info", className: "w-5 h-5" })), /* @__PURE__ */ React.createElement("div", { className: "min-w-0" }, /* @__PURE__ */ React.createElement("h4", { className: "font-bold text-slate-900 text-sm leading-snug break-words" }, lang === "zh" ? "\u4F7F\u7528\u8AAA\u660E / \u7528\u6236\u624B\u518A" : "User Manual & Guide"), /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-500 leading-snug break-words" }, lang === "zh" ? "\u96E2\u7DDA\u904B\u4F5C\u3001\u75C5\u60C5\u8207\u5B30\u5152\u7167\u9867\u91CD\u9EDE" : "Offline use, illness & baby care")))), /* @__PURE__ */ React.createElement("div", { className: "space-y-2 text-xs text-slate-700 leading-relaxed" }, /* @__PURE__ */ React.createElement("p", { className: "font-semibold text-sakura-700" }, t.reminderQuestionTitle), /* @__PURE__ */ React.createElement("p", null, t.reminderQuestionAnswer), /* @__PURE__ */ React.createElement("p", { className: "font-semibold text-slate-800 pt-1" }, lang === "zh" ? "\u57FA\u672C\u6D41\u7A0B" : "Basics"), /* @__PURE__ */ React.createElement("ul", { className: "list-disc pl-4 space-y-1 text-[11px] text-slate-600" }, /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "\u5148\u65B0\u589E\u5BB6\u5EAD\u6210\u54E1\uFF08\u5EFA\u8B70\u586B\u5BEB\u51FA\u751F\u65E5\u671F\u4EE5\u81EA\u52D5\u8A08\u7B97\u5E74\u9F61\uFF09\u3002" : "Add family members first (date of birth recommended so age stays accurate)."), /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "\u75C5\u60C5\uFF1A\u70BA\u6210\u54E1\u5EFA\u7ACB\u500B\u6848 \u2192 \u8A18\u9304\u8A3A\u75C7\u3001\u9AD4\u6EAB\uFF0F\u75C7\u72C0\u3001\u8655\u65B9\u85E5\u3002" : "Illness: create a case \u2192 log visits, vitals/symptoms, prescribed medicines."), /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "\u85E5\u7269\u4EE5\u300C\u6BCF\u4E00\u5291\u300D\u8FFD\u8E64\uFF1B\u53EF\u6A19\u8A18\u5DF2\u670D\u3001\u7565\u904E\u6216\u64A4\u92B7\uFF0C\u4E26\u5BEB\u5165\u6642\u9593\u8EF8\u3002" : "Medicines are tracked per dose; mark taken, skipped, or undo \u2014 logged on the timeline."), /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "資料僅存本機；請用設定頁定期匯出 JSON 備份。可選本機網絡同步：同一 Wi‑Fi 配對兩部裝置，收到資料時可選合併或覆寫。" : "Data stays on device; export JSON backups regularly from Settings. Optional Local Network Sync pairs two devices on the same Wi‑Fi (Merge or Overwrite when data arrives)."), /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "\u53EF\u8A2D\u5B9A 6 \u4F4D\u6578 PIN \u4FDD\u8B77\u958B\u555F\u61C9\u7528\u8207\u654F\u611F\u64CD\u4F5C\u3002" : "Optional 6-digit PIN protects app open and sensitive actions.")), /* @__PURE__ */ React.createElement("p", { className: "font-semibold text-[#7E6896] pt-1" }, lang === "zh" ? "\u5B30\u5152\u7167\u9867\uFF08\u7D04 0\u20135 \u6B72\uFF09" : "Baby care (ages about 0\u20135)"), /* @__PURE__ */ React.createElement("ul", { className: "list-disc pl-4 space-y-1 text-[11px] text-slate-600" }, /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "\u7B26\u5408\u5E74\u9F61\u7684\u6210\u54E1\u6703\u5728\u5BB6\u5EAD\u7E3D\u89BD\u8207\u500B\u4EBA\u300C\u4ECA\u65E5\u7167\u9867\u300D\u770B\u5230\u5B30\u5152\u7167\u9867\u5165\u53E3\u3002" : "Eligible members show a baby-care entry on family overview and Today\u2019s Care."), /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "\u53EF\u8A18\u9304\u9935\u98DF\u3001\u63DB\u7247\uFF08\u542B\u60C5\u6CC1\u6A19\u7C64\uFF09\u3001\u7761\u7720\u6642\u6BB5\u8207\u751F\u9577\u6578\u64DA\u3002" : "Log feeds, nappies (with status tags), sleep stretches, and growth measurements."), /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "\u4EE5\u65E5\u671F\u700F\u89BD\u6642\u9593\u8EF8\uFF1B\u6709\u5169\u4F4D\u4EE5\u4E0A\u5E7C\u7AE5\u6642\u53EF\u5728\u9802\u90E8\u5207\u63DB\u6210\u54E1\u3002" : "Browse by day on the timeline; switch children in the top bar when more than one is under 6."), /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "\u751F\u9577\u7D00\u9304\u6703\u986F\u793A\u8868\u683C\uFF1B\u6709\u8DB3\u5920\u9AD4\u91CD\u9EDE\u6642\u6703\u986F\u793A\u7C21\u55AE\u8DA8\u52E2\u3002" : "Growth entries appear in a table; a simple weight trend shows when enough points exist.")), /* @__PURE__ */ React.createElement("div", { className: "pt-3 space-y-2 border-t border-sakura-100" }, /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-slate-500" }, t.tutorialReplayHint), /* @__PURE__ */ React.createElement(

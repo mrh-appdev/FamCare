@@ -1,5 +1,5 @@
-/* FamCare Service Worker v6.7.7 — Sync scope: vaccines, moods, care goals */
-const CACHE = 'famcare-v6.7.7';
+/* FamCare Service Worker v6.7.8 — Insights flags + Today progress cards */
+const CACHE = 'famcare-v6.7.8';
 const LOCAL_CORE = [
   './',
   './index.html',
