@@ -5,7 +5,7 @@
 (function (global) {
   "use strict";
   const React = global.React;
-  const { useState, useMemo } = React;
+  const { useState, useMemo, useEffect } = React;
   const h = React.createElement;
 
   const MOOD_QUICK = [
@@ -147,8 +147,9 @@
 
     const dayTimeline = useMemo(() => {
       const items = [];
+      const findMember = (id) => (family || []).find((f) => f.id === id) || null;
       const memberName = (id) => {
-        const m = (family || []).find((f) => f.id === id);
+        const m = findMember(id);
         return m ? m.name : "";
       };
 
@@ -158,7 +159,8 @@
         if (global.isMedInactive && global.isMedInactive(med, selectedDay)) return;
         const cs = (cases || []).find((c) => c.id === med.caseId);
         if (cs && cs.status !== "Active") return;
-        const memName = memberName(cs ? cs.memberId : med.memberId);
+        const mem = findMember(cs ? cs.memberId : med.memberId);
+        const memName = mem ? mem.name : "";
         if (global.getTodayDoseSlots) {
           global.getTodayDoseSlots(med, selectedDay).forEach((slot) => {
             items.push({
@@ -166,11 +168,13 @@
               kind: "med",
               time: slot.time || "09:00",
               title: med.name,
-              sub: [memName, med.dosage].filter(Boolean).join(" · "),
+              sub: [med.dosage].filter(Boolean).join(" · "),
               status: slot.status,
               isLate: slot.isLate,
               medId: med.id,
-              doseKey: slot.doseKey
+              doseKey: slot.doseKey,
+              member: mem,
+              memberName: memName
             });
           });
         }
@@ -377,6 +381,15 @@
                           className: `text-[10px] font-bold px-2 py-0.5 rounded-full ${item.status === "taken" ? "bg-[#E7F2EC] text-[#14211B]" : "bg-white/70 text-[#5E526A]"}`
                         }, item.status === "taken" ? (lang === "zh" ? "✓ 已服" : "✓ Taken") : (lang === "zh" ? "已略過" : "Skipped"))
                       ),
+                      /* Member clip on medicine reminders */
+                      item.kind === "med" && item.member
+                        ? h("div", { className: "inline-flex items-center gap-1.5 mt-1.5 max-w-full rounded-full bg-white/90 border border-[#E4D8EE] pl-0.5 pr-2 py-0.5" },
+                            h("span", {
+                              className: `w-5 h-5 rounded-full flex items-center justify-center text-[11px] shrink-0 ${item.member.avatarBg || "bg-[#EFE7F5]"}`
+                            }, item.member.avatarEmoji || "🧑"),
+                            h("span", { className: "text-[11px] font-bold text-[#3B3146] truncate" }, item.member.name || item.memberName || "")
+                          )
+                        : null,
                       item.sub && h("p", { className: "text-[11px] text-[#5E526A] truncate mt-0.5" }, item.sub)
                     ),
                     (item.kind === "log" || item.kind === "visit") && item.caseId && onOpenCase && h("button", {
@@ -725,9 +738,18 @@
                   h("h3", { className: "text-base font-extrabold text-[#2E2538] mt-2 truncate" },
                     `${nextDose.med.name}${nextDose.med.dosage ? " · " + nextDose.med.dosage : ""}`
                   ),
-                  h("p", { className: "text-xs text-[#5E526A] mt-0.5 truncate" },
-                    [nextDose.member ? nextDose.member.name : "", nextDose.caseTitle].filter(Boolean).join(" · ")
-                  )
+                  /* Member clip — who this dose belongs to */
+                  nextDose.member
+                    ? h("div", { className: "inline-flex items-center gap-1.5 mt-2 max-w-full rounded-full bg-white/90 border border-white/60 pl-0.5 pr-2.5 py-0.5 shadow-xs" },
+                        h("span", {
+                          className: `w-6 h-6 rounded-full flex items-center justify-center text-sm shrink-0 ${nextDose.member.avatarBg || "bg-[#EFE7F5]"}`
+                        }, nextDose.member.avatarEmoji || "🧑"),
+                        h("span", { className: "text-xs font-bold text-[#2E2538] truncate" }, nextDose.member.name),
+                        nextDose.caseTitle
+                          ? h("span", { className: "text-[10px] font-semibold text-[#5E526A] truncate" }, "· " + nextDose.caseTitle)
+                          : null
+                      )
+                    : h("p", { className: "text-xs text-[#5E526A] mt-0.5 truncate" }, nextDose.caseTitle || "")
                 ),
                 h("div", { className: `w-11 h-11 rounded-2xl ${(nextDose.member && nextDose.member.avatarBg) || "bg-white/80"} flex items-center justify-center text-xl shrink-0` },
                   (nextDose.member && nextDose.member.avatarEmoji) || "💊"
@@ -1061,6 +1083,7 @@
     onDoseAction,
     onQuickSaveLog,
     onQuickSaveMood,
+    onQuickSaveCare,
     onOpenBabyCare,
     onOpenCreateCase,
     lang = "en"
@@ -1073,6 +1096,14 @@
     const [moodId, setMoodId] = useState("happy");
     const todayStr = global.getLocalDateString ? global.getLocalDateString() : new Date().toISOString().slice(0, 10);
 
+    // Keep memId valid if family list changes
+    useEffect(() => {
+      if (!family.length) return;
+      if (!family.some((f) => f.id === memId)) {
+        setMemId(selectedMemberId && family.some((f) => f.id === selectedMemberId) ? selectedMemberId : family[0].id);
+      }
+    }, [family, selectedMemberId]);
+
     const pendingDoses = useMemo(() => {
       const list = [];
       (medicines || []).forEach((m) => {
@@ -1080,15 +1111,84 @@
         if (global.isMedInactive && global.isMedInactive(m, todayStr)) return;
         const cs = (cases || []).find((c) => c.id === m.caseId);
         if (cs && cs.status !== "Active") return;
-        const mem = (family || []).find((f) => f.id === (cs ? cs.memberId : m.memberId));
+        const mid = cs ? cs.memberId : m.memberId;
+        const mem = (family || []).find((f) => f.id === mid) || null;
         (global.getTodayDoseSlots ? global.getTodayDoseSlots(m, todayStr) : [])
           .filter((s) => s.status === "pending")
-          .forEach((s) => list.push({ med: m, member: mem, slot: s }));
+          .forEach((s) => list.push({ med: m, member: mem, memberId: mid, slot: s }));
       });
+      list.sort((a, b) => String(a.slot.time || "99:99").localeCompare(String(b.slot.time || "99:99")));
       return list;
     }, [medicines, cases, family, todayStr]);
 
+    const memberPendingDoses = useMemo(
+      () => pendingDoses.filter((d) => d.memberId === memId),
+      [pendingDoses, memId]
+    );
+
+    const selectedMember = (family || []).find((f) => f.id === memId) || null;
     const memberActiveCases = (cases || []).filter((c) => c.memberId === memId && c.status === "Active");
+    const memberAge = global.getMemberAge
+      ? global.getMemberAge(selectedMember)
+      : (selectedMember && selectedMember.age != null ? Number(selectedMember.age) : null);
+    const isOlderCare = memberAge != null && memberAge >= 4;
+    const isInfantCare = memberAge == null || memberAge < 1;
+
+    const saveCareEvent = (partial) => {
+      if (!memId || !onQuickSaveCare) return;
+      const now = new Date();
+      const ev = {
+        id: "baby_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
+        memberId: memId,
+        at: now.toISOString(),
+        ...partial
+      };
+      onQuickSaveCare(ev);
+    };
+
+    const careActions = (() => {
+      const acts = [];
+      if (isOlderCare) {
+        acts.push(
+          { id: "meal", icon: "🍽️", zh: "餐食", en: "Meal", run: () => saveCareEvent({ type: "feed", feedKind: "solid", amountMl: null, notes: lang === "zh" ? "正餐" : "Meal" }) },
+          { id: "water250", icon: "💧", zh: "喝水 250ml", en: "Water 250ml", run: () => saveCareEvent({ type: "feed", feedKind: "water", amountMl: 250 }) },
+          { id: "water500", icon: "💧", zh: "喝水 500ml", en: "Water 500ml", run: () => saveCareEvent({ type: "feed", feedKind: "water", amountMl: 500 }) },
+          { id: "toilet", icon: "🚽", zh: "排泄", en: "Toilet", run: () => saveCareEvent({ type: "nappy", wet: true, dirty: true, statusTags: [] }) },
+          { id: "sleep", icon: "😴", zh: "小睡 30分", en: "Nap 30m", run: () => {
+            const end = new Date();
+            const start = new Date(end.getTime() - 30 * 60000);
+            saveCareEvent({ type: "sleep", sleepStart: start.toISOString(), sleepEnd: end.toISOString(), durationMin: 30 });
+          } }
+        );
+      } else if (isInfantCare) {
+        acts.push(
+          { id: "milk120", icon: "🍼", zh: "配方奶 120ml", en: "Formula 120ml", run: () => saveCareEvent({ type: "feed", feedKind: "formula", amountMl: 120 }) },
+          { id: "milk150", icon: "🍼", zh: "配方奶 150ml", en: "Formula 150ml", run: () => saveCareEvent({ type: "feed", feedKind: "formula", amountMl: 150 }) },
+          { id: "breast", icon: "🤱", zh: "母乳", en: "Breastfeed", run: () => saveCareEvent({ type: "feed", feedKind: "breast", amountMl: null }) },
+          { id: "nappy-wet", icon: "🧷", zh: "濕尿片", en: "Wet nappy", run: () => saveCareEvent({ type: "nappy", wet: true, dirty: false, statusTags: [] }) },
+          { id: "nappy-dirty", icon: "🧷", zh: "便尿片", en: "Dirty nappy", run: () => saveCareEvent({ type: "nappy", wet: false, dirty: true, statusTags: [] }) },
+          { id: "sleep", icon: "😴", zh: "小睡 30分", en: "Nap 30m", run: () => {
+            const end = new Date();
+            const start = new Date(end.getTime() - 30 * 60000);
+            saveCareEvent({ type: "sleep", sleepStart: start.toISOString(), sleepEnd: end.toISOString(), durationMin: 30 });
+          } }
+        );
+      } else {
+        // toddler ~1–3
+        acts.push(
+          { id: "meal", icon: "🍽️", zh: "飲食", en: "Meal", run: () => saveCareEvent({ type: "feed", feedKind: "solid", amountMl: null }) },
+          { id: "milk", icon: "🍼", zh: "奶 150ml", en: "Milk 150ml", run: () => saveCareEvent({ type: "feed", feedKind: "formula", amountMl: 150 }) },
+          { id: "water250", icon: "💧", zh: "喝水 250ml", en: "Water 250ml", run: () => saveCareEvent({ type: "feed", feedKind: "water", amountMl: 250 }) },
+          { id: "nappy", icon: "🧷", zh: "尿片 / 排泄", en: "Nappy / Toilet", run: () => saveCareEvent({ type: "nappy", wet: true, dirty: false, statusTags: [] }) },
+          { id: "sleep", icon: "😴", zh: "小睡 30分", en: "Nap 30m", run: () => {
+            const end = new Date();
+            const start = new Date(end.getTime() - 30 * 60000);
+            saveCareEvent({ type: "sleep", sleepStart: start.toISOString(), sleepEnd: end.toISOString(), durationMin: 30 });
+          } }
+        );
+      }
+      return acts;
+    })();
 
     const submitTemp = (e) => {
       e.preventDefault();
@@ -1126,6 +1226,29 @@
       onClose();
     };
 
+    const memberChipRow = family.length > 0 && h("div", { className: "space-y-1.5" },
+      h("label", { className: "m3-field-label" }, lang === "zh" ? "家庭成員" : "Family Member"),
+      h("div", { className: "flex flex-wrap gap-2" },
+        family.map((m) => {
+          const sel = m.id === memId;
+          return h("button", {
+            key: m.id,
+            type: "button",
+            onClick: () => setMemId(m.id),
+            className: `inline-flex items-center gap-1.5 pl-0.5 pr-2.5 py-1 rounded-full border text-xs font-bold transition ${sel ? "bg-[#7E6896] text-white border-[#7E6896] shadow-sm" : "bg-white text-[#3B3146] border-[#E4D8EE] hover:border-[#7E6896]/50"}`
+          },
+            h("span", {
+              className: `w-7 h-7 rounded-full flex items-center justify-center text-sm shrink-0 ${m.avatarBg || "bg-[#EFE7F5]"} ${sel ? "ring-2 ring-white/80" : ""}`
+            }, m.avatarEmoji || "🧑"),
+            h("span", { className: "truncate max-w-[6.5rem]" }, m.name),
+            m.relation
+              ? h("span", { className: `text-[10px] font-semibold ${sel ? "text-white/80" : "text-[#5E526A]"}` }, "(" + m.relation + ")")
+              : null
+          );
+        })
+      )
+    );
+
     return h("div", {
       className: "fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[90] flex items-end sm:items-center justify-center p-0 sm:p-4 modal-backdrop",
       onClick: onClose
@@ -1134,7 +1257,7 @@
         role: "dialog",
         "aria-modal": "true",
         "aria-label": lang === "zh" ? "快速紀錄" : "Quick Log",
-        className: "modal-sheet w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-4",
+        className: "modal-sheet w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-4 max-h-[90vh] overflow-y-auto m3-scroll",
         onClick: (e) => e.stopPropagation()
       },
         h("div", { className: "flex items-center justify-between" },
@@ -1149,7 +1272,7 @@
         h("div", { className: "m3-seg" },
           [
             { id: "temp", en: "Temp", zh: "體溫" },
-            { id: "dose", en: `Doses (${pendingDoses.length})`, zh: `用藥 (${pendingDoses.length})` },
+            { id: "dose", en: `Doses (${memberPendingDoses.length})`, zh: `用藥 (${memberPendingDoses.length})` },
             { id: "care", en: "Care", zh: "照護" },
             { id: "mood", en: "Mood", zh: "心情" }
           ].map((tb) => h("button", {
@@ -1160,12 +1283,7 @@
           }, lang === "zh" ? tb.zh : tb.en))
         ),
 
-        family.length > 0 && tab !== "dose" && h("div", null,
-          h("label", { className: "m3-field-label" }, lang === "zh" ? "家庭成員" : "Family Member"),
-          h("select", { className: "w-full", value: memId, onChange: (e) => setMemId(e.target.value) },
-            family.map((m) => h("option", { key: m.id, value: m.id }, m.name))
-          )
-        ),
+        memberChipRow,
 
         tab === "temp" && h("form", { onSubmit: submitTemp, className: "space-y-3" },
           memberActiveCases.length === 0
@@ -1199,7 +1317,7 @@
                     className: "w-full",
                     value: notes,
                     onChange: (e) => setNotes(e.target.value),
-                    placeholder: lang === "zh" ? "精神、症狀或觀察…" : "Symptoms or observations…"
+                    placeholder: lang === "zh" ? "精神、症狀或觀察…" : "Mood, symptoms or notes…"
                   })
                 ),
                 h("button", { type: "submit", className: "w-full m3-btn-filled py-3 text-xs" },
@@ -1209,18 +1327,29 @@
         ),
 
         tab === "dose" && h("div", { className: "space-y-2 max-h-64 overflow-y-auto m3-scroll" },
-          pendingDoses.length === 0
+          memberPendingDoses.length === 0
             ? h("p", { className: "text-xs text-center py-6 text-[#5E526A]" },
-                lang === "zh" ? "今日所有排程藥物皆已完成" : "All scheduled doses are completed today"
+                lang === "zh"
+                  ? (selectedMember ? `${selectedMember.name} 今日沒有待服藥物` : "今日沒有待服藥物")
+                  : (selectedMember ? `No pending doses for ${selectedMember.name} today` : "No pending doses today")
               )
-            : pendingDoses.map((d) => h("div", {
+            : memberPendingDoses.map((d) => h("div", {
                 key: `${d.med.id}-${d.slot.doseKey}`,
-                className: "rounded-2xl bg-[#EFE7F5] p-3 flex items-center justify-between gap-2"
+                className: "rounded-2xl bg-[#EFE7F5] border border-[#D5C6E0] p-3 flex items-center justify-between gap-2"
               },
-                h("div", { className: "min-w-0" },
-                  h("p", { className: "text-xs font-bold text-[#2E2538] truncate" }, d.med.name),
-                  h("p", { className: "text-[11px] text-[#5E526A]" },
-                    [d.member ? d.member.name : "", d.slot.time || ""].filter(Boolean).join(" · ")
+                h("div", { className: "min-w-0 flex items-start gap-2" },
+                  h("span", {
+                    className: `w-8 h-8 rounded-full flex items-center justify-center text-sm shrink-0 ${(d.member && d.member.avatarBg) || "bg-white"}`
+                  }, (d.member && d.member.avatarEmoji) || "🧑"),
+                  h("div", { className: "min-w-0" },
+                    h("p", { className: "text-xs font-bold text-[#2E2538] truncate" }, d.med.name),
+                    h("p", { className: "text-[11px] text-[#5E526A]" },
+                      [
+                        d.member ? d.member.name + (d.member.relation ? ` (${d.member.relation})` : "") : "",
+                        d.slot.time || "",
+                        d.med.dosage || ""
+                      ].filter(Boolean).join(" · ")
+                    )
                   )
                 ),
                 h("div", { className: "m3-btn-group shrink-0" },
@@ -1239,14 +1368,31 @@
         ),
 
         tab === "care" && h("div", { className: "space-y-3" },
-          h("p", { className: "text-xs text-[#5E526A]" },
-            lang === "zh" ? "開啟成員的照護中心以記錄餵食、睡眠、成長或疫苗。" : "Open Care Hub for this member to log feeds, sleep, growth, or vaccines."
-          ),
-          h("button", {
-            type: "button",
-            onClick: () => { onClose(); if (onOpenBabyCare && memId) onOpenBabyCare(memId); },
-            className: "w-full m3-btn-filled py-3 text-xs"
-          }, lang === "zh" ? "開啟照護中心" : "Open Care Hub")
+          !memId
+            ? h("p", { className: "text-xs text-[#5E526A] text-center py-4" }, lang === "zh" ? "請先選擇家庭成員" : "Select a family member first")
+            : h(React.Fragment, null,
+                h("p", { className: "text-xs text-[#5E526A]" },
+                  lang === "zh"
+                    ? `為 ${selectedMember ? selectedMember.name : ""} 快速記錄（依年齡顯示適用項目）`
+                    : `Quick care for ${selectedMember ? selectedMember.name : ""} (age-appropriate actions)`
+                ),
+                h("div", { className: "grid grid-cols-2 gap-2" },
+                  careActions.map((a) => h("button", {
+                    key: a.id,
+                    type: "button",
+                    onClick: () => { a.run(); },
+                    className: "rounded-2xl border border-[#E4D8EE] bg-[#FFFbf5] p-3 text-left hover:border-[#7E6896]/40 transition active:scale-[0.99]"
+                  },
+                    h("span", { className: "text-lg leading-none" }, a.icon),
+                    h("p", { className: "text-xs font-bold text-[#3B3146] mt-1.5" }, lang === "zh" ? a.zh : a.en)
+                  ))
+                ),
+                h("button", {
+                  type: "button",
+                  onClick: () => { onClose(); if (onOpenBabyCare && memId) onOpenBabyCare(memId); },
+                  className: "w-full m3-btn-tonal py-2.5 text-xs"
+                }, lang === "zh" ? "開啟完整照護中心" : "Open full Care Hub")
+              )
         ),
 
         tab === "mood" && h("form", { onSubmit: submitMood, className: "space-y-3" },

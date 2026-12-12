@@ -1,5 +1,5 @@
-/* FamCare Service Worker v6.7.8 — Insights flags + Today progress cards */
-const CACHE = 'famcare-v6.7.8';
+/* FamCare Service Worker v6.7.11 — Quick Log member scope */
+const CACHE = 'famcare-v6.7.11';
 const LOCAL_CORE = [
   './',
   './index.html',
