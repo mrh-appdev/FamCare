@@ -1,5 +1,5 @@
-/* FamCare Service Worker v6.7.11 — Quick Log member scope */
-const CACHE = 'famcare-v6.7.11';
+/* FamCare Service Worker v2.0.0-a0 — Quick Log member scope */
+const CACHE = 'famcare-v2.0.0-a0';
 const LOCAL_CORE = [
   './',
   './index.html',
@@ -8,6 +8,9 @@ const LOCAL_CORE = [
   './app.js',
   './dashboard-m3.js',
   './security-crypto.js',
+  './migration.js',
+  './emergency.js',
+  './vaccine-schedule.js',
   './features-extra.js',
   './sync-trystero.js',
   './sw.js',

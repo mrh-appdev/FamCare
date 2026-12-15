@@ -1,15 +1,28 @@
 # FamCare
 
+## v6.8.0 UI/UX redesign (2026-12)
+
+- Navigation IA: **Today · Family · Records · Settings** (bottom bar + drawer).
+- Palette shift toward **Honey Oak** primary on **Vanilla Cream** surfaces (Konpeito Sugar Candy roles).
+- **OfflineStrip** when `navigator.onLine` is false; local writes remain trusted.
+- Status language leans on **icon + label** (not color alone); larger text modes enlarge primary touch targets.
+- Install prompt still available after first successful dose log (`fam_first_successful_log`).
+
+
 Offline-first **personal** family care **record-keeping** PWA
 (illness cases, medicines schedule logs, childcare notes, vitals).
 
-**Current version: 6.7.7** (build `bld-20261212-v677`)
+**Current version: 6.7.10** (build `bld-20261213-v6710`)
 
-### Recent changes (6.7.5 → 6.7.7)
+### Recent changes (6.7.5 → 6.7.10)
 - Childcare **Insights**: today progress card (optional goals), month **heatmap** calendar, bar chart alternate
+- Heatmap merges **fever / abnormal nappy** flags (former Flags calendar removed)
+- **Today** summary uses the same progress-card visual language as Insights
 - **JSON backup**: restores vaccines, moods, and care goals
 - **Local Network Sync**: also merges/overwrites vaccines, moods, and care goals
 - Insight progress always uses **calendar today** (not navigated day)
+- Dashboard medicine reminders show **member clips**
+- Sync Settings join/push uses full snapshot (vaccines, moods, goals)
 
 ## Important — please read
 

@@ -1,13 +1,13 @@
 {
   "name": "FamCare - Family Health Tracker",
   "short_name": "FamCare",
-  "description": "Personal offline family care notes utility. Not for professional, medical, or commercial use. Not a medical product — consult your doctor. Provided as-is.",
+  "description": "Personal offline family care notes. Warm, calm health tracking for families. Not a medical device.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#FAF5EB",
-  "theme_color": "#D5C6E0",
+  "background_color": "#FDF8F2",
+  "theme_color": "#C89B6E",
   "lang": "en",
   "dir": "ltr",
   "icons": [
@@ -66,5 +66,5 @@
       "purpose": "any"
     }
   ],
-  "version": "6.7.11"
+  "version": "6.8.1"
 }

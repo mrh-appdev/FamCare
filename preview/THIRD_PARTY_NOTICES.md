@@ -1,5 +1,7 @@
-> FamCare application code is **non-commercial personal use only** (see LICENSE, © 2026 Mr H).
-> This file only covers **third-party** open-source components under MIT.
+> FamCare application code is released under the **MIT License** (see `LICENSE`, © 2026 Mr H),
+> with an important notice that the app is a **personal utility** (not for professional,
+> medical, or commercial use; provided as-is; no liability). This file only covers
+> **third-party** open-source components (also MIT).
 
 # Third-party notices
 

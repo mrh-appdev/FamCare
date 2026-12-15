@@ -7,7 +7,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>FamCare - Family Health Tracker</title>
 
-  <meta name="theme-color" content="#D5C6E0">
+  <meta name="theme-color" content="#C89B6E">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -27,7 +27,7 @@
   <link rel="apple-touch-icon" sizes="120x120" href="./icon/icon-120.png">
   <link rel="apple-touch-icon" sizes="76x76" href="./icon/icon-76.png">
   <link rel="manifest" href="./manifest.json">
-  <link rel="stylesheet" href="./m3-theme.css?v=6.7.11">
+  <link rel="stylesheet" href="./m3-theme.css?v=2.0.0-alpha.0">
 
   <!-- Offline-first: local Tailwind (browser build), no CDN required after install -->
   <script src="./vendor/tailwindcss.js"></script>
@@ -38,7 +38,7 @@
           colors: {
             /* Konpeito Sugar Candy Material 3 Palette */
             sakura: {
-              50: "#FAF5EB",
+              50: "#FDF8F2",
               100: "#EFE7F5",
               200: "#E4D8EE",
               300: "#D5C6E0",
@@ -50,7 +50,7 @@
               900: "#261E2E"
             },
             blossom: {
-              50: "#FAF5EB",
+              50: "#FDF8F2",
               100: "#EFE7F5",
               200: "#E4D8EE",
               300: "#D5C6E0",
@@ -62,19 +62,19 @@
               900: "#1F1826"
             },
             honey: {
-              50: "#FAF5EB",
+              50: "#FDF8F2",
               100: "#F6EFE2",
               200: "#EADBC6",
               300: "#D7B690",
-              400: "#C49E72",
-              500: "#9E7850",
-              600: "#7D5E3C",
-              700: "#5E462C",
-              800: "#3D2D1C",
-              900: "#241A10"
+              400: "#C89B6E",
+              500: "#C89B6E",
+              600: "#A67B4F",
+              700: "#7D5E3C",
+              800: "#5E462C",
+              900: "#2C241E"
             },
             matcha: {
-              50: "#FAF5EB",
+              50: "#FDF8F2",
               100: "#E7F2EC",
               200: "#D6E9DF",
               300: "#C3DDD1",
@@ -86,7 +86,7 @@
               900: "#14211B"
             },
             cedar: {
-              50: "#FAF5EB",
+              50: "#FDF8F2",
               100: "#F3ECE0",
               200: "#E6DEC9",
               300: "#D7B690",
@@ -98,13 +98,13 @@
               900: "#19131F"
             },
             washi: {
-              50: "#FAF5EB",
+              50: "#FDF8F2",
               100: "#F4EDE1",
               200: "#EBE2D2",
               300: "#D7B690"
             },
             care: {
-              50: "#FAF5EB",
+              50: "#FDF8F2",
               100: "#E7F2EC",
               200: "#C3DDD1"
             }
@@ -138,7 +138,7 @@
       top: 0;
       z-index: 50;
       padding-top: env(safe-area-inset-top, 0px);
-      background: #FAF5EB;
+      background: #FDF8F2;
       border-bottom: 1px solid rgba(59, 49, 70, 0.10);
     }
     .safe-pb {
@@ -393,7 +393,7 @@
       --m3-primary-container: #E9E0F0;
       --m3-on-primary: #FFFFFF;
       --m3-on-primary-container: #2E2538;
-      --m3-bg: #FAF5EB;            /* Warm Ivory */
+      --m3-bg: #FDF8F2;            /* Warm Ivory */
       --m3-surface-low: #FFFDF8;
       --m3-surface: #F4EDE1;
       --m3-surface-high: #EDE4D6;
@@ -403,11 +403,11 @@
       --m3-outline-variant: rgba(59, 49, 70, 0.11);
       --core: #D5C6E0;
       --cedar: #3B3146;
-      --neo-bg: #FAF5EB;
+      --neo-bg: #FDF8F2;
       --neo-card: #FFFDF8;
     }
     body, .min-h-screen.bg-slate-50, .neo-page {
-      background-color: #FAF5EB !important;
+      background-color: #FDF8F2 !important;
       background-image: none !important;
       color: #3B3146;
     }
@@ -663,7 +663,7 @@
       max-width: min(24rem, calc(100% - 2rem));
       width: max-content;
       background: #3B3146;
-      color: #FAF5EB;
+      color: #FDF8F2;
       padding: 0.85rem 1.15rem;
       border-radius: 0.75rem;
       border: none;
@@ -712,7 +712,7 @@
 
     /* ========== Material 3 Dialogs, Buttons, Inputs & Switches ========== */
     .modal-sheet {
-      background: #FAF5EB !important;
+      background: #FDF8F2 !important;
       border-radius: 1.75rem !important;
       border: 1px solid rgba(59, 49, 70, 0.12) !important;
       box-shadow: 0 8px 32px rgba(59, 49, 70, 0.22), 0 2px 8px rgba(59, 49, 70, 0.10) !important;
@@ -1627,13 +1627,16 @@
 
 </style>
 </head>
-<body class="bg-[#FAF5EB] text-[#3B3146] antialiased">
+<body class="bg-[#FDF8F2] text-[#3B3146] antialiased">
   <div id="root"></div>
   <!-- Precompiled app (no Babel in browser) -->
-  <script src="./security-crypto.js?v=6.7.11"></script>
-  <script src="./features-extra.js?v=6.7.11"></script>
-  <script src="./dashboard-m3.js?v=6.7.11"></script>
-  <script src="./app.js?v=6.7.11"></script>
-  <script type="module" src="./sync-trystero.js?v=6.7.11"></script>
+  <script src="./security-crypto.js?v=2.0.0-alpha.0"></script>
+  <script src="./features-extra.js?v=2.0.0-alpha.0"></script>
+  <script src="./dashboard-m3.js?v=2.0.0-alpha.0"></script>
+  <script src="./migration.js"></script>
+  <script src="./emergency.js?v=2.0.0-alpha.0"></script>
+  <script src="./vaccine-schedule.js?v=2.0.0-alpha.0"></script>
+  <script src="./app.js?v=2.0.0-alpha.0"></script>
+  <script type="module" src="./sync-trystero.js?v=2.0.0-alpha.0"></script>
 </body>
 </html>
