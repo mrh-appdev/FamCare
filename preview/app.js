@@ -1,8 +1,8 @@
 const { useState, useEffect, useMemo, Component, useRef } = React;
-const APP_VERSION = "v2.0.0-alpha.0"; // rebuild/v2 progressive refactor
+const APP_VERSION = "v2.0.0"; // stable release
 const BUG_REPORT_FORM_URL = "https://forms.gle/F6GQaBneSXsLqEKs8";
-const APP_RELEASE_DATE = "2026-12-13";
-const APP_BUILD_ID = "bld-20261213-v6711";
+const APP_RELEASE_DATE = "2026-12-15";
+const APP_BUILD_ID = "bld-20261215-v200";
 function hasValidTemp(val) {
   return val !== null && val !== void 0 && val !== "" && !isNaN(Number(val));
 }
@@ -261,6 +261,11 @@ function getDoseSlotsForDate(med, dateStr) {
 }
 function getTodayDoseSlots(med, todayStr) {
   return getDoseSlotsForDate(med, todayStr || getLocalDateString());
+}
+// Expose dose helpers for modular PriorityCard / adherence modules (dose-priority.js)
+if (typeof window !== "undefined") {
+  window.getTodayDoseSlots = getTodayDoseSlots;
+  window.getDoseSlotsForDate = getDoseSlotsForDate;
 }
 function isMedTakenToday(med, todayStr) {
   const slots = getTodayDoseSlots(med, todayStr);
@@ -759,10 +764,10 @@ async function migrateLocalStorageToIDB() {
   await idbSet("_migrated_from_ls", true);
   if (any) console.log("FamCare: migrated localStorage \u2192 IndexedDB");
 }
-const SW_VERSION = "famcare-v6.7.11";
+const SW_VERSION = "famcare-v2.0.0";
 function registerFamCareServiceWorker() {
   if (!("serviceWorker" in navigator)) return;
-  navigator.serviceWorker.register("./sw.js?v=6.7.11", { scope: "./" }).then((reg) => {
+  navigator.serviceWorker.register("./sw.js?v=2.0.0", { scope: "./" }).then((reg) => {
     console.log("FamCare SW registered", reg.scope);
     try { reg.update(); } catch (_) {}
   }).catch((err) => {
@@ -10415,23 +10420,45 @@ step === "wizard_complete" && /* @__PURE__ */ React.createElement("div", { class
 class ErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
-    this.state = { hasError: false };
+    this.state = { hasError: false, errorMessage: "" };
   }
   static getDerivedStateFromError(error) {
-    return { hasError: true };
+    return { hasError: true, errorMessage: error && error.message ? String(error.message) : "" };
   }
   componentDidCatch(error, errorInfo) {
     console.error("ErrorBoundary caught error:", error, errorInfo);
   }
+  async clearCachesAndReload() {
+    try {
+      if (typeof caches !== "undefined" && caches.keys) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+      if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.unregister()));
+      }
+    } catch (e) {
+      console.warn("cache clear failed", e);
+    }
+    window.location.reload();
+  }
   render() {
     if (this.state.hasError) {
-      return /* @__PURE__ */ React.createElement("div", { className: "p-8 max-w-sm mx-auto my-12 bg-white border border-sakura-200 rounded-2xl text-center space-y-4 shadow-sm" }, /* @__PURE__ */ React.createElement("div", { className: "w-12 h-12 bg-sakura-100 text-sakura-500 rounded-full flex items-center justify-center mx-auto" }, /* @__PURE__ */ React.createElement(Icon, { name: "AlertTriangle", className: "w-6 h-6" })), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h3", { className: "font-bold text-slate-900 text-base" }, "Application Notice"), /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-500 mt-1" }, "An unexpected error occurred. Click reload to refresh smoothly.")), /* @__PURE__ */ React.createElement(
-        "button",
-        {
+      const msg = this.state.errorMessage;
+      return /* @__PURE__ */ React.createElement("div", { className: "p-8 max-w-sm mx-auto my-12 bg-white border border-sakura-200 rounded-2xl text-center space-y-4 shadow-sm" }, /* @__PURE__ */ React.createElement("div", { className: "w-12 h-12 bg-sakura-100 text-sakura-500 rounded-full flex items-center justify-center mx-auto" }, /* @__PURE__ */ React.createElement(Icon, { name: "AlertTriangle", className: "w-6 h-6" })), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h3", { className: "font-bold text-slate-900 text-base" }, "Application Notice"), /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-500 mt-1" }, "An unexpected error occurred. Click reload to refresh smoothly."), msg ? /* @__PURE__ */ React.createElement("p", { className: "text-[10px] text-slate-400 mt-2 font-mono break-words" }, msg) : null), /* @__PURE__ */ React.createElement(
+        "div",
+        { className: "flex flex-col gap-2 items-center" },
+        /* @__PURE__ */ React.createElement("button", {
+          type: "button",
           onClick: () => window.location.reload(),
           className: "bg-slate-900 text-white font-semibold text-xs px-4 py-2 rounded-xl"
-        },
-        "Reload App"
+        }, "Reload App"),
+        /* @__PURE__ */ React.createElement("button", {
+          type: "button",
+          onClick: () => this.clearCachesAndReload(),
+          className: "text-xs font-semibold text-slate-600 underline px-2 py-1"
+        }, "Clear cache & reload")
       ));
     }
     return this.props.children;

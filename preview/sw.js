@@ -1,5 +1,5 @@
-/* FamCare Service Worker v2.0.0-a7 — Quick Log member scope */
-const CACHE = 'famcare-v2.0.0-a7';
+/* FamCare Service Worker v2.0.0 — stable release */
+const CACHE = 'famcare-v2.0.0';
 const LOCAL_CORE = [
   './',
   './index.html',
