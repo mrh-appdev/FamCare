@@ -811,3 +811,38 @@ html[data-ui-mode="elder"] .m3-nav-fab {
   width: 64px;
   height: 64px;
 }
+
+
+/* System dark: keep warm surfaces slightly deeper, not pure black (night-friendly) */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --md-sys-color-background: #1C1814;
+    --md-sys-color-surface: #241F1A;
+    --md-sys-color-surface-container-lowest: #2C261F;
+    --md-sys-color-on-surface: #F5EFE6;
+    --md-sys-color-on-surface-variant: #C9BDB0;
+    --md-sys-color-primary: #D4B08A;
+    --md-sys-color-outline: rgba(245, 239, 230, 0.2);
+  }
+  .fc-offline-strip {
+    background: #3A2F22;
+    color: #F5EFE6;
+    border-bottom-color: rgba(245, 239, 230, 0.15);
+  }
+  .fc-priority-card {
+    background: #2C261F;
+    border-color: rgba(245, 239, 230, 0.12);
+  }
+  .m3-shell {
+    background: var(--md-sys-color-background);
+    color: var(--md-sys-color-on-surface);
+  }
+}
+
+.fc-baby-action {
+  min-height: 64px;
+  min-width: 64px;
+  border-radius: 14px;
+  font-size: 18px;
+  font-weight: 700;
+}

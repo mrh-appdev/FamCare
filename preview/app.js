@@ -863,10 +863,10 @@ const TRANSLATIONS = {
     appSub: "Family health, calmly tracked",
     dashboard: "Today",
     cases: "Family",
-    medicines: "Records",
+    medicines: "Medicines",
     settings: "Settings",
     family: "Family",
-    records: "Records",
+    records: "History",
     today: "Today",
     tempUnit: "\xB0C / \xB0F",
     langToggle: "\u4E2D",
@@ -1220,7 +1220,7 @@ const TRANSLATIONS = {
     onboardLimits: "\u91CD\u8981\u8AAA\u660E\u8207\u9650\u5236",
     onboardSetupTitle: "\u5FEB\u901F\u8A2D\u5B9A",
     onboardAddFirstMember: "\u65B0\u589E\u7B2C\u4E00\u4F4D\u5BB6\u5EAD\u6210\u54E1",
-    onboardPinOptional: "\u8A2D\u5B9A\u5B89\u5168 PIN \u78BC\uFF08\u53EF\u9078\uFF09",
+    onboardPinOptional: "家庭鎖（可稍後於設定開啟）",
     onboardSkipPin: "\u7A0D\u5F8C\u518D\u8A2D",
     onboardDone: "\u958B\u59CB\u4F7F\u7528 FamCare",
     onboardRecover: "\u5F9E\u5099\u4EFD\u9084\u539F\u8CC7\u6599",
@@ -1466,7 +1466,7 @@ const TRANSLATIONS = {
     tut7Title: "\u85E5\u7269",
     tut7Body: "\u300C\u7528\u85E5\u63D0\u9192\u300D\u986F\u793A\u8655\u65B9\u3002\u6BCF\u4E00\u5291\u6709\u7368\u7ACB\u6642\u9593\uFF1B\u53EF\u6A19\u8A18\u5DF2\u670D\u3001\u7565\u904E\u6216\u64A4\u92B7\u3002\u672A\u8655\u7406\u7684\u5291\u6B21\u6703\u986F\u793A\u5F85\u670D\u6216\u9072\u5230\u3002",
     tut8Title: "\u8A2D\u5B9A\u8207\u5099\u4EFD",
-    tut8Body: "設定頁可管理成員、文字大小、6 位 PIN、檢查更新，以及匯出／匯入 JSON 備份。資料只存在本機——請定期匯出。本機網絡同步也在此（見下一步）。",
+    tut8Body: "設定頁可管理成員、文字大小、家庭鎖、檢查更新，以及備份／還原家庭資料。資料只存在本機——請定期備份。本機網絡同步也在此（見下一步）。",
     tut9Title: "本機網絡同步",
     tut9Body: "設定 → 本機網絡同步：兩部裝置輸入相同房間代碼（建議同一 Wi‑Fi），按「加入」。收到資料時可選「合併」（兩邊保留）或「覆寫」（以對方為準，含刪除效果）。配對為加密點對點（Trystero），FamCare 伺服器不會存放健康資料。請等到狀態顯示已配對再等待傳輸。",
     tut10Title: "可以開始了",
@@ -1610,7 +1610,10 @@ function App() {
   const [deferredInstall, setDeferredInstall] = useState(null);
   const [installStatus, setInstallStatus] = useState("idle");
   const [showInstallGuide, setShowInstallGuide] = useState(false);
+  const [showInstallBanner, setShowInstallBanner] = useState(false);
   const [showEmergency, setShowEmergency] = useState(false);
+  const [showBabyQuickLog, setShowBabyQuickLog] = useState(false);
+  const [babyQuickMemberId, setBabyQuickMemberId] = useState(null);
   const canShowInstallPrompt = () => {
     if (!firstSuccessfulLog && !(appSettings && appSettings.firstSuccessfulLogAt)) return false;
     try {
@@ -1621,8 +1624,30 @@ function App() {
       return Date.now() - t > 7 * 24 * 60 * 60 * 1000;
     } catch (_) { return true; }
   };
+  
+  const openBabyQuickLog = (memberId) => {
+    let mid = memberId;
+    if (!mid) {
+      const babies = (family || []).filter((m) => {
+        if (!m) return false;
+        const age = typeof m.age === "number" ? m.age : parseInt(m.age, 10);
+        if (!isNaN(age) && age <= 5) return true;
+        const rel = String(m.relation || "").toLowerCase();
+        return rel.indexOf("son") >= 0 || rel.indexOf("daughter") >= 0 || rel.indexOf("子") >= 0 || rel.indexOf("女") >= 0 || rel.indexOf("嬰兒") >= 0 || rel === "baby";
+      });
+      mid = (babies[0] && babies[0].id) || (family[0] && family[0].id) || null;
+    }
+    if (!mid) {
+      showToast(lang === "zh" ? "請先加入家庭成員" : "Add a family member first");
+      return;
+    }
+    setBabyQuickMemberId(mid);
+    setShowBabyQuickLog(true);
+  };
+
   const dismissInstallPrompt = () => {
     setShowInstallGuide(false);
+    setShowInstallBanner(false);
     try { localStorage.setItem("fam_install_dismissed_at", String(Date.now())); } catch (_) {}
   };
 
@@ -1632,15 +1657,29 @@ function App() {
     try { return localStorage.getItem("fam_first_successful_log") === "1"; } catch (_) { return false; }
   });
   useEffect(() => {
-    const onOnline = () => setIsOnline(true);
+    try {
+      const n = parseInt(localStorage.getItem("fam_pending_local_changes") || "0", 10);
+      if (!isNaN(n) && n > 0) setPendingLocalChanges(n);
+    } catch (_) {}
+    const persistPending = (n) => {
+      try { localStorage.setItem("fam_pending_local_changes", String(Math.max(0, n))); } catch (_) {}
+    };
+    const onOnline = () => {
+      setIsOnline(true);
+      // After reconnect, keep count until next write cycle but do not invent network sync clears here
+    };
     const onOffline = () => setIsOnline(false);
     window.addEventListener("online", onOnline);
     window.addEventListener("offline", onOffline);
+    window.__famcarePersistPending = persistPending;
     return () => {
       window.removeEventListener("online", onOnline);
       window.removeEventListener("offline", onOffline);
     };
   }, []);
+  useEffect(() => {
+    try { localStorage.setItem("fam_pending_local_changes", String(Math.max(0, pendingLocalChanges || 0))); } catch (_) {}
+  }, [pendingLocalChanges]);
   useEffect(() => {
     try {
       const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
@@ -1662,6 +1701,15 @@ function App() {
       window.removeEventListener("appinstalled", onInstalled);
     };
   }, []);
+  // Step 9: surface install only after firstSuccessfulLogAt, never during onboarding
+  useEffect(() => {
+    if (showOnboarding) { setShowInstallBanner(false); return; }
+    if (installStatus === "installed") { setShowInstallBanner(false); return; }
+    if (!canShowInstallPrompt()) { setShowInstallBanner(false); return; }
+    if (deferredInstall || installStatus === "ios" || installStatus === "available") {
+      setShowInstallBanner(true);
+    }
+  }, [showOnboarding, deferredInstall, installStatus, firstSuccessfulLog, appSettings && appSettings.firstSuccessfulLogAt]);
 
   const [previewImage, setPreviewImage] = useState(null);
   const [securityPin, setSecurityPin] = useState("");
@@ -1798,7 +1846,17 @@ function App() {
   const [idleLockMinutes] = useState(15);
   const [dialogConfig, setDialogConfig] = useState(null);
   const [showOnboarding, setShowOnboarding] = useState(false);
-  const [onboardStep, setOnboardStep] = useState("welcome");
+  const [onboardStep, setOnboardStep] = useState(() => {
+    try {
+      const d = localStorage.getItem("fam_onboard_draft_step");
+      if (d && ["welcome","wizard_member","track_choice","guided_add","wizard_complete","returning","limits"].includes(d)) return d;
+    } catch (_) {}
+    return "welcome";
+  });
+  useEffect(() => {
+    if (!showOnboarding) return;
+    try { localStorage.setItem("fam_onboard_draft_step", onboardStep); } catch (_) {}
+  }, [onboardStep, showOnboarding]);
   const [showAppTutorial, setShowAppTutorial] = useState(false);
   const [showBabyTutorial, setShowBabyTutorial] = useState(false);
   const [showDashboardTip, setShowDashboardTip] = useState(() => {
@@ -1885,6 +1943,16 @@ function App() {
         });
         if (!result.ok) {
           console.warn("FamCare migration failed", result.error);
+          try {
+            const bak = await idbGetRaw("fam_health_pre_migrate_v681");
+            if (bak) {
+              const snap = typeof bak === "string" ? JSON.parse(bak) : bak;
+              if (snap && snap.medicines) setMedicines(snap.medicines);
+              if (snap && snap.family) setFamily(snap.family);
+              if (snap && snap.cases) setCases(snap.cases);
+              if (snap && snap.logs) setLogs(snap.logs);
+            }
+          } catch (re) { console.warn("migration restore failed", re); }
           return;
         }
         // One-time backup of pre-migration meds
@@ -3428,21 +3496,58 @@ ${c.doctorComments}
   };
   const isNavActive = (id) => (id === "childcare" ? showBabyCare : activeTab === id && !selectedCaseId && !showBabyCare);
   const showRightRail = !showBabyCare && activeTab !== "config";
+    const installBannerEl = showInstallBanner && !showOnboarding && canShowInstallPrompt() && installStatus !== "installed" ? /* @__PURE__ */ React.createElement("div", {
+    className: "mx-3 mb-2 rounded-2xl border border-[#EADBC6] bg-white p-3 shadow-sm",
+    role: "region",
+    "aria-label": lang === "zh" ? "安裝提示" : "Install prompt"
+  },
+    /* @__PURE__ */ React.createElement("p", { className: "text-sm font-bold text-[#2C241E]" },
+      lang === "zh" ? "將 FamCare 加到主畫面？" : "Add FamCare to your home screen?"),
+    /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-500 mt-1 leading-relaxed" },
+      lang === "zh" ? "方便離線開啟，資料仍然只存在本機。" : "Open offline more easily. Data still stays on this device."),
+    /* @__PURE__ */ React.createElement("div", { className: "mt-2 flex flex-wrap gap-2" },
+      /* @__PURE__ */ React.createElement("button", {
+        type: "button",
+        className: "fc-large-action bg-[#C89B6E] text-white",
+        onClick: async () => {
+          if (deferredInstall && deferredInstall.prompt) {
+            try {
+              deferredInstall.prompt();
+              const choice = await deferredInstall.userChoice;
+              setDeferredInstall(null);
+              if (choice && choice.outcome === "accepted") setInstallStatus("installed");
+              else dismissInstallPrompt();
+            } catch (_) { setShowInstallGuide(true); }
+          } else {
+            setShowInstallGuide(true);
+          }
+        }
+      }, lang === "zh" ? "安裝" : "Install"),
+      /* @__PURE__ */ React.createElement("button", {
+        type: "button",
+        className: "fc-large-action bg-white border border-slate-200 text-slate-700",
+        onClick: dismissInstallPrompt
+      }, lang === "zh" ? "唔好住" : "Not now")
+    )
+  ) : null;
+
   const offlineStripEl = !isOnline ? /* @__PURE__ */ React.createElement("div", {
     className: "fc-offline-strip",
     role: "status",
-    "aria-live": "polite"
+    "aria-live": "polite",
+    "aria-label": lang === "zh" ? "離線狀態" : "Offline status"
   },
-    /* @__PURE__ */ React.createElement(Icon, { name: "WifiOff", className: "fc-offline-icon w-5 h-5" }),
+    /* @__PURE__ */ React.createElement(Icon, { name: "WifiOff", className: "fc-offline-icon w-5 h-5", "aria-hidden": true }),
     /* @__PURE__ */ React.createElement("span", null,
       lang === "zh"
-        ? ("離線 — " + (pendingLocalChanges > 0 ? pendingLocalChanges + " 項變更已本機儲存" : "變更會儲存在本機"))
-        : ("Offline — " + (pendingLocalChanges > 0 ? pendingLocalChanges + " changes saved locally" : "changes are saved on this device"))
+        ? ("離線 — " + (pendingLocalChanges || 0) + " 個變更已儲存喺本機")
+        : ("Offline — " + (pendingLocalChanges || 0) + " changes saved on this device")
     )
   ) : null;
 
   return /* @__PURE__ */ React.createElement("div", { className: "m3-shell" },
   offlineStripEl,
+  installBannerEl,
   /* 1. Desktop Harmonized M3 Navigation Drawer (1280px+) */
   /* @__PURE__ */ React.createElement("aside", { className: "m3-nav-drawer", "aria-label": "Main navigation" },
     /* @__PURE__ */ React.createElement("div", { className: "space-y-5" },
@@ -3574,13 +3679,32 @@ ${c.doctorComments}
           }, /* @__PURE__ */ React.createElement(Icon, { name: "Settings", className: "w-4 h-4" }))
         )
       )
-    ), showEmergency && window.FamCareEmergency && window.FamCareEmergency.EmergencyResourcesPanel && /* @__PURE__ */ React.createElement(window.FamCareEmergency.EmergencyResourcesPanel, {
+    ), showBabyQuickLog && window.FamCareBabyQuickLog && window.FamCareBabyQuickLog.BabyQuickLogSheet && React.createElement(window.FamCareBabyQuickLog.BabyQuickLogSheet, {
+    open: showBabyQuickLog,
+    onClose: () => setShowBabyQuickLog(false),
+    member: (family || []).find((m) => m.id === babyQuickMemberId) || null,
+    babyEvents,
+    lang,
+    Icon,
+    onSave: (ev) => {
+      if (!ev) return;
+      setBabyEvents((prev) => [ev, ...(prev || [])]);
+      if (!isOnline) setPendingLocalChanges((n) => n + 1);
+      showToast(lang === "zh" ? "已記錄嬰兒護理" : "Baby care logged");
+      try {
+        if (localStorage.getItem("fam_first_successful_log") !== "1") {
+          localStorage.setItem("fam_first_successful_log", "1");
+          setFirstSuccessfulLog(true);
+        }
+      } catch (_) {}
+    }
+  }), showEmergency && window.FamCareEmergency && window.FamCareEmergency.EmergencyResourcesPanel && /* @__PURE__ */ React.createElement(window.FamCareEmergency.EmergencyResourcesPanel, {
     lang,
     onClose: () => setShowEmergency(false),
     Icon
   }), showInstallGuide && /* @__PURE__ */ React.createElement("div", {
     className: "fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[9000] flex items-end sm:items-center justify-center p-0 sm:p-4 modal-backdrop",
-    onClick: () => setShowInstallGuide(false)
+    onClick: dismissInstallPrompt
   }, /* @__PURE__ */ React.createElement("div", {
     className: "rounded-t-3xl sm:rounded-2xl max-w-md w-full modal-sheet p-5 space-y-4",
     onClick: (e) => e.stopPropagation()
@@ -3807,7 +3931,63 @@ toastMessage && /* @__PURE__ */ React.createElement(
       onSaveMood: handleSaveMood,
       onDeleteMood: handleDeleteMood
     }
-  ), !showBabyCare && activeTab === "dashboard" && !dashboardFocus && /* @__PURE__ */ React.createElement(
+  ), 
+  !showBabyCare && activeTab === "dashboard" && !dashboardFocus && React.createElement("div", { className: "mb-3" },
+    React.createElement("button", {
+      type: "button",
+      className: "fc-baby-action w-full bg-white border border-[#EADBC6] text-[#2C241E]",
+      onClick: () => openBabyQuickLog()
+    }, lang === "zh" ? "嬰兒快速記錄（餵奶／尿片／睡眠）" : "Baby quick log (feed / diaper / sleep)")
+  ),
+
+  !showBabyCare && activeTab === "dashboard" && !dashboardFocus && window.FamCareDosePriority && (() => {
+    const pri = window.FamCareDosePriority.pickPriorityCard(medicines, family, { lang });
+    const prog = window.FamCareDosePriority.dayProgress(medicines);
+    const topMed = pri ? medicines.find((m) => m.id === pri.medicationId) : null;
+    const adh = topMed ? window.FamCareDosePriority.sevenDayAdherence(topMed) : null;
+    const adhText = adh ? window.FamCareDosePriority.adherenceSentence(adh, lang) : "";
+    return React.createElement("div", { className: "space-y-3 mb-4", "aria-live": "polite" },
+      prog.total > 0 ? React.createElement("div", { className: "fc-day-progress" },
+        React.createElement("div", { className: "fc-day-progress-track" },
+          React.createElement("div", { className: "fc-day-progress-fill", style: { width: (Math.round(100 * prog.completed / Math.max(1, prog.total))) + "%" } })
+        ),
+        React.createElement("span", null, lang === "zh" ? (prog.completed + " / " + prog.total + " 已完成") : (prog.completed + " of " + prog.total + " done"))
+      ) : null,
+      pri ? React.createElement("div", {
+        className: "fc-priority-card " + (pri.displayStatus === "overdue" ? "is-overdue" : pri.displayStatus === "due_now" ? "is-due-now" : ""),
+        role: "group",
+        "aria-label": [pri.memberName, pri.medName, pri.meta && pri.meta.label].filter(Boolean).join(" ")
+      },
+        React.createElement("div", { className: "flex items-start justify-between gap-2" },
+          React.createElement("div", { className: "min-w-0" },
+            React.createElement("p", { className: "text-xs font-bold text-slate-500 uppercase tracking-wide" }, lang === "zh" ? "而家最緊要" : "Top priority"),
+            React.createElement("p", { className: "text-base font-extrabold text-[#2C241E] mt-0.5" }, pri.memberName),
+            React.createElement("p", { className: "text-sm text-slate-700 mt-0.5" }, pri.medName + (pri.time ? " · " + pri.time : ""))
+          ),
+          React.createElement("span", { className: "fc-status-badge " + ((pri.meta && pri.meta.badgeClass) || "") },
+            React.createElement(Icon, { name: (pri.meta && pri.meta.icon) || "Clock", className: "w-3.5 h-3.5" }),
+            React.createElement("span", null, pri.meta && pri.meta.label)
+          )
+        ),
+        pri.refillDue ? React.createElement("p", { className: "mt-2 text-xs font-semibold text-[#B86E00] flex items-center gap-1" },
+          React.createElement(Icon, { name: "AlertTriangle", className: "w-3.5 h-3.5" }),
+          lang === "zh" ? ("藥量將盡" + (pri.stockRemaining != null ? "（剩 " + pri.stockRemaining + "）" : "")) : ("Refill due" + (pri.stockRemaining != null ? " (" + pri.stockRemaining + " left)" : ""))
+        ) : null,
+        adhText ? React.createElement("p", { className: "mt-2 text-xs text-slate-500 leading-relaxed" }, adhText) : null,
+        React.createElement("div", { className: "mt-3 flex flex-wrap gap-2" },
+          React.createElement("button", { type: "button", className: "fc-large-action bg-[#C89B6E] text-white", onClick: () => handleDoseAction(pri.medicationId, pri.doseKey, "taken") }, lang === "zh" ? "標記已服" : "Mark taken"),
+          React.createElement("button", { type: "button", className: "fc-large-action bg-white border border-slate-200 text-slate-700", onClick: () => handleDoseAction(pri.medicationId, pri.doseKey, "snooze", { minutes: 15 }) }, lang === "zh" ? "延後 15 分鐘" : "Snooze 15 min"),
+          React.createElement("button", { type: "button", className: "fc-large-action bg-white border border-slate-200 text-slate-600", onClick: () => handleDoseAction(pri.medicationId, pri.doseKey, "skipped") }, lang === "zh" ? "略過" : "Skip")
+        )
+      ) : React.createElement("div", { className: "fc-priority-card is-done" },
+        React.createElement("div", { className: "flex items-center gap-2" },
+          React.createElement(Icon, { name: "CheckCircle2", className: "w-5 h-5 text-[#4A8B5C]" }),
+          React.createElement("p", { className: "text-sm font-bold text-[#2C241E]" }, lang === "zh" ? "今日暫無待服藥物" : "No doses waiting right now")
+        )
+      )
+    );
+  })(),
+  !showBabyCare && activeTab === "dashboard" && !dashboardFocus && /* @__PURE__ */ React.createElement(
     (window.FamCareM3 && window.FamCareM3.M3FamilyOverview) || FamilyOverview,
     {
       family,
@@ -3855,6 +4035,7 @@ toastMessage && /* @__PURE__ */ React.createElement(
       cases,
       logs,
       babyEvents,
+      vaccines,
       family,
       onSelectMember: (id) => {
         setSelectedMemberId(id);
@@ -3875,8 +4056,11 @@ toastMessage && /* @__PURE__ */ React.createElement(
       },
       onOpenMemberProfile: (mem) => setViewingProfileMember(mem),
       onOpenBabyCare: () => openBabyCare(dashboardFocus),
+      onOpenBabyQuickLog: (id) => openBabyQuickLog(id || dashboardFocus),
       onSaveBabyEvent: handleSaveBabyEvent,
       onDeleteBabyEvent: handleDeleteBabyEvent,
+      onSaveVaccine: handleSaveVaccine,
+      onDeleteVaccine: handleDeleteVaccine,
       onRecordIntake: handleToggleIntake,
       onSkipMed: handleSkipMed,
       onDoseAction: handleDoseAction,
@@ -4048,6 +4232,10 @@ toastMessage && /* @__PURE__ */ React.createElement(
       lang,
       medicines,
       notifEnabled,
+      onRequestInstall: () => {
+        setShowInstallBanner(true);
+        setShowInstallGuide(true);
+      },
       onToggleNotif: (val) => {
         setNotifEnabled(!!val);
         idbSet("fam_health_notif_enabled", !!val);
@@ -4511,6 +4699,60 @@ toastMessage && /* @__PURE__ */ React.createElement(
           return exists ? prev.map((f) => f.id === savedMem.id ? savedMem : f) : [...prev, savedMem];
         });
         setSelectedMemberId(savedMem.id);
+      },
+      onOnboardingFlags: ({ onboardingCompleted }) => {
+        setAppSettings((prev) => ({ ...prev, onboardingCompleted: !!onboardingCompleted }));
+      },
+      onGuidedSeed: ({ trackType, member, medName, doseTime, tempC }) => {
+        const memId = member && member.id || selectedMemberId;
+        if ((trackType === "medication" || trackType === "both") && medName) {
+          const med = {
+            id: "med_" + Date.now(),
+            name: String(medName).trim(),
+            dosage: "1",
+            doseTimes: [String(doseTime || "08:00").slice(0, 5)],
+            memberId: memId,
+            stockRemaining: null,
+            refillThreshold: 5,
+            outcomes: [],
+            intakes: []
+          };
+          setMedicines((prev) => [...prev, med]);
+        }
+        if ((trackType === "vitals" || trackType === "both") && tempC) {
+          const n = parseFloat(tempC);
+          if (!isNaN(n)) {
+            const caseId = "case_onboard_" + Date.now();
+            const newCase = {
+              id: caseId,
+              memberId: memId,
+              title: lang === "zh" ? "日常記錄" : "Daily log",
+              status: "active",
+              startDate: new Date().toISOString().slice(0, 10),
+              symptoms: []
+            };
+            setCases((prev) => [...prev, newCase]);
+            setLogs((prev) => [...prev, {
+              id: "log_" + Date.now(),
+              caseId,
+              timestamp: new Date().toISOString(),
+              tempC: n,
+              symptoms: [],
+              notes: lang === "zh" ? "導引新增" : "Guided add"
+            }]);
+          }
+        }
+        try {
+          localStorage.setItem("fam_first_successful_log", "1");
+          setFirstSuccessfulLog(true);
+        } catch (_) {}
+        setAppSettings((prev) => ({
+          ...prev,
+          onboardingCompleted: true,
+          firstSuccessfulLogAt: prev.firstSuccessfulLogAt || new Date().toISOString()
+        }));
+        setActiveTab("dashboard");
+        setShowOnboarding(false);
       },
       onSaveWizardPin: (newPin) => {
         setSecurityPin(newPin || "");
@@ -5522,11 +5764,11 @@ function BabyCareView({
       else if (data && Array.isArray(data.babyEvents)) list = data.babyEvents;
       else if (data && Array.isArray(data.events)) list = data.events;
       else {
-        errors.push(lang === "zh" ? "JSON 必須是陣列或含 babyEvents 的物件" : "JSON must be an array or an object with babyEvents");
+        errors.push(lang === "zh" ? "檔案必須是陣列或含 babyEvents 的物件" : "File must be an array or an object with babyEvents");
         return { events: [], errors };
       }
     } catch (e) {
-      errors.push((lang === "zh" ? "JSON 解析失敗: " : "JSON parse error: ") + (e && e.message || String(e)));
+      errors.push((lang === "zh" ? "檔案解析失敗: " : "Could not read file: ") + (e && e.message || String(e)));
       return { events: [], errors };
     }
     const out = [];
@@ -7044,7 +7286,7 @@ function FamilyOverview({ family, cases, medicines, logs, babyEvents, lastDataMo
     );
   })));
 }
-function DashboardView({ member, memberCases, activeCases, memberMeds, cases, logs, babyEvents, family, onSelectMember, onBackToFamily, onSelectCase, onOpenCreateCase, onOpenAddMember, onOpenMemberProfile, onOpenBabyCare, onSaveBabyEvent, onDeleteBabyEvent, onRecordIntake, onSkipMed, onDoseAction, formatTemp, t, lang }) {
+function DashboardView({ member, memberCases, activeCases, memberMeds, cases, logs, babyEvents, vaccines, family, onSelectMember, onBackToFamily, onSelectCase, onOpenCreateCase, onOpenAddMember, onOpenMemberProfile, onOpenBabyCare, onOpenBabyQuickLog, onSaveBabyEvent, onDeleteBabyEvent, onSaveVaccine, onDeleteVaccine, onRecordIntake, onSkipMed, onDoseAction, formatTemp, t, lang }) {
   if (!member) {
     return /* @__PURE__ */ React.createElement("div", { className: "neo-card p-10 text-center space-y-5 my-6" }, /* @__PURE__ */ React.createElement("div", { className: "w-20 h-20 bg-sakura-50 text-sakura-400 rounded-full flex items-center justify-center mx-auto shadow-inner" }, /* @__PURE__ */ React.createElement(Icon, { name: "User", className: "w-10 h-10" })), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h3", { className: "font-bold text-slate-800 text-lg" }, t.noMembersYet), /* @__PURE__ */ React.createElement("p", { className: "text-sm text-slate-500 max-w-sm mx-auto mt-2 leading-relaxed" }, t.noMembersDesc)), /* @__PURE__ */ React.createElement(
       "button",
@@ -7189,7 +7431,55 @@ function DashboardView({ member, memberCases, activeCases, memberMeds, cases, lo
     },
     /* @__PURE__ */ React.createElement("div", { className: "min-w-0 flex-1 pr-2" }, /* @__PURE__ */ React.createElement("p", { className: "font-semibold text-sm text-slate-800 leading-snug break-words" }, c.title), /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-slate-500 mt-0.5" }, t.onset, ": ", c.startDate)),
     /* @__PURE__ */ React.createElement(Icon, { name: "ChevronRight", className: "w-4 h-4 text-slate-300 group-hover:text-sakura-400 transition" })
-  ))))), /* @__PURE__ */ React.createElement("div", { id: "member-health-story", className: "lg:col-span-3 scroll-mt-4" }, /* @__PURE__ */ React.createElement("div", { className: "neo-card p-5 h-full" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between gap-2 mb-4" }, /* @__PURE__ */ React.createElement("h3", { className: "font-bold text-slate-800 text-sm flex items-center gap-2" }, /* @__PURE__ */ React.createElement("div", { className: "w-7 h-7 rounded-lg bg-sky-50 flex items-center justify-center" }, /* @__PURE__ */ React.createElement(Icon, { name: "Clock", className: "w-4 h-4 text-sky-600" })), t.healthStory), activeCases.length > 0 && /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => onSelectCase(activeCases[0].id), className: "text-[11px] font-semibold text-[#C89B6E] bg-white border border-[#D5C6E0] hover:bg-[#E7F2EC] px-2.5 py-1 rounded-full inline-flex items-center gap-1 transition" }, t.viewTimeline, /* @__PURE__ */ React.createElement(Icon, { name: "ChevronRight", className: "w-3.5 h-3.5" }))), /* @__PURE__ */ React.createElement(
+  ))))), /* @__PURE__ */ React.createElement("div", { id: "member-health-story", className: "lg:col-span-3 scroll-mt-4" }, /* @__PURE__ */ React.createElement("div", { className: "neo-card p-5 h-full" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between gap-2 mb-4" }, /* @__PURE__ */ React.createElement("h3", { className: "font-bold text-slate-800 text-sm flex items-center gap-2" }, /* @__PURE__ */ React.createElement("div", { className: "w-7 h-7 rounded-lg bg-sky-50 flex items-center justify-center" }, /* @__PURE__ */ React.createElement(Icon, { name: "Clock", className: "w-4 h-4 text-sky-600" })), t.healthStory), activeCases.length > 0 && /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => onSelectCase(activeCases[0].id), className: "text-[11px] font-semibold text-[#C89B6E] bg-white border border-[#D5C6E0] hover:bg-[#E7F2EC] px-2.5 py-1 rounded-full inline-flex items-center gap-1 transition" }, t.viewTimeline, /* @__PURE__ */ React.createElement(Icon, { name: "ChevronRight", className: "w-3.5 h-3.5" }))), window.FamCareBabyQuickLog && window.FamCareBabyQuickLog.BabyMemberSection && /* @__PURE__ */ React.createElement(window.FamCareBabyQuickLog.BabyMemberSection, {
+      member,
+      babyEvents,
+      lang,
+      Icon,
+      onQuickLog: (id) => onOpenBabyQuickLog && onOpenBabyQuickLog(id)
+    }), window.FamCareVaccine && window.FamCareVaccine.VaccineSchedulePanel && (function () {
+      const ageNum = member && (typeof member.age === "number" ? member.age : parseInt(member.age, 10));
+      let showVax = false;
+      if (!isNaN(ageNum) && ageNum <= 18) showVax = true;
+      if (member && member.dob && window.FamCareVaccine.parseDob) {
+        const birth = window.FamCareVaccine.parseDob(member.dob);
+        if (birth) {
+          const months = (Date.now() - birth.getTime()) / (30.44 * 24 * 3600 * 1000);
+          if (months <= 216) showVax = true;
+          if (!isNaN(ageNum) && ageNum > 18) showVax = false;
+        }
+      }
+      if (!showVax && member && (String(member.relation || "").indexOf("子") >= 0 || String(member.relation || "").indexOf("女") >= 0 || String(member.relation || "").toLowerCase().indexOf("son") >= 0 || String(member.relation || "").toLowerCase().indexOf("daughter") >= 0 || String(member.relation || "").toLowerCase() === "baby")) showVax = true;
+      return showVax;
+    })() && /* @__PURE__ */ React.createElement(window.FamCareVaccine.VaccineSchedulePanel, {
+      member,
+      vaccines: vaccines || [],
+      lang,
+      Icon,
+      onMarkDone: (row) => {
+        if (!onSaveVaccine || !member) return;
+        onSaveVaccine({
+          id: "vax_" + member.id + "_" + row.id + "_" + Date.now(),
+          memberId: member.id,
+          scheduleId: row.id,
+          vaccineKey: row.vaccineKey || row.id,
+          vaccineId: row.id,
+          name: lang === "zh" ? row.nameZh : row.nameEn,
+          doseNumber: 1,
+          dueDate: row.dueDate,
+          status: "done",
+          date: new Date().toISOString().slice(0, 10),
+          completedAt: new Date().toISOString().slice(0, 10),
+          givenAt: new Date().toISOString(),
+          note: null
+        });
+      },
+      onUndoDone: (row) => {
+        if (!onDeleteVaccine) return;
+        const match = (vaccines || []).find((v) => v.memberId === member.id && (v.scheduleId === row.id || v.vaccineKey === row.id || v.vaccineId === row.id));
+        if (match) onDeleteVaccine(match.id);
+      }
+    }), /* @__PURE__ */ React.createElement(
     TimelineList,
     {
       theme: "sakura",
@@ -7777,7 +8067,8 @@ function ConfigView({
   t,
   lang,
   notifEnabled = false,
-  onToggleNotif
+  onToggleNotif,
+  onRequestInstall
 }) {
   // Live P2P sync status for Local Network Sync card
   const [syncStatus, setSyncStatus] = useState({
@@ -7926,7 +8217,13 @@ function ConfigView({
             /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-[#5E526A] mt-0.5 leading-snug" }, installHint)
           )
         ),
-        window.FamCareExtra ? /* @__PURE__ */ React.createElement(window.FamCareExtra.NotificationPanel, { medicines, lang, enabled: notifEnabled, onToggle: onToggleNotif }) : null
+        window.FamCareExtra ? /* @__PURE__ */ React.createElement(window.FamCareExtra.NotificationPanel, {
+          medicines,
+          lang,
+          enabled: notifEnabled,
+          onToggle: onToggleNotif,
+          onRequestInstall: onRequestInstall
+        }) : null
       )
     ),
     /* @__PURE__ */ React.createElement("div", { id: "cfg-members", "data-sec": "members", className: "settings-sec neo-card p-5 space-y-4 overflow-hidden scroll-mt-20" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between gap-3 -mx-5 -mt-5 mb-4 px-5 py-3.5 rounded-t-2xl bg-gradient-to-r from-sakura-100 via-honey-50 to-matcha-50 border-b border-sakura-100/80" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center space-x-3 min-w-0" }, /* @__PURE__ */ React.createElement("div", { className: "p-2.5 rounded-xl bg-white/80 text-sakura-600 shadow-xs shrink-0" }, /* @__PURE__ */ React.createElement(Icon, { name: "User", className: "w-5 h-5" })), /* @__PURE__ */ React.createElement("div", { className: "min-w-0" }, /* @__PURE__ */ React.createElement("h3", { className: "font-bold text-sm text-slate-900 leading-snug break-words" }, lang === "zh" ? "\u6210\u54E1\u7BA1\u7406" : "Member Management"), /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-500 leading-snug break-words" }, lang === "zh" ? "\u9EDE\u9078\u6A19\u7C64\u67E5\u770B\u6216\u7DE8\u8F2F\u6210\u54E1\u6A94\u6848" : "Tap a tag to view or edit profile"))), /* @__PURE__ */ React.createElement("button", { onClick: onOpenAddMember, className: "bg-sakura-500 hover:bg-sakura-600 text-white text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1 shadow-sm transition shrink-0" }, /* @__PURE__ */ React.createElement(Icon, { name: "Plus", className: "w-3.5 h-3.5" }), t.addMember)), /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap gap-2" }, family && family.length > 0 ? family.map((mem) => /* @__PURE__ */ React.createElement(
@@ -8012,7 +8309,7 @@ function ConfigView({
       lang === "zh"
         ? "FamCare 可離線使用。變更會存在本機，並可備份。此選項僅作備份提醒，不會自動下載檔案。"
         : "FamCare works offline. Changes are saved on this device and can be backed up. This preference only tracks backup reminders — files are never auto-downloaded."
-    )), /* @__PURE__ */ React.createElement("div", { id: "cfg-backup", "data-sec": "backup", className: "settings-sec neo-card p-5 space-y-4 overflow-hidden scroll-mt-20" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between gap-3 -mx-5 -mt-5 mb-4 px-5 py-3.5 rounded-t-2xl bg-gradient-to-r from-[#EAF3F5] via-[#F7FBFC] to-washi-50 border-b border-sky-100/80" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center space-x-3 min-w-0" }, /* @__PURE__ */ React.createElement("div", { className: "p-2.5 rounded-xl bg-white/80 text-sky-700 shadow-xs shrink-0" }, /* @__PURE__ */ React.createElement(Icon, { name: "Settings", className: "w-5 h-5" })), /* @__PURE__ */ React.createElement("div", { className: "min-w-0" }, /* @__PURE__ */ React.createElement("h3", { className: "font-bold text-sm text-slate-900 leading-snug break-words" }, t.backupRestore), /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-500 leading-snug break-words" }, lang === "zh" ? "\u5C0E\u51FA\uFF0F\u9084\u539F JSON \u6A94\u6848\u8207\u8A2D\u5B9A\u7CBE\u9748" : "Export / restore JSON backups & setup wizard")))), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-3" }, /* @__PURE__ */ React.createElement("button", { onClick: onExport, className: "bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 p-3.5 rounded-xl text-xs font-semibold flex items-center justify-center space-x-2 transition" }, /* @__PURE__ */ React.createElement(Icon, { name: "Download", className: "w-4 h-4" }), /* @__PURE__ */ React.createElement("span", null, t.exportData)), /* @__PURE__ */ React.createElement("label", { className: "bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 p-3.5 rounded-xl text-xs font-semibold flex items-center justify-center space-x-2 transition cursor-pointer" }, /* @__PURE__ */ React.createElement(Icon, { name: "Upload", className: "w-4 h-4" }), /* @__PURE__ */ React.createElement("span", null, t.importData), /* @__PURE__ */ React.createElement("input", { type: "file", accept: ".json", onChange: onImport, className: "hidden" }))), /* @__PURE__ */ React.createElement("div", { className: "border-t border-sakura-100/80 pt-3 space-y-2" }, /* @__PURE__ */ React.createElement("button", { onClick: onOpenSetupWizard, className: "w-full bg-sakura-50 hover:bg-[#E7F2EC] text-[#3B3146] border border-sakura-200 p-2.5 rounded-xl text-xs font-semibold flex items-center justify-center space-x-2 transition" }, /* @__PURE__ */ React.createElement(Icon, { name: "Sparkles", className: "w-4 h-4" }), /* @__PURE__ */ React.createElement("span", null, t.setupWizard || (lang === "zh" ? "\u8A2D\u5B9A\u7CBE\u9748 / \u6B61\u8FCE\u5C0E\u89BD" : "Setup Wizard / Onboarding"))), /* @__PURE__ */ React.createElement("button", { onClick: onReset, className: "w-full bg-slate-100 hover:bg-sakura-50 text-slate-600 hover:text-sakura-500 border border-sakura-100 hover:border-sakura-200 p-2.5 rounded-xl text-xs font-semibold flex items-center justify-center space-x-2 transition" }, /* @__PURE__ */ React.createElement(Icon, { name: "RefreshCw", className: "w-4 h-4" }), /* @__PURE__ */ React.createElement("span", null, t.resetDemo)))), /* @__PURE__ */ React.createElement("div", { id: "cfg-sync", "data-sec": "sync", className: "settings-sec neo-card p-5 space-y-3 overflow-hidden scroll-mt-20" },
+    )), /* @__PURE__ */ React.createElement("div", { id: "cfg-backup", "data-sec": "backup", className: "settings-sec neo-card p-5 space-y-4 overflow-hidden scroll-mt-20" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between gap-3 -mx-5 -mt-5 mb-4 px-5 py-3.5 rounded-t-2xl bg-gradient-to-r from-[#EAF3F5] via-[#F7FBFC] to-washi-50 border-b border-sky-100/80" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center space-x-3 min-w-0" }, /* @__PURE__ */ React.createElement("div", { className: "p-2.5 rounded-xl bg-white/80 text-sky-700 shadow-xs shrink-0" }, /* @__PURE__ */ React.createElement(Icon, { name: "Settings", className: "w-5 h-5" })), /* @__PURE__ */ React.createElement("div", { className: "min-w-0" }, /* @__PURE__ */ React.createElement("h3", { className: "font-bold text-sm text-slate-900 leading-snug break-words" }, t.backupRestore), /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-500 leading-snug break-words" }, lang === "zh" ? "備份／還原家庭資料，以及設定精靈" : "Back up or restore family data, and setup wizard")))), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-3" }, /* @__PURE__ */ React.createElement("button", { onClick: onExport, className: "bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 p-3.5 rounded-xl text-xs font-semibold flex items-center justify-center space-x-2 transition" }, /* @__PURE__ */ React.createElement(Icon, { name: "Download", className: "w-4 h-4" }), /* @__PURE__ */ React.createElement("span", null, t.exportData)), /* @__PURE__ */ React.createElement("label", { className: "bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 p-3.5 rounded-xl text-xs font-semibold flex items-center justify-center space-x-2 transition cursor-pointer" }, /* @__PURE__ */ React.createElement(Icon, { name: "Upload", className: "w-4 h-4" }), /* @__PURE__ */ React.createElement("span", null, t.importData), /* @__PURE__ */ React.createElement("input", { type: "file", accept: ".json", onChange: onImport, className: "hidden" }))), /* @__PURE__ */ React.createElement("div", { className: "border-t border-sakura-100/80 pt-3 space-y-2" }, /* @__PURE__ */ React.createElement("button", { onClick: onOpenSetupWizard, className: "w-full bg-sakura-50 hover:bg-[#E7F2EC] text-[#3B3146] border border-sakura-200 p-2.5 rounded-xl text-xs font-semibold flex items-center justify-center space-x-2 transition" }, /* @__PURE__ */ React.createElement(Icon, { name: "Sparkles", className: "w-4 h-4" }), /* @__PURE__ */ React.createElement("span", null, t.setupWizard || (lang === "zh" ? "\u8A2D\u5B9A\u7CBE\u9748 / \u6B61\u8FCE\u5C0E\u89BD" : "Setup Wizard / Onboarding"))), /* @__PURE__ */ React.createElement("button", { onClick: onReset, className: "w-full bg-slate-100 hover:bg-sakura-50 text-slate-600 hover:text-sakura-500 border border-sakura-100 hover:border-sakura-200 p-2.5 rounded-xl text-xs font-semibold flex items-center justify-center space-x-2 transition" }, /* @__PURE__ */ React.createElement(Icon, { name: "RefreshCw", className: "w-4 h-4" }), /* @__PURE__ */ React.createElement("span", null, t.resetDemo)))), /* @__PURE__ */ React.createElement("div", { id: "cfg-sync", "data-sec": "sync", className: "settings-sec neo-card p-5 space-y-3 overflow-hidden scroll-mt-20" },
   /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between gap-3 -mx-5 -mt-5 mb-3 px-5 py-3.5 rounded-t-2xl bg-gradient-to-r from-[#E7F2EC] via-[#FFF8F5] to-washi-50 border-b border-sakura-100/80" },
     /* @__PURE__ */ React.createElement("div", { className: "flex items-center space-x-3 min-w-0" },
       /* @__PURE__ */ React.createElement("div", { className: "p-2.5 rounded-xl bg-white/80 text-sakura-600 shadow-xs shrink-0" }, /* @__PURE__ */ React.createElement(Icon, { name: "Share2", className: "w-5 h-5" })),
@@ -8318,7 +8615,7 @@ function ConfigView({
   /* @__PURE__ */ React.createElement("p", null, "FamCare v6.7.11"),
   /* @__PURE__ */ React.createElement("p", null, "© 2026 Mr H · Non-commercial personal use · Not a medical product"),
   /* @__PURE__ */ React.createElement("p", null, "Local sync: Trystero (MIT) by Dan Motzenbecker — peer-to-peer only, no FamCare health cloud")
-)), /* @__PURE__ */ React.createElement("div", { className: "bg-white border border-sakura-100 rounded-2xl p-5 shadow-sm space-y-3 overflow-hidden" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between gap-3 -mx-5 -mt-5 mb-3 px-5 py-3.5 rounded-t-2xl bg-gradient-to-r from-[#EEF6EE] via-[#F8FBF8] to-washi-50 border-b border-care-200/70" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center space-x-3 min-w-0" }, /* @__PURE__ */ React.createElement("div", { className: "p-2.5 rounded-xl bg-white/80 text-emerald-700 shadow-xs shrink-0" }, /* @__PURE__ */ React.createElement(Icon, { name: "Info", className: "w-5 h-5" })), /* @__PURE__ */ React.createElement("div", { className: "min-w-0" }, /* @__PURE__ */ React.createElement("h4", { className: "font-bold text-slate-900 text-sm leading-snug break-words" }, lang === "zh" ? "\u4F7F\u7528\u8AAA\u660E / \u7528\u6236\u624B\u518A" : "User Manual & Guide"), /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-500 leading-snug break-words" }, lang === "zh" ? "\u96E2\u7DDA\u904B\u4F5C\u3001\u75C5\u60C5\u8207\u5B30\u5152\u7167\u9867\u91CD\u9EDE" : "Offline use, illness & baby care")))), /* @__PURE__ */ React.createElement("div", { className: "space-y-2 text-xs text-slate-700 leading-relaxed" }, /* @__PURE__ */ React.createElement("p", { className: "font-semibold text-sakura-700" }, t.reminderQuestionTitle), /* @__PURE__ */ React.createElement("p", null, t.reminderQuestionAnswer), /* @__PURE__ */ React.createElement("p", { className: "font-semibold text-slate-800 pt-1" }, lang === "zh" ? "\u57FA\u672C\u6D41\u7A0B" : "Basics"), /* @__PURE__ */ React.createElement("ul", { className: "list-disc pl-4 space-y-1 text-[11px] text-slate-600" }, /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "\u5148\u65B0\u589E\u5BB6\u5EAD\u6210\u54E1\uFF08\u5EFA\u8B70\u586B\u5BEB\u51FA\u751F\u65E5\u671F\u4EE5\u81EA\u52D5\u8A08\u7B97\u5E74\u9F61\uFF09\u3002" : "Add family members first (date of birth recommended so age stays accurate)."), /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "\u75C5\u60C5\uFF1A\u70BA\u6210\u54E1\u5EFA\u7ACB\u500B\u6848 \u2192 \u8A18\u9304\u8A3A\u75C7\u3001\u9AD4\u6EAB\uFF0F\u75C7\u72C0\u3001\u8655\u65B9\u85E5\u3002" : "Illness: create a case \u2192 log visits, vitals/symptoms, prescribed medicines."), /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "\u85E5\u7269\u4EE5\u300C\u6BCF\u4E00\u5291\u300D\u8FFD\u8E64\uFF1B\u53EF\u6A19\u8A18\u5DF2\u670D\u3001\u7565\u904E\u6216\u64A4\u92B7\uFF0C\u4E26\u5BEB\u5165\u6642\u9593\u8EF8\u3002" : "Medicines are tracked per dose; mark taken, skipped, or undo \u2014 logged on the timeline."), /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "資料僅存本機；請用設定頁定期匯出 JSON 備份。可選本機網絡同步：同一 Wi‑Fi 配對兩部裝置，收到資料時可選合併或覆寫。" : "Data stays on device; export JSON backups regularly from Settings. Optional Local Network Sync pairs two devices on the same Wi‑Fi (Merge or Overwrite when data arrives)."), /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "\u53EF\u8A2D\u5B9A 6 \u4F4D\u6578 PIN \u4FDD\u8B77\u958B\u555F\u61C9\u7528\u8207\u654F\u611F\u64CD\u4F5C\u3002" : "Optional 6-digit PIN protects app open and sensitive actions.")), /* @__PURE__ */ React.createElement("p", { className: "font-semibold text-[#C89B6E] pt-1" }, lang === "zh" ? "\u5B30\u5152\u7167\u9867\uFF08\u7D04 0\u20135 \u6B72\uFF09" : "Baby care (ages about 0\u20135)"), /* @__PURE__ */ React.createElement("ul", { className: "list-disc pl-4 space-y-1 text-[11px] text-slate-600" }, /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "\u7B26\u5408\u5E74\u9F61\u7684\u6210\u54E1\u6703\u5728\u5BB6\u5EAD\u7E3D\u89BD\u8207\u500B\u4EBA\u300C\u4ECA\u65E5\u7167\u9867\u300D\u770B\u5230\u5B30\u5152\u7167\u9867\u5165\u53E3\u3002" : "Eligible members show a baby-care entry on family overview and Today\u2019s Care."), /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "\u53EF\u8A18\u9304\u9935\u98DF\u3001\u63DB\u7247\uFF08\u542B\u60C5\u6CC1\u6A19\u7C64\uFF09\u3001\u7761\u7720\u6642\u6BB5\u8207\u751F\u9577\u6578\u64DA\u3002" : "Log feeds, nappies (with status tags), sleep stretches, and growth measurements."), /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "\u4EE5\u65E5\u671F\u700F\u89BD\u6642\u9593\u8EF8\uFF1B\u6709\u5169\u4F4D\u4EE5\u4E0A\u5E7C\u7AE5\u6642\u53EF\u5728\u9802\u90E8\u5207\u63DB\u6210\u54E1\u3002" : "Browse by day on the timeline; switch children in the top bar when more than one is under 6."), /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "\u751F\u9577\u7D00\u9304\u6703\u986F\u793A\u8868\u683C\uFF1B\u6709\u8DB3\u5920\u9AD4\u91CD\u9EDE\u6642\u6703\u986F\u793A\u7C21\u55AE\u8DA8\u52E2\u3002" : "Growth entries appear in a table; a simple weight trend shows when enough points exist.")), /* @__PURE__ */ React.createElement("div", { className: "pt-3 space-y-2 border-t border-sakura-100" }, /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-slate-500" }, t.tutorialReplayHint), /* @__PURE__ */ React.createElement(
+)), /* @__PURE__ */ React.createElement("div", { className: "bg-white border border-sakura-100 rounded-2xl p-5 shadow-sm space-y-3 overflow-hidden" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between gap-3 -mx-5 -mt-5 mb-3 px-5 py-3.5 rounded-t-2xl bg-gradient-to-r from-[#EEF6EE] via-[#F8FBF8] to-washi-50 border-b border-care-200/70" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center space-x-3 min-w-0" }, /* @__PURE__ */ React.createElement("div", { className: "p-2.5 rounded-xl bg-white/80 text-emerald-700 shadow-xs shrink-0" }, /* @__PURE__ */ React.createElement(Icon, { name: "Info", className: "w-5 h-5" })), /* @__PURE__ */ React.createElement("div", { className: "min-w-0" }, /* @__PURE__ */ React.createElement("h4", { className: "font-bold text-slate-900 text-sm leading-snug break-words" }, lang === "zh" ? "\u4F7F\u7528\u8AAA\u660E / \u7528\u6236\u624B\u518A" : "User Manual & Guide"), /* @__PURE__ */ React.createElement("p", { className: "text-xs text-slate-500 leading-snug break-words" }, lang === "zh" ? "\u96E2\u7DDA\u904B\u4F5C\u3001\u75C5\u60C5\u8207\u5B30\u5152\u7167\u9867\u91CD\u9EDE" : "Offline use, illness & baby care")))), /* @__PURE__ */ React.createElement("div", { className: "space-y-2 text-xs text-slate-700 leading-relaxed" }, /* @__PURE__ */ React.createElement("p", { className: "font-semibold text-sakura-700" }, t.reminderQuestionTitle), /* @__PURE__ */ React.createElement("p", null, t.reminderQuestionAnswer), /* @__PURE__ */ React.createElement("p", { className: "font-semibold text-slate-800 pt-1" }, lang === "zh" ? "\u57FA\u672C\u6D41\u7A0B" : "Basics"), /* @__PURE__ */ React.createElement("ul", { className: "list-disc pl-4 space-y-1 text-[11px] text-slate-600" }, /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "\u5148\u65B0\u589E\u5BB6\u5EAD\u6210\u54E1\uFF08\u5EFA\u8B70\u586B\u5BEB\u51FA\u751F\u65E5\u671F\u4EE5\u81EA\u52D5\u8A08\u7B97\u5E74\u9F61\uFF09\u3002" : "Add family members first (date of birth recommended so age stays accurate)."), /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "\u75C5\u60C5\uFF1A\u70BA\u6210\u54E1\u5EFA\u7ACB\u500B\u6848 \u2192 \u8A18\u9304\u8A3A\u75C7\u3001\u9AD4\u6EAB\uFF0F\u75C7\u72C0\u3001\u8655\u65B9\u85E5\u3002" : "Illness: create a case \u2192 log visits, vitals/symptoms, prescribed medicines."), /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "\u85E5\u7269\u4EE5\u300C\u6BCF\u4E00\u5291\u300D\u8FFD\u8E64\uFF1B\u53EF\u6A19\u8A18\u5DF2\u670D\u3001\u7565\u904E\u6216\u64A4\u92B7\uFF0C\u4E26\u5BEB\u5165\u6642\u9593\u8EF8\u3002" : "Medicines are tracked per dose; mark taken, skipped, or undo \u2014 logged on the timeline."), /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "資料僅存本機；請用設定頁定期備份家庭資料。可選本機網絡同步：同一 Wi‑Fi 配對兩部裝置，收到資料時可選合併或覆寫。" : "Data stays on device; back up family data regularly from Settings. Optional Local Network Sync pairs two devices on the same Wi‑Fi (Merge or Overwrite when data arrives)."), /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "可於設定開啟家庭鎖，保護開啟應用與敏感操作。" : "Optional family lock protects app open and sensitive actions.")), /* @__PURE__ */ React.createElement("p", { className: "font-semibold text-[#C89B6E] pt-1" }, lang === "zh" ? "\u5B30\u5152\u7167\u9867\uFF08\u7D04 0\u20135 \u6B72\uFF09" : "Baby care (ages about 0\u20135)"), /* @__PURE__ */ React.createElement("ul", { className: "list-disc pl-4 space-y-1 text-[11px] text-slate-600" }, /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "\u7B26\u5408\u5E74\u9F61\u7684\u6210\u54E1\u6703\u5728\u5BB6\u5EAD\u7E3D\u89BD\u8207\u500B\u4EBA\u300C\u4ECA\u65E5\u7167\u9867\u300D\u770B\u5230\u5B30\u5152\u7167\u9867\u5165\u53E3\u3002" : "Eligible members show a baby-care entry on family overview and Today\u2019s Care."), /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "\u53EF\u8A18\u9304\u9935\u98DF\u3001\u63DB\u7247\uFF08\u542B\u60C5\u6CC1\u6A19\u7C64\uFF09\u3001\u7761\u7720\u6642\u6BB5\u8207\u751F\u9577\u6578\u64DA\u3002" : "Log feeds, nappies (with status tags), sleep stretches, and growth measurements."), /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "\u4EE5\u65E5\u671F\u700F\u89BD\u6642\u9593\u8EF8\uFF1B\u6709\u5169\u4F4D\u4EE5\u4E0A\u5E7C\u7AE5\u6642\u53EF\u5728\u9802\u90E8\u5207\u63DB\u6210\u54E1\u3002" : "Browse by day on the timeline; switch children in the top bar when more than one is under 6."), /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "\u751F\u9577\u7D00\u9304\u6703\u986F\u793A\u8868\u683C\uFF1B\u6709\u8DB3\u5920\u9AD4\u91CD\u9EDE\u6642\u6703\u986F\u793A\u7C21\u55AE\u8DA8\u52E2\u3002" : "Growth entries appear in a table; a simple weight trend shows when enough points exist.")), /* @__PURE__ */ React.createElement("div", { className: "pt-3 space-y-2 border-t border-sakura-100" }, /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-slate-500" }, t.tutorialReplayHint), /* @__PURE__ */ React.createElement(
     "button",
     {
       type: "button",
@@ -9661,6 +9958,8 @@ function OnboardingModal({
   onWipeAndStartNew,
   onSaveWizardMember,
   onSaveWizardPin,
+  onGuidedSeed,
+  onOnboardingFlags,
   hasExistingData,
   securityPin,
   onStartAppTutorial
@@ -9683,6 +9982,10 @@ function OnboardingModal({
   const [wizPinError, setWizPinError] = useState("");
   const [wizPinSaved, setWizPinSaved] = useState(false);
   const [accountSaved, setAccountSaved] = useState(false);
+  const [trackType, setTrackType] = useState("both"); // medication | vitals | both
+  const [guidedMedName, setGuidedMedName] = useState(lang === "zh" ? "維他命 D" : "Vitamin D");
+  const [guidedDoseTime, setGuidedDoseTime] = useState("08:00");
+  const [guidedTemp, setGuidedTemp] = useState("36.5");
 
   useEffect(() => {
     if (step === "wizard_account" && !accountSaved) {
@@ -9703,15 +10006,18 @@ function OnboardingModal({
     { id: "a10", bg: "bg-stone-300" }
   ];
   const WIZARD_EMOJIS = ["\u{1F989}", "\u{1F9D1}", "\u{1F468}", "\u{1F469}", "\u{1F466}", "\u{1F467}"];
-  const FLOW_STEPS = ["wizard_account", "wizard_member", "wizard_complete"]; // R2: PIN/family lock not in onboarding
+  const FLOW_STEPS = ["wizard_member", "track_choice", "guided_add", "wizard_complete"]; // Step 4 guided path ≤6 taps
   const flowIndex = FLOW_STEPS.indexOf(step);
   const showFlowProgress = flowIndex >= 0;
-  const flowLabels = lang === "zh" ? ["帳戶", "成員", "完成"] : ["Account", "Family", "Done"];
+  const flowLabels = lang === "zh" ? ["成員", "追蹤", "新增", "完成"] : ["Member", "Track", "Add", "Done"];
 
   const finishOnboard = (launchTutorial = false) => {
     idbSet("fam_health_onboarded", true);
     idbSet("fam_health_last_onboard_ver", APP_VERSION);
+    try { localStorage.removeItem("fam_onboard_draft_step"); } catch (_) {}
+    if (typeof onOnboardingFlags === "function") onOnboardingFlags({ onboardingCompleted: true });
     onClose();
+    // Step 4: never launch install/notification; optional short tip only
     if (launchTutorial && typeof onStartAppTutorial === "function") onStartAppTutorial();
   };
 
@@ -9738,7 +10044,8 @@ function OnboardingModal({
     setWizPinSaved(false);
     setConfirmWipe(false);
     resetWizardFields(false);
-    setStep("limits");
+    // Step 4: skip limits screen — keep path ≤6 taps to first value
+    setStep("wizard_member");
   };
 
   const handleClickNewUser = () => {
@@ -9817,13 +10124,11 @@ function OnboardingModal({
 
   const handleMemberContinue = (e) => {
     if (e && e.preventDefault) e.preventDefault();
-    if (wizName.trim()) {
-      const mem = buildCurrentMember();
-      if (onSaveWizardMember) onSaveWizardMember(mem);
-      setCreatedMembers((prev) => [...prev, mem]);
-      resetWizardFields(true);
-    }
-    setStep("wizard_complete");
+    if (!wizName.trim()) return;
+    const mem = buildCurrentMember();
+    if (onSaveWizardMember) onSaveWizardMember(mem);
+    setCreatedMembers((prev) => [...prev, mem]);
+    setStep("track_choice");
   };
 
   const relationOptions = lang === "zh"
@@ -9946,8 +10251,13 @@ function OnboardingModal({
                 )
           )
         ),
+        /* @__PURE__ */ React.createElement("ul", { className: "text-sm text-slate-600 space-y-1.5 leading-relaxed list-disc pl-5" },
+          /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "追蹤家人藥物" : "Track family medicines"),
+          /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "記錄體溫等生命徵象" : "Log temperature and vitals"),
+          /* @__PURE__ */ React.createElement("li", null, lang === "zh" ? "離線都可用" : "Works offline")
+        ),
         /* @__PURE__ */ React.createElement("div", { className: "space-y-2.5 pt-1" },
-          primaryBtn(t.onboardNewUser, { onClick: handleClickNewUser }),
+          primaryBtn(lang === "zh" ? "開始使用" : "Get started", { onClick: handleClickNewUser }),
           /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => setStep("returning"), className: "w-full min-h-[48px] rounded-2xl bg-white border border-sakura-200 text-slate-700 text-[14px] font-semibold shadow-sm" }, t.onboardReturning),
           /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => { onStartTrial(); finishOnboard(true); }, className: "w-full min-h-[48px] rounded-2xl bg-white border border-emerald-200 text-emerald-700 text-[14px] font-semibold" }, t.onboardTrial)
         ),
@@ -9992,7 +10302,7 @@ function OnboardingModal({
       ),
 
       
-      step === "wizard_pin" && /* @__PURE__ */ React.createElement("form", { onSubmit: handlePinSubmit, className: "space-y-4" },
+      false && /* family lock not in onboarding */ /* @__PURE__ */ React.createElement("form", { onSubmit: handlePinSubmit, className: "space-y-4" },
         backBtn("wizard_account"),
         /* @__PURE__ */ React.createElement("div", { className: "rounded-2xl bg-white border border-sakura-100 px-4 py-3 shadow-sm" },
           /* @__PURE__ */ React.createElement("p", { className: "text-[13px] font-semibold text-slate-800" }, lang === "zh" ? "安全 PIN（可選）" : "Security PIN (optional)"),
@@ -10009,7 +10319,7 @@ function OnboardingModal({
       ),
 
 step === "wizard_member" && /* @__PURE__ */ React.createElement("form", { onSubmit: handleMemberContinue, className: "space-y-4" },
-        backBtn("wizard_pin"),
+        backBtn("wizard_account"),
         /* @__PURE__ */ React.createElement("div", { className: "rounded-2xl bg-emerald-50 border border-emerald-100 px-4 py-3" },
           /* @__PURE__ */ React.createElement("p", { className: "text-[13px] font-semibold text-emerald-800" }, lang === "zh" ? "可選：新增其他家庭成員" : "Optional: add other family members"),
           /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-slate-500 mt-1" }, lang === "zh" ? "可略過，稍後在設定新增。可連續新增多位。" : "Skip anytime. You can add multiple members here.")
@@ -10023,7 +10333,59 @@ step === "wizard_member" && /* @__PURE__ */ React.createElement("form", { onSubm
         )
       ),
 
-      step === "wizard_complete" && /* @__PURE__ */ React.createElement("div", { className: "space-y-5 text-center py-4" },
+      
+      step === "track_choice" && /* @__PURE__ */ React.createElement("div", { className: "space-y-4" },
+        /* @__PURE__ */ React.createElement("h2", { className: "text-lg font-extrabold text-[#2C241E]" }, lang === "zh" ? "先追蹤什麼？" : "What to track first?"),
+        /* @__PURE__ */ React.createElement("p", { className: "text-sm text-slate-600 leading-relaxed" }, lang === "zh" ? "可稍後再加。選一項即可開始。" : "You can add more later. Pick one to start."),
+        /* @__PURE__ */ React.createElement("div", { className: "space-y-2" },
+          [["medication", lang === "zh" ? "藥物" : "Medication"], ["vitals", lang === "zh" ? "生命徵象" : "Vitals"], ["both", lang === "zh" ? "兩者都要" : "Both"]].map(([id, label]) =>
+            /* @__PURE__ */ React.createElement("button", {
+              key: id,
+              type: "button",
+              onClick: () => { setTrackType(id); setStep("guided_add"); },
+              className: "w-full min-h-[48px] rounded-xl border border-[#EADBC6] bg-white text-left px-4 font-bold text-[#2C241E] hover:bg-[#F6EFE2]"
+            }, label)
+          )
+        ),
+        /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => setStep("wizard_member"), className: "w-full text-[12px] text-slate-500 py-2 underline" }, lang === "zh" ? "返回" : "Back")
+      ),
+
+      step === "guided_add" && /* @__PURE__ */ React.createElement("div", { className: "space-y-4" },
+        /* @__PURE__ */ React.createElement("h2", { className: "text-lg font-extrabold text-[#2C241E]" }, lang === "zh" ? "加入第一筆記錄" : "Add your first item"),
+        /* @__PURE__ */ React.createElement("p", { className: "text-sm text-slate-600 leading-relaxed" }, lang === "zh" ? "已預填例子，可直接改。儲存後會到「今日」。" : "Pre-filled example — edit if you like. Save goes to Today."),
+        (trackType === "medication" || trackType === "both") && /* @__PURE__ */ React.createElement("div", { className: "space-y-2 rounded-xl border border-[#EADBC6] bg-white p-3" },
+          /* @__PURE__ */ React.createElement("label", { className: "text-xs font-bold text-slate-600" }, lang === "zh" ? "藥物名稱" : "Medicine name"),
+          /* @__PURE__ */ React.createElement("input", { className: "w-full min-h-[44px] rounded-lg border border-slate-200 px-3", value: guidedMedName, onChange: (e) => setGuidedMedName(e.target.value) }),
+          /* @__PURE__ */ React.createElement("label", { className: "text-xs font-bold text-slate-600" }, lang === "zh" ? "時間" : "Time"),
+          /* @__PURE__ */ React.createElement("input", { className: "w-full min-h-[44px] rounded-lg border border-slate-200 px-3", value: guidedDoseTime, onChange: (e) => setGuidedDoseTime(e.target.value) })
+        ),
+        (trackType === "vitals" || trackType === "both") && /* @__PURE__ */ React.createElement("div", { className: "space-y-2 rounded-xl border border-[#EADBC6] bg-white p-3" },
+          /* @__PURE__ */ React.createElement("label", { className: "text-xs font-bold text-slate-600" }, lang === "zh" ? "體溫 (°C)" : "Temperature (°C)"),
+          /* @__PURE__ */ React.createElement("input", { className: "w-full min-h-[44px] rounded-lg border border-slate-200 px-3", value: guidedTemp, onChange: (e) => setGuidedTemp(e.target.value), inputMode: "decimal" })
+        ),
+        /* @__PURE__ */ React.createElement("button", {
+          type: "button",
+          className: "w-full min-h-[52px] rounded-xl bg-[#C89B6E] text-white font-extrabold",
+          onClick: () => {
+            const mem = (createdMembers && createdMembers[0]) || null;
+            if (typeof onGuidedSeed === "function") {
+              onGuidedSeed({
+                trackType,
+                member: mem,
+                medName: guidedMedName,
+                doseTime: guidedDoseTime,
+                tempC: guidedTemp
+              });
+            }
+            setStep("wizard_complete");
+            // Auto-finish to Today after short complete screen — user can also tap
+            finishOnboard(false);
+          }
+        }, lang === "zh" ? "儲存並前往今日" : "Save and go to Today"),
+        /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => setStep("track_choice"), className: "w-full text-[12px] text-slate-500 py-2 underline" }, lang === "zh" ? "返回" : "Back")
+      ),
+
+step === "wizard_complete" && /* @__PURE__ */ React.createElement("div", { className: "space-y-5 text-center py-4" },
         /* @__PURE__ */ React.createElement("div", { className: "w-20 h-20 rounded-[28px] bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mx-auto text-4xl shadow-sm" }, "✓"),
         /* @__PURE__ */ React.createElement("div", null,
           /* @__PURE__ */ React.createElement("h3", { className: "font-bold text-slate-900 text-xl tracking-tight" }, lang === "zh" ? "設定完成" : "You're all set"),

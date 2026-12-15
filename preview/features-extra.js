@@ -615,40 +615,101 @@
   }
 
   // ─── UI: Notification settings panel ───────────────────────────────────────
-  function NotificationPanel({ medicines, lang, enabled, onToggle }) {
+  function isStandaloneDisplay() {
+    try {
+      return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function isLikelyIOS() {
+    try {
+      const ua = navigator.userAgent || "";
+      return /iPhone|iPad|iPod/i.test(ua);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function permissionStatusLabel(perm, lang) {
+    const zh = lang === "zh";
+    if (perm === "granted") return zh ? "已開啟" : "On";
+    if (perm === "denied") return zh ? "已關閉，請喺系統設定開啟" : "Off — enable in system settings";
+    if (perm === "unsupported") return zh ? "此瀏覽器不支援" : "Not supported in this browser";
+    return zh ? "未設定" : "Not set";
+  }
+
+  /**
+   * Step 9/10: explanation sheet before Notification.requestPermission (user gesture only).
+   */
+  function NotificationPanel({ medicines, lang, enabled, onToggle, onRequestInstall }) {
     const [perm, setPerm] = React.useState(
       ("Notification" in global) ? Notification.permission : "unsupported"
     );
-    const request = async () => {
+    const [sheetOpen, setSheetOpen] = React.useState(false);
+
+    React.useEffect(() => {
+      if (!("Notification" in global)) return;
+      const sync = () => setPerm(Notification.permission);
+      sync();
+      document.addEventListener("visibilitychange", sync);
+      return () => document.removeEventListener("visibilitychange", sync);
+    }, []);
+
+    const zh = lang === "zh";
+    const standalone = isStandaloneDisplay();
+    const needsInstallForIOS = isLikelyIOS() && !standalone && perm !== "granted";
+
+    const openExplainSheet = () => {
+      // Do not auto-reprompt after explicit denial
+      if (perm === "denied") return;
+      setSheetOpen(true);
+    };
+
+    const confirmEnable = async () => {
+      setSheetOpen(false);
+      if (needsInstallForIOS) {
+        if (typeof onRequestInstall === "function") onRequestInstall();
+        return;
+      }
       const p = await ensureNotificationPermission();
       setPerm(p);
       if (p === "granted") {
         onToggle && onToggle(true);
         refreshMedicineReminders(medicines, lang);
         showLocalNotification(
-          lang === "zh" ? "通知已開啟" : "Notifications enabled",
-          lang === "zh" ? "應用程式開啟時可提醒今日用藥時段。" : "While the app is open, today’s medicine times can alert you."
+          zh ? "通知已開啟" : "Notifications enabled",
+          zh ? "應用程式開啟時可提醒今日用藥時段。" : "While the app is open, today’s medicine times can alert you."
         );
       }
     };
+
     return React.createElement("div", { className: "rounded-xl border border-[#D5C6E0]/80 bg-[#FFFDF8] p-3.5 space-y-3" },
       React.createElement("h3", { className: "text-sm font-semibold text-[#3B3146]" },
-        lang === "zh" ? "本機通知" : "Local notifications"
+        zh ? "本機通知" : "Local notifications"
       ),
       React.createElement("p", { className: "text-[11px] text-slate-500 leading-relaxed" },
-        lang === "zh"
+        zh
           ? "在應用程式開啟時，可於預定用藥時間顯示本機提醒。此離線應用不提供背景推播伺服器。"
           : "While the app is open, local alerts can fire at scheduled medicine times. This offline app does not use a push server."
       ),
-      React.createElement("div", { className: "flex items-center gap-2" },
-        React.createElement("span", { className: "text-xs text-slate-500" },
-          lang === "zh" ? "權限：" : "Permission: ",
-          perm
+      React.createElement("div", { className: "flex flex-wrap items-center gap-2" },
+        React.createElement("span", {
+          className: "text-xs font-semibold px-2.5 py-1 rounded-full border " +
+            (perm === "granted" ? "bg-emerald-50 text-emerald-800 border-emerald-200" :
+              perm === "denied" ? "bg-slate-100 text-slate-600 border-slate-200" :
+              "bg-[#F6EFE2] text-[#2C241E] border-[#EADBC6]")
+        }, (zh ? "狀態：" : "Status: ") + permissionStatusLabel(perm, lang)),
+        perm === "denied" && React.createElement("p", { className: "text-[11px] text-slate-500 w-full leading-relaxed" },
+          zh
+            ? "請到系統「設定 → 通知」或瀏覽器網站設定，允許 FamCare 通知。"
+            : "Open system Settings → Notifications (or site settings) and allow FamCare."
         ),
-        perm !== "granted" && perm !== "unsupported" && React.createElement("button", {
-          type: "button", onClick: request,
-          className: "text-xs font-medium px-3 py-1.5 rounded-full bg-[#7E6896] text-white hover:bg-[#6B5682]"
-        }, lang === "zh" ? "允許通知" : "Allow notifications"),
+        perm !== "granted" && perm !== "unsupported" && perm !== "denied" && React.createElement("button", {
+          type: "button", onClick: openExplainSheet,
+          className: "fc-large-action text-xs font-bold px-3 py-2 rounded-xl bg-[#C89B6E] text-white"
+        }, zh ? "設定提醒" : "Set up reminders"),
         perm === "granted" && React.createElement("button", {
           type: "button",
           onClick: () => {
@@ -657,9 +718,48 @@
             if (next) refreshMedicineReminders(medicines, lang);
             else clearAllLocalReminders();
           },
-          className: "text-xs font-medium px-3 py-1.5 rounded-full " +
+          className: "text-xs font-bold px-3 py-2 rounded-xl min-h-[44px] " +
             (enabled ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600")
-        }, enabled ? (lang === "zh" ? "提醒：開" : "Reminders: On") : (lang === "zh" ? "提醒：關" : "Reminders: Off"))
+        }, enabled ? (zh ? "提醒：開" : "Reminders: On") : (zh ? "提醒：關" : "Reminders: Off"))
+      ),
+      sheetOpen && React.createElement("div", {
+        className: "fixed inset-0 z-[9100] flex items-end sm:items-center justify-center bg-slate-950/45 p-0 sm:p-4",
+        role: "dialog",
+        "aria-modal": "true",
+        "aria-label": zh ? "開啟通知說明" : "Notification explanation",
+        onClick: () => setSheetOpen(false)
+      },
+        React.createElement("div", {
+          className: "w-full max-w-md rounded-t-3xl sm:rounded-2xl bg-[#FDF8F2] border border-[#EADBC6] p-5 space-y-3 shadow-xl",
+          onClick: (e) => e.stopPropagation()
+        },
+          React.createElement("h4", { className: "text-base font-extrabold text-[#2C241E]" },
+            needsInstallForIOS
+              ? (zh ? "請先安裝到主畫面" : "Install to home screen first")
+              : (zh ? "開啟用藥提醒？" : "Turn on medicine reminders?")
+          ),
+          React.createElement("p", { className: "text-sm text-slate-600 leading-relaxed" },
+            needsInstallForIOS
+              ? (zh
+                ? "請先安裝 FamCare 到主屏幕，先可以開啟通知。iOS 通常要加到主畫面後，先能穩定使用通知。"
+                : "Please install FamCare on your home screen before enabling notifications. On iOS, notifications work more reliably after Add to Home Screen.")
+              : (zh
+                ? "我們會喺預定用藥時間，於本機顯示提醒（應用程式開啟時）。唔會上載你的健康資料。你可以隨時喺設定關閉。"
+                : "We show local reminders at scheduled medicine times while the app is open. Health data is not uploaded. You can turn this off anytime in Settings.")
+          ),
+          React.createElement("div", { className: "flex flex-wrap gap-2 pt-1" },
+            React.createElement("button", {
+              type: "button",
+              className: "fc-large-action bg-[#C89B6E] text-white flex-1",
+              onClick: confirmEnable
+            }, needsInstallForIOS ? (zh ? "安裝" : "Install") : (zh ? "開啟通知" : "Enable notifications")),
+            React.createElement("button", {
+              type: "button",
+              className: "fc-large-action bg-white border border-slate-200 text-slate-700 flex-1",
+              onClick: () => setSheetOpen(false)
+            }, zh ? "唔使住" : "Not now")
+          )
+        )
       )
     );
   }
@@ -732,6 +832,9 @@
     SleepAnalyticsChart,
     MoodQuickLog,
     VaccinationLog,
-    NotificationPanel
+    NotificationPanel,
+    permissionStatusLabel,
+    isStandaloneDisplay,
+    isLikelyIOS
   };
 })(typeof window !== "undefined" ? window : globalThis);

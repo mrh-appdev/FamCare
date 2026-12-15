@@ -57,8 +57,8 @@
     const byKey = {};
     (recorded || []).forEach((r) => {
       if (!r) return;
-      const key = r.scheduleId || r.vaccineId || r.id;
-      if (key) byKey[key] = r;
+      const keys = [r.scheduleId, r.vaccineKey, r.vaccineId, r.templateKey, r.id].filter(Boolean);
+      keys.forEach((key) => { byKey[key] = r; });
     });
 
     return SCHEDULE_TEMPLATE.map((item) => {
@@ -66,7 +66,7 @@
       const dueStr = ymd(dueDate);
       const rec = byKey[item.id];
       let status = "due";
-      if (rec && (rec.status === "done" || rec.date || rec.givenAt)) {
+      if (rec && (rec.status === "done" || rec.date || rec.givenAt || rec.completedAt)) {
         status = "done";
       } else if (startOfDay(dueDate) < today) {
         status = "overdue";
@@ -75,11 +75,14 @@
       }
       return {
         id: item.id,
+        vaccineKey: item.id,
         nameZh: item.zh,
         nameEn: item.en,
         dueDate: dueStr,
         status,
-        recordedAt: rec && (rec.date || rec.givenAt) || null
+        recordedAt: rec && (rec.date || rec.givenAt || rec.completedAt) || null,
+        completedAt: rec && (rec.completedAt || rec.date || rec.givenAt) || null,
+        recordId: rec && rec.id || null
       };
     });
   }
@@ -95,10 +98,83 @@
     return { status, label: zh ? "到期" : "Due", icon: "Clock", badgeClass: "is-due-now" };
   }
 
+
+  /**
+   * MemberDetail vaccine schedule panel — DOB-driven, mark done, status icon+label.
+   */
+  function VaccineSchedulePanel({ member, vaccines, onMarkDone, onUndoDone, lang, Icon }) {
+    const React = global.React;
+    if (!React || !member) return null;
+    const h = React.createElement;
+    const zh = lang === "zh";
+    const dob = member.dob || member.dateOfBirth || "";
+    const IconEl = Icon || global.Icon;
+    const memberVax = (vaccines || []).filter((v) => v && v.memberId === member.id);
+    const rows = buildSchedule(dob, memberVax);
+
+    if (!parseDob(dob)) {
+      return h("div", { className: "neo-card p-4 mt-4 space-y-2", id: "member-vaccine-section" },
+        h("h3", { className: "text-sm font-extrabold text-[#2C241E]" }, zh ? "疫苗時間表" : "Vaccine schedule"),
+        h("p", { className: "text-xs text-slate-500 leading-relaxed" },
+          zh ? "請喺成員資料填寫出生日期（年-月-日），先可以自動計算到期日。此時間表僅供個人記錄參考，唔係醫療建議。"
+            : "Add a date of birth on the member profile to auto-calculate due dates. For personal logging only — not medical advice.")
+      );
+    }
+
+    const nextOpen = rows.find((r) => r.status !== "done");
+
+    return h("div", { className: "neo-card p-4 mt-4 space-y-3", id: "member-vaccine-section" },
+      h("div", { className: "flex items-start justify-between gap-2" },
+        h("div", null,
+          h("h3", { className: "text-sm font-extrabold text-[#2C241E]" }, zh ? "疫苗時間表" : "Vaccine schedule"),
+          h("p", { className: "text-[11px] text-slate-500 mt-0.5" },
+            zh ? "根據出生日期自動計算 · 個人記錄用，非醫療建議" : "From date of birth · personal log, not medical advice")
+        )
+      ),
+      nextOpen && h("p", { className: "text-xs font-semibold text-[#2C241E] bg-[#F6EFE2] border border-[#EADBC6] rounded-xl px-3 py-2" },
+        (zh ? "下一次：" : "Next: ") + (zh ? nextOpen.nameZh : nextOpen.nameEn) + " · " + nextOpen.dueDate
+      ),
+      h("ul", { className: "space-y-2 max-h-80 overflow-y-auto" },
+        rows.map((row) => {
+          const meta = statusMeta(row.status, lang);
+          return h("li", {
+            key: row.id,
+            className: "rounded-xl border border-[#EADBC6] bg-white px-3 py-2.5 flex items-start justify-between gap-2"
+          },
+            h("div", { className: "min-w-0 flex-1" },
+              h("p", { className: "text-sm font-semibold text-[#2C241E]" }, zh ? row.nameZh : row.nameEn),
+              h("p", { className: "text-[11px] text-slate-500 mt-0.5" },
+                (zh ? "到期 " : "Due ") + row.dueDate +
+                (row.completedAt ? (zh ? " · 完成 " : " · done ") + String(row.completedAt).slice(0, 10) : "")
+              ),
+              h("span", { className: "fc-status-badge " + meta.badgeClass + " mt-1.5" },
+                IconEl ? h(IconEl, { name: meta.icon, className: "w-3.5 h-3.5" }) : null,
+                h("span", null, meta.label)
+              )
+            ),
+            row.status !== "done"
+              ? h("button", {
+                  type: "button",
+                  className: "fc-large-action shrink-0 bg-[#C89B6E] text-white text-xs min-h-[44px] px-3",
+                  onClick: () => onMarkDone && onMarkDone(row)
+                }, zh ? "標記完成" : "Mark done")
+              : h("button", {
+                  type: "button",
+                  className: "shrink-0 min-h-[44px] px-2 text-[11px] font-semibold text-slate-500 underline",
+                  onClick: () => onUndoDone && onUndoDone(row)
+                }, zh ? "撤銷" : "Undo")
+          );
+        })
+      )
+    );
+  }
+
   global.FamCareVaccine = {
     SCHEDULE_TEMPLATE,
     buildSchedule,
     statusMeta,
-    parseDob
+    parseDob,
+    VaccineSchedulePanel
   };
+
 })(typeof window !== "undefined" ? window : globalThis);
